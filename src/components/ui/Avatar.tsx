@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/lib/useReducedMotion";
@@ -8,11 +7,10 @@ import { useReducedMotion } from "@/lib/useReducedMotion";
 type AvatarProps = {
   initials: string;
   name: string;
-  photo?: string;
   className?: string;
 };
 
-export default function Avatar({ initials, name, photo, className }: AvatarProps) {
+export default function Avatar({ initials, name, className }: AvatarProps) {
   const reduced = useReducedMotion();
 
   return (
@@ -26,16 +24,11 @@ export default function Avatar({ initials, name, photo, className }: AvatarProps
         }
         transition={{ duration: 0.25, ease: "easeOut" }}
         className={cn(
-          "flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-navy font-display text-lg font-semibold text-sky",
-          photo && "relative",
+          "flex h-16 w-16 items-center justify-center rounded-full bg-navy font-display text-lg font-semibold text-sky",
           className,
         )}
       >
-        {photo ? (
-          <Image src={photo} alt={name} fill sizes="64px" className="object-cover" />
-        ) : (
-          initials
-        )}
+        {initials}
       </motion.div>
     </div>
   );
