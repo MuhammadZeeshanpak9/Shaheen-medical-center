@@ -29,14 +29,14 @@ export default function PersonCard({ person, revealDelay = 0 }: PersonCardProps)
 
   return (
     <Card revealDelay={revealDelay} className="flex flex-col items-start gap-0 overflow-hidden !p-0">
-      <div className="relative aspect-[4/3] w-full bg-sky">
+      <div className="relative aspect-[3/4] w-full bg-sky">
         {person.photo ? (
           <Image
             src={person.photo}
             alt={person.name}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            className="object-cover"
+            className="object-cover object-top"
           />
         ) : (
           <div className="flex h-full w-full items-center justify-center">
