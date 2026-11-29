@@ -3,16 +3,16 @@ import SectionHeading from "@/components/ui/SectionHeading";
 import PersonCard from "@/components/ui/PersonCard";
 import Button from "@/components/ui/Button";
 import { StaggerGroup } from "@/components/motion/StaggerGroup";
-import { clinicInfo, doctors, staff, pageCopy } from "@/lib/constants";
+import { clinicInfo, team, pageCopy } from "@/lib/constants";
 
 export const metadata: Metadata = {
-  title: `Our Doctors | ${clinicInfo.name}`,
+  title: `Meet Our Team | ${clinicInfo.name}`,
   description:
-    "Meet the physicians and support staff at Shaheen Medical Center, Ghouri Town, Islamabad.",
+    "Meet the physicians, pharmacist and nursing staff at Shaheen Medical Center, Ghouri Town, Islamabad.",
 };
 
-export default function DoctorsPage() {
-  const { hero, closingCta } = pageCopy.doctors;
+export default function TeamPage() {
+  const { hero, closingCta } = pageCopy.team;
 
   return (
     <main>
@@ -32,20 +32,9 @@ export default function DoctorsPage() {
 
       <section className="px-6 py-20">
         <div className="mx-auto max-w-6xl">
-          <SectionHeading eyebrow="Physicians" heading="Our doctors" />
-          <StaggerGroup className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2">
-            {doctors.map((doctor) => (
-              <PersonCard key={doctor.name} person={doctor} />
-            ))}
-          </StaggerGroup>
-        </div>
-      </section>
-
-      <section className="bg-sky px-6 py-20">
-        <div className="mx-auto max-w-6xl">
-          <SectionHeading eyebrow="Support Staff" heading="The rest of our team" />
+          <SectionHeading eyebrow="Our Team" heading="Meet Our Team" />
           <StaggerGroup className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {staff.map((member) => (
+            {team.map((member) => (
               <PersonCard key={member.name} person={member} />
             ))}
           </StaggerGroup>

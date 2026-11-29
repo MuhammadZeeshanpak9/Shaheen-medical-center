@@ -25,7 +25,7 @@ import Accordion from "@/components/ui/Accordion";
 import { StaggerGroup } from "@/components/motion/StaggerGroup";
 import PulseLine from "@/components/motion/PulseLine";
 
-import { clinicInfo, services, doctors, testimonials, pageCopy } from "@/lib/constants";
+import { clinicInfo, services, team, testimonials, pageCopy } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: `${clinicInfo.name} | ${clinicInfo.tagline}`,
@@ -55,7 +55,7 @@ export default function HomePage() {
     aboutTeaser,
     servicesPreview,
     visitSteps,
-    doctorsPreview,
+    teamPreview,
     whyChooseUs,
     faq,
     testimonials: testimonialsCopy,
@@ -124,8 +124,8 @@ export default function HomePage() {
               <Button href="/contact" variant="primary">
                 Get Directions
               </Button>
-              <Button href="/doctors" variant="secondary">
-                Meet Our Doctors
+              <Button href="/team" variant="secondary">
+                Meet Our Team
               </Button>
             </div>
 
@@ -160,7 +160,7 @@ export default function HomePage() {
           <div className="mt-16 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:mt-20">
             {[
               { value: "15+", label: "Years of Care" },
-              { value: "20k+", label: "Patients Served" },
+              { value: "5k+", label: "Patients Served" },
               { value: "6", label: "Specialties" },
               { value: "24/7", label: "Emergency Aid" },
             ].map((stat) => (
@@ -320,20 +320,45 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section className="bg-sky px-6 py-20">
+        <div className="mx-auto max-w-5xl">
+          <SectionHeading
+            eyebrow="Online Consultation"
+            heading="Book an appointment in minutes"
+            subheading="Message us directly on WhatsApp with your concern and preferred time — our team will confirm your visit."
+            align="center"
+            className="mx-auto"
+          />
+          <Card className="mt-10 flex flex-col items-center gap-6 p-10 text-center sm:flex-row sm:justify-between sm:text-left">
+            <div>
+              <h3 className="font-display text-lg font-semibold text-navy">
+                Skip the wait, message ahead
+              </h3>
+              <p className="mt-2 font-body text-sm text-ink-soft">
+                Tell us what you need and when you&apos;d like to come in — we&apos;ll get back to you on WhatsApp.
+              </p>
+            </div>
+            <Button href={clinicInfo.whatsappHref} variant="primary">
+              Message Us to Book
+            </Button>
+          </Card>
+        </div>
+      </section>
+
       <section className="px-6 py-20">
         <div className="mx-auto max-w-6xl">
           <SectionHeading
-            eyebrow={doctorsPreview.eyebrow}
-            heading={doctorsPreview.heading}
-            subheading={doctorsPreview.subheading}
+            eyebrow={teamPreview.eyebrow}
+            heading={teamPreview.heading}
+            subheading={teamPreview.subheading}
           />
-          <StaggerGroup className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2">
-            {doctors.map((doctor) => (
-              <PersonCard key={doctor.name} person={doctor} />
+          <StaggerGroup className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {team.slice(0, 3).map((member) => (
+              <PersonCard key={member.name} person={member} />
             ))}
           </StaggerGroup>
           <div className="mt-10 flex justify-center">
-            <Button href="/doctors" variant="secondary">
+            <Button href="/team" variant="secondary">
               Meet The Full Team
             </Button>
           </div>

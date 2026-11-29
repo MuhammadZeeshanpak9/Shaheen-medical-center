@@ -9,8 +9,7 @@ export const metadata: Metadata = {
   description: `Visit or call ${clinicInfo.name} in Ghouri Town, Islamabad. Walk-ins welcome, every day.`,
 };
 
-const mapSrc =
-  "https://www.google.com/maps?q=Ghouri+Town+Islamabad&output=embed";
+const mapSrc = `https://www.google.com/maps?q=${encodeURIComponent(clinicInfo.address)}&output=embed`;
 
 export default function ContactPage() {
   const { hero } = pageCopy.contact;

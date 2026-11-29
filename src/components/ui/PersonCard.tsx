@@ -3,11 +3,11 @@
 import { motion } from "framer-motion";
 import Card from "@/components/ui/Card";
 import Avatar from "@/components/ui/Avatar";
-import type { Doctor, StaffMember } from "@/lib/constants";
+import type { TeamMember } from "@/lib/constants";
 import { useReducedMotion } from "@/lib/useReducedMotion";
 
 type PersonCardProps = {
-  person: Doctor | StaffMember;
+  person: TeamMember;
   revealDelay?: number;
 };
 
@@ -19,7 +19,7 @@ export default function PersonCard({ person, revealDelay = 0 }: PersonCardProps)
 
   return (
     <Card revealDelay={revealDelay} className="flex flex-col items-start gap-4">
-      <Avatar initials={person.initials} name={person.name} />
+      <Avatar initials={person.initials} name={person.name} photo={person.photo} />
       <div>
         <motion.h3
           initial={{ opacity: 0, y }}
@@ -39,23 +39,25 @@ export default function PersonCard({ person, revealDelay = 0 }: PersonCardProps)
         >
           {person.role}
         </motion.p>
-        <motion.p
-          initial={{ opacity: 0, y }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, margin: "-80px" }}
-          transition={{ duration, ease: "easeOut", delay: d(0.1) }}
-          className="mt-1 font-body text-sm text-ink-soft"
-        >
-          {person.credentials}
-        </motion.p>
+        {person.credentials && (
+          <motion.p
+            initial={{ opacity: 0, y }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration, ease: "easeOut", delay: d(0.1) }}
+            className="mt-1 font-body text-sm text-ink-soft"
+          >
+            {person.credentials}
+          </motion.p>
+        )}
         <motion.p
           initial={{ opacity: 0, y }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, margin: "-80px" }}
           transition={{ duration, ease: "easeOut", delay: d(0.14) }}
-          className="mt-3 font-body text-sm italic text-ink-soft"
+          className="mt-3 whitespace-pre-line font-body text-sm italic text-ink-soft"
         >
-          {person.bio ?? "Bio coming soon, to be provided by the clinic."}
+          {person.bio}
         </motion.p>
       </div>
     </Card>
