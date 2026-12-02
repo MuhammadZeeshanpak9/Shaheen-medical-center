@@ -159,7 +159,7 @@ export default function HomePage() {
           {/* ── Bottom stats bar (glassmorphism) ── */}
           <div className="mt-16 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:mt-20">
             {[
-              { value: "15+", label: "Years of Care" },
+              { value: "5+", label: "Years of Care" },
               { value: "5k+", label: "Patients Served" },
               { value: "6", label: "Specialties" },
               { value: "24/7", label: "Emergency Aid" },
