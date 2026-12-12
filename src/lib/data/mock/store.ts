@@ -1,0 +1,110 @@
+import type { AppSettings, AuditLogRow, Bill, ListItem, Medicine, Patient, UserProfile, Visit, VisitChargeLine } from "@/lib/data/contract";
+import symptomsJson from "./fixtures/symptoms.json";
+import diagnosesJson from "./fixtures/diagnoses.json";
+import clinicalSignsJson from "./fixtures/clinical_signs.json";
+import { buildDemoMedicines, buildDemoPatients, buildDemoSettings, buildDemoTests, buildDemoUsers, buildDemoVisits } from "./demo-fixtures";
+
+// Bumped to v2 when visitCharges/receiptSequence were added to MockState — old
+// v1 localStorage data lacks those fields, which would otherwise crash every
+// charges-related read with "Cannot read properties of undefined".
+const STORAGE_KEY = "smc_mock_store_v2";
+
+export interface MockState {
+  users: UserProfile[];
+  passwords: Record<string, string>; // userId -> password, mock-only
+  patients: Patient[];
+  visits: Visit[];
+  medicines: Medicine[];
+  symptoms: ListItem[];
+  diagnoses: ListItem[];
+  tests: ListItem[];
+  clinicalSigns: ListItem[];
+  bills: Bill[];
+  billSequence: number;
+  settings: AppSettings;
+  auditLog: AuditLogRow[];
+  patientSequence: number;
+  visitCharges: VisitChargeLine[];
+  receiptSequence: number;
+}
+
+function seedState(): MockState {
+  const users = buildDemoUsers();
+  const patients = buildDemoPatients();
+  const medicines = buildDemoMedicines();
+  const passwords: Record<string, string> = {
+    "u-admin": "admin123",
+    "u-reception": "reception123",
+    "u-doctor1": "doctor123",
+    "u-doctor2": "doctor123",
+    "u-pharmacy": "pharmacy123",
+  };
+
+  const { visits, charges } = buildDemoVisits(patients, medicines);
+
+  return {
+    users,
+    passwords,
+    patients,
+    visits,
+    medicines,
+    symptoms: symptomsJson as ListItem[],
+    diagnoses: diagnosesJson as ListItem[],
+    tests: buildDemoTests(),
+    clinicalSigns: clinicalSignsJson as ListItem[],
+    bills: [],
+    billSequence: 1,
+    settings: buildDemoSettings(),
+    auditLog: [],
+    patientSequence: patients.length + 1,
+    visitCharges: charges,
+    receiptSequence: 2, // v-demo-prescribed-1 already used R-000001
+  };
+}
+
+let state: MockState = seedState();
+let loadedFromStorage = false;
+
+function loadFromStorage(): void {
+  if (loadedFromStorage || typeof window === "undefined") return;
+  loadedFromStorage = true;
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as MockState;
+      // Guard against a shape that predates a since-added field (e.g. an old
+      // STORAGE_KEY version read once during the migration window) — fall
+      // back to the fresh seed rather than crash every read on that field.
+      if (Array.isArray(parsed.visitCharges) && typeof parsed.receiptSequence === "number") {
+        state = parsed;
+      }
+    }
+  } catch {
+    // ignore corrupt storage, keep seeded state
+  }
+}
+
+function persist(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // storage full or unavailable — demo data just won't survive a refresh
+  }
+}
+
+export function getState(): MockState {
+  loadFromStorage();
+  return state;
+}
+
+export function mutateState(fn: (draft: MockState) => void): void {
+  loadFromStorage();
+  fn(state);
+  persist();
+}
+
+export function resetDemoData(): void {
+  state = seedState();
+  persist();
+}

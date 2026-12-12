@@ -60,9 +60,17 @@ export default function Footer() {
       </div>
 
       <div className="border-t border-white/10 px-6 py-5">
-        <p className="mx-auto max-w-6xl font-body text-xs text-sky/70">
-          &copy; {new Date().getFullYear()} {clinicInfo.name}. Design by
-          Aurorix Tech.
+        <p className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 font-body text-xs text-sky/70">
+          <span>
+            &copy; {new Date().getFullYear()} {clinicInfo.name}. Design by
+            Aurorix Tech.
+          </span>
+          <Link
+            href="/login"
+            className="text-sky/50 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-light"
+          >
+            Staff Login
+          </Link>
         </p>
       </div>
     </footer>

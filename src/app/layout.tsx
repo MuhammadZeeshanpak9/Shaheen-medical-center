@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import { Fraunces, Manrope, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
-import AmbientLayer from "@/components/motion/AmbientLayer";
 
 const fraunces = Fraunces({
   variable: "--font-display",
@@ -34,11 +31,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${fraunces.variable} ${manrope.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col font-body">
-        <AmbientLayer />
-        <Navbar />
+      <body className="flex min-h-full flex-col font-body" suppressHydrationWarning>
         {children}
-        <Footer />
       </body>
     </html>
   );

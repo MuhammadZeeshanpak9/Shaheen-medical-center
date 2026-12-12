@@ -1,0 +1,2534 @@
+[
+  {
+    "id": "SYM0001",
+    "code": "SYM0001",
+    "name": "Fever",
+    "isActive": true
+  },
+  {
+    "id": "SYM0002",
+    "code": "SYM0002",
+    "name": "High grade fever",
+    "isActive": true
+  },
+  {
+    "id": "SYM0003",
+    "code": "SYM0003",
+    "name": "Low grade fever",
+    "isActive": true
+  },
+  {
+    "id": "SYM0004",
+    "code": "SYM0004",
+    "name": "Fever with chills",
+    "isActive": true
+  },
+  {
+    "id": "SYM0005",
+    "code": "SYM0005",
+    "name": "Intermittent fever",
+    "isActive": true
+  },
+  {
+    "id": "SYM0006",
+    "code": "SYM0006",
+    "name": "Night fever",
+    "isActive": true
+  },
+  {
+    "id": "SYM0007",
+    "code": "SYM0007",
+    "name": "Chills",
+    "isActive": true
+  },
+  {
+    "id": "SYM0008",
+    "code": "SYM0008",
+    "name": "Rigors",
+    "isActive": true
+  },
+  {
+    "id": "SYM0009",
+    "code": "SYM0009",
+    "name": "Fatigue",
+    "isActive": true
+  },
+  {
+    "id": "SYM0010",
+    "code": "SYM0010",
+    "name": "Generalized weakness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0011",
+    "code": "SYM0011",
+    "name": "Lethargy",
+    "isActive": true
+  },
+  {
+    "id": "SYM0012",
+    "code": "SYM0012",
+    "name": "Body aches",
+    "isActive": true
+  },
+  {
+    "id": "SYM0013",
+    "code": "SYM0013",
+    "name": "Loss of appetite",
+    "isActive": true
+  },
+  {
+    "id": "SYM0014",
+    "code": "SYM0014",
+    "name": "Increased appetite",
+    "isActive": true
+  },
+  {
+    "id": "SYM0015",
+    "code": "SYM0015",
+    "name": "Unintentional weight loss",
+    "isActive": true
+  },
+  {
+    "id": "SYM0016",
+    "code": "SYM0016",
+    "name": "Weight gain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0017",
+    "code": "SYM0017",
+    "name": "Night sweats",
+    "isActive": true
+  },
+  {
+    "id": "SYM0018",
+    "code": "SYM0018",
+    "name": "Excessive sweating",
+    "isActive": true
+  },
+  {
+    "id": "SYM0019",
+    "code": "SYM0019",
+    "name": "Cold intolerance",
+    "isActive": true
+  },
+  {
+    "id": "SYM0020",
+    "code": "SYM0020",
+    "name": "Heat intolerance",
+    "isActive": true
+  },
+  {
+    "id": "SYM0021",
+    "code": "SYM0021",
+    "name": "Excessive thirst",
+    "isActive": true
+  },
+  {
+    "id": "SYM0022",
+    "code": "SYM0022",
+    "name": "Dehydration",
+    "isActive": true
+  },
+  {
+    "id": "SYM0023",
+    "code": "SYM0023",
+    "name": "Fainting",
+    "isActive": true
+  },
+  {
+    "id": "SYM0024",
+    "code": "SYM0024",
+    "name": "Near fainting",
+    "isActive": true
+  },
+  {
+    "id": "SYM0025",
+    "code": "SYM0025",
+    "name": "Generalized swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0026",
+    "code": "SYM0026",
+    "name": "Pallor",
+    "isActive": true
+  },
+  {
+    "id": "SYM0027",
+    "code": "SYM0027",
+    "name": "Flu-like symptoms",
+    "isActive": true
+  },
+  {
+    "id": "SYM0028",
+    "code": "SYM0028",
+    "name": "Feeling unwell",
+    "isActive": true
+  },
+  {
+    "id": "SYM0029",
+    "code": "SYM0029",
+    "name": "Unresponsiveness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0030",
+    "code": "SYM0030",
+    "name": "Headache",
+    "isActive": true
+  },
+  {
+    "id": "SYM0031",
+    "code": "SYM0031",
+    "name": "Severe sudden headache",
+    "isActive": true
+  },
+  {
+    "id": "SYM0032",
+    "code": "SYM0032",
+    "name": "One-sided headache",
+    "isActive": true
+  },
+  {
+    "id": "SYM0033",
+    "code": "SYM0033",
+    "name": "Throbbing headache",
+    "isActive": true
+  },
+  {
+    "id": "SYM0034",
+    "code": "SYM0034",
+    "name": "Morning headache",
+    "isActive": true
+  },
+  {
+    "id": "SYM0035",
+    "code": "SYM0035",
+    "name": "Dizziness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0036",
+    "code": "SYM0036",
+    "name": "Vertigo",
+    "isActive": true
+  },
+  {
+    "id": "SYM0037",
+    "code": "SYM0037",
+    "name": "Lightheadedness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0038",
+    "code": "SYM0038",
+    "name": "Seizure",
+    "isActive": true
+  },
+  {
+    "id": "SYM0039",
+    "code": "SYM0039",
+    "name": "Tremor",
+    "isActive": true
+  },
+  {
+    "id": "SYM0040",
+    "code": "SYM0040",
+    "name": "Numbness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0041",
+    "code": "SYM0041",
+    "name": "Tingling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0042",
+    "code": "SYM0042",
+    "name": "Burning feet",
+    "isActive": true
+  },
+  {
+    "id": "SYM0043",
+    "code": "SYM0043",
+    "name": "Weakness of one side of body",
+    "isActive": true
+  },
+  {
+    "id": "SYM0044",
+    "code": "SYM0044",
+    "name": "Facial drooping",
+    "isActive": true
+  },
+  {
+    "id": "SYM0045",
+    "code": "SYM0045",
+    "name": "Slurred speech",
+    "isActive": true
+  },
+  {
+    "id": "SYM0046",
+    "code": "SYM0046",
+    "name": "Difficulty speaking",
+    "isActive": true
+  },
+  {
+    "id": "SYM0047",
+    "code": "SYM0047",
+    "name": "Confusion",
+    "isActive": true
+  },
+  {
+    "id": "SYM0048",
+    "code": "SYM0048",
+    "name": "Memory loss",
+    "isActive": true
+  },
+  {
+    "id": "SYM0049",
+    "code": "SYM0049",
+    "name": "Poor concentration",
+    "isActive": true
+  },
+  {
+    "id": "SYM0050",
+    "code": "SYM0050",
+    "name": "Loss of consciousness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0051",
+    "code": "SYM0051",
+    "name": "Drowsiness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0052",
+    "code": "SYM0052",
+    "name": "Unsteady gait",
+    "isActive": true
+  },
+  {
+    "id": "SYM0053",
+    "code": "SYM0053",
+    "name": "Difficulty walking",
+    "isActive": true
+  },
+  {
+    "id": "SYM0054",
+    "code": "SYM0054",
+    "name": "Involuntary movements",
+    "isActive": true
+  },
+  {
+    "id": "SYM0055",
+    "code": "SYM0055",
+    "name": "Muscle twitching",
+    "isActive": true
+  },
+  {
+    "id": "SYM0056",
+    "code": "SYM0056",
+    "name": "Neck stiffness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0057",
+    "code": "SYM0057",
+    "name": "Sensitivity to light",
+    "isActive": true
+  },
+  {
+    "id": "SYM0058",
+    "code": "SYM0058",
+    "name": "Sensitivity to sound",
+    "isActive": true
+  },
+  {
+    "id": "SYM0059",
+    "code": "SYM0059",
+    "name": "Facial pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0060",
+    "code": "SYM0060",
+    "name": "Fainting spells",
+    "isActive": true
+  },
+  {
+    "id": "SYM0061",
+    "code": "SYM0061",
+    "name": "Sudden loss of vision with headache",
+    "isActive": true
+  },
+  {
+    "id": "SYM0062",
+    "code": "SYM0062",
+    "name": "Restless legs",
+    "isActive": true
+  },
+  {
+    "id": "SYM0063",
+    "code": "SYM0063",
+    "name": "Blurred vision",
+    "isActive": true
+  },
+  {
+    "id": "SYM0064",
+    "code": "SYM0064",
+    "name": "Sudden loss of vision",
+    "isActive": true
+  },
+  {
+    "id": "SYM0065",
+    "code": "SYM0065",
+    "name": "Double vision",
+    "isActive": true
+  },
+  {
+    "id": "SYM0066",
+    "code": "SYM0066",
+    "name": "Eye pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0067",
+    "code": "SYM0067",
+    "name": "Red eye",
+    "isActive": true
+  },
+  {
+    "id": "SYM0068",
+    "code": "SYM0068",
+    "name": "Itchy eyes",
+    "isActive": true
+  },
+  {
+    "id": "SYM0069",
+    "code": "SYM0069",
+    "name": "Watery eyes",
+    "isActive": true
+  },
+  {
+    "id": "SYM0070",
+    "code": "SYM0070",
+    "name": "Eye discharge",
+    "isActive": true
+  },
+  {
+    "id": "SYM0071",
+    "code": "SYM0071",
+    "name": "Dry eyes",
+    "isActive": true
+  },
+  {
+    "id": "SYM0072",
+    "code": "SYM0072",
+    "name": "Eye swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0073",
+    "code": "SYM0073",
+    "name": "Foreign body sensation in eye",
+    "isActive": true
+  },
+  {
+    "id": "SYM0074",
+    "code": "SYM0074",
+    "name": "Flashes of light",
+    "isActive": true
+  },
+  {
+    "id": "SYM0075",
+    "code": "SYM0075",
+    "name": "Floaters",
+    "isActive": true
+  },
+  {
+    "id": "SYM0076",
+    "code": "SYM0076",
+    "name": "Yellow eyes",
+    "isActive": true
+  },
+  {
+    "id": "SYM0077",
+    "code": "SYM0077",
+    "name": "Drooping eyelid",
+    "isActive": true
+  },
+  {
+    "id": "SYM0078",
+    "code": "SYM0078",
+    "name": "Night blindness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0079",
+    "code": "SYM0079",
+    "name": "Halos around lights",
+    "isActive": true
+  },
+  {
+    "id": "SYM0080",
+    "code": "SYM0080",
+    "name": "Squint",
+    "isActive": true
+  },
+  {
+    "id": "SYM0081",
+    "code": "SYM0081",
+    "name": "Bulging eyes",
+    "isActive": true
+  },
+  {
+    "id": "SYM0082",
+    "code": "SYM0082",
+    "name": "Eye injury",
+    "isActive": true
+  },
+  {
+    "id": "SYM0083",
+    "code": "SYM0083",
+    "name": "Ear pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0084",
+    "code": "SYM0084",
+    "name": "Ear discharge",
+    "isActive": true
+  },
+  {
+    "id": "SYM0085",
+    "code": "SYM0085",
+    "name": "Hearing loss",
+    "isActive": true
+  },
+  {
+    "id": "SYM0086",
+    "code": "SYM0086",
+    "name": "Sudden hearing loss",
+    "isActive": true
+  },
+  {
+    "id": "SYM0087",
+    "code": "SYM0087",
+    "name": "Ringing in ears",
+    "isActive": true
+  },
+  {
+    "id": "SYM0088",
+    "code": "SYM0088",
+    "name": "Ear fullness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0089",
+    "code": "SYM0089",
+    "name": "Itchy ear",
+    "isActive": true
+  },
+  {
+    "id": "SYM0090",
+    "code": "SYM0090",
+    "name": "Ear bleeding",
+    "isActive": true
+  },
+  {
+    "id": "SYM0091",
+    "code": "SYM0091",
+    "name": "Ear wax",
+    "isActive": true
+  },
+  {
+    "id": "SYM0092",
+    "code": "SYM0092",
+    "name": "Runny nose",
+    "isActive": true
+  },
+  {
+    "id": "SYM0093",
+    "code": "SYM0093",
+    "name": "Nasal congestion",
+    "isActive": true
+  },
+  {
+    "id": "SYM0094",
+    "code": "SYM0094",
+    "name": "Sneezing",
+    "isActive": true
+  },
+  {
+    "id": "SYM0095",
+    "code": "SYM0095",
+    "name": "Nosebleed",
+    "isActive": true
+  },
+  {
+    "id": "SYM0096",
+    "code": "SYM0096",
+    "name": "Loss of smell",
+    "isActive": true
+  },
+  {
+    "id": "SYM0097",
+    "code": "SYM0097",
+    "name": "Postnasal drip",
+    "isActive": true
+  },
+  {
+    "id": "SYM0098",
+    "code": "SYM0098",
+    "name": "Sinus pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0099",
+    "code": "SYM0099",
+    "name": "Sore throat",
+    "isActive": true
+  },
+  {
+    "id": "SYM0100",
+    "code": "SYM0100",
+    "name": "Hoarseness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0101",
+    "code": "SYM0101",
+    "name": "Loss of voice",
+    "isActive": true
+  },
+  {
+    "id": "SYM0102",
+    "code": "SYM0102",
+    "name": "Difficulty swallowing",
+    "isActive": true
+  },
+  {
+    "id": "SYM0103",
+    "code": "SYM0103",
+    "name": "Painful swallowing",
+    "isActive": true
+  },
+  {
+    "id": "SYM0104",
+    "code": "SYM0104",
+    "name": "Lump in throat",
+    "isActive": true
+  },
+  {
+    "id": "SYM0105",
+    "code": "SYM0105",
+    "name": "Tonsil swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0106",
+    "code": "SYM0106",
+    "name": "Mouth ulcers",
+    "isActive": true
+  },
+  {
+    "id": "SYM0107",
+    "code": "SYM0107",
+    "name": "Dry mouth",
+    "isActive": true
+  },
+  {
+    "id": "SYM0108",
+    "code": "SYM0108",
+    "name": "Bad breath",
+    "isActive": true
+  },
+  {
+    "id": "SYM0109",
+    "code": "SYM0109",
+    "name": "Bleeding gums",
+    "isActive": true
+  },
+  {
+    "id": "SYM0110",
+    "code": "SYM0110",
+    "name": "Swollen gums",
+    "isActive": true
+  },
+  {
+    "id": "SYM0111",
+    "code": "SYM0111",
+    "name": "Toothache",
+    "isActive": true
+  },
+  {
+    "id": "SYM0112",
+    "code": "SYM0112",
+    "name": "Jaw pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0113",
+    "code": "SYM0113",
+    "name": "Loss of taste",
+    "isActive": true
+  },
+  {
+    "id": "SYM0114",
+    "code": "SYM0114",
+    "name": "Altered taste",
+    "isActive": true
+  },
+  {
+    "id": "SYM0115",
+    "code": "SYM0115",
+    "name": "Tongue swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0116",
+    "code": "SYM0116",
+    "name": "Sore tongue",
+    "isActive": true
+  },
+  {
+    "id": "SYM0117",
+    "code": "SYM0117",
+    "name": "White patches in mouth",
+    "isActive": true
+  },
+  {
+    "id": "SYM0118",
+    "code": "SYM0118",
+    "name": "Excessive salivation",
+    "isActive": true
+  },
+  {
+    "id": "SYM0119",
+    "code": "SYM0119",
+    "name": "Difficulty opening mouth",
+    "isActive": true
+  },
+  {
+    "id": "SYM0120",
+    "code": "SYM0120",
+    "name": "Throat swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0121",
+    "code": "SYM0121",
+    "name": "Snoring",
+    "isActive": true
+  },
+  {
+    "id": "SYM0122",
+    "code": "SYM0122",
+    "name": "Cough",
+    "isActive": true
+  },
+  {
+    "id": "SYM0123",
+    "code": "SYM0123",
+    "name": "Dry cough",
+    "isActive": true
+  },
+  {
+    "id": "SYM0124",
+    "code": "SYM0124",
+    "name": "Productive cough",
+    "isActive": true
+  },
+  {
+    "id": "SYM0125",
+    "code": "SYM0125",
+    "name": "Chronic cough",
+    "isActive": true
+  },
+  {
+    "id": "SYM0126",
+    "code": "SYM0126",
+    "name": "Night cough",
+    "isActive": true
+  },
+  {
+    "id": "SYM0127",
+    "code": "SYM0127",
+    "name": "Coughing up blood",
+    "isActive": true
+  },
+  {
+    "id": "SYM0128",
+    "code": "SYM0128",
+    "name": "Sputum",
+    "isActive": true
+  },
+  {
+    "id": "SYM0129",
+    "code": "SYM0129",
+    "name": "Yellow-green sputum",
+    "isActive": true
+  },
+  {
+    "id": "SYM0130",
+    "code": "SYM0130",
+    "name": "Shortness of breath",
+    "isActive": true
+  },
+  {
+    "id": "SYM0131",
+    "code": "SYM0131",
+    "name": "Shortness of breath on exertion",
+    "isActive": true
+  },
+  {
+    "id": "SYM0132",
+    "code": "SYM0132",
+    "name": "Shortness of breath lying flat",
+    "isActive": true
+  },
+  {
+    "id": "SYM0133",
+    "code": "SYM0133",
+    "name": "Waking up breathless at night",
+    "isActive": true
+  },
+  {
+    "id": "SYM0134",
+    "code": "SYM0134",
+    "name": "Wheezing",
+    "isActive": true
+  },
+  {
+    "id": "SYM0135",
+    "code": "SYM0135",
+    "name": "Chest tightness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0136",
+    "code": "SYM0136",
+    "name": "Pleuritic chest pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0137",
+    "code": "SYM0137",
+    "name": "Rapid breathing",
+    "isActive": true
+  },
+  {
+    "id": "SYM0138",
+    "code": "SYM0138",
+    "name": "Difficulty breathing",
+    "isActive": true
+  },
+  {
+    "id": "SYM0139",
+    "code": "SYM0139",
+    "name": "Noisy breathing",
+    "isActive": true
+  },
+  {
+    "id": "SYM0140",
+    "code": "SYM0140",
+    "name": "Bluish lips",
+    "isActive": true
+  },
+  {
+    "id": "SYM0141",
+    "code": "SYM0141",
+    "name": "Hiccups",
+    "isActive": true
+  },
+  {
+    "id": "SYM0142",
+    "code": "SYM0142",
+    "name": "Breathing pauses during sleep",
+    "isActive": true
+  },
+  {
+    "id": "SYM0143",
+    "code": "SYM0143",
+    "name": "Chest pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0144",
+    "code": "SYM0144",
+    "name": "Crushing chest pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0145",
+    "code": "SYM0145",
+    "name": "Chest pain on exertion",
+    "isActive": true
+  },
+  {
+    "id": "SYM0146",
+    "code": "SYM0146",
+    "name": "Chest pain radiating to arm or jaw",
+    "isActive": true
+  },
+  {
+    "id": "SYM0147",
+    "code": "SYM0147",
+    "name": "Palpitations",
+    "isActive": true
+  },
+  {
+    "id": "SYM0148",
+    "code": "SYM0148",
+    "name": "Irregular heartbeat",
+    "isActive": true
+  },
+  {
+    "id": "SYM0149",
+    "code": "SYM0149",
+    "name": "Slow heartbeat",
+    "isActive": true
+  },
+  {
+    "id": "SYM0150",
+    "code": "SYM0150",
+    "name": "Fast heartbeat",
+    "isActive": true
+  },
+  {
+    "id": "SYM0151",
+    "code": "SYM0151",
+    "name": "Leg swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0152",
+    "code": "SYM0152",
+    "name": "Ankle swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0153",
+    "code": "SYM0153",
+    "name": "Calf pain on walking",
+    "isActive": true
+  },
+  {
+    "id": "SYM0154",
+    "code": "SYM0154",
+    "name": "Calf pain and swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0155",
+    "code": "SYM0155",
+    "name": "Cold hands and feet",
+    "isActive": true
+  },
+  {
+    "id": "SYM0156",
+    "code": "SYM0156",
+    "name": "Bluish fingers",
+    "isActive": true
+  },
+  {
+    "id": "SYM0157",
+    "code": "SYM0157",
+    "name": "Fainting on exertion",
+    "isActive": true
+  },
+  {
+    "id": "SYM0158",
+    "code": "SYM0158",
+    "name": "Varicose veins",
+    "isActive": true
+  },
+  {
+    "id": "SYM0159",
+    "code": "SYM0159",
+    "name": "High blood pressure reading",
+    "isActive": true
+  },
+  {
+    "id": "SYM0160",
+    "code": "SYM0160",
+    "name": "Low blood pressure reading",
+    "isActive": true
+  },
+  {
+    "id": "SYM0161",
+    "code": "SYM0161",
+    "name": "Dizziness on standing",
+    "isActive": true
+  },
+  {
+    "id": "SYM0162",
+    "code": "SYM0162",
+    "name": "Abdominal pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0163",
+    "code": "SYM0163",
+    "name": "Upper abdominal pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0164",
+    "code": "SYM0164",
+    "name": "Right upper abdominal pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0165",
+    "code": "SYM0165",
+    "name": "Right lower abdominal pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0166",
+    "code": "SYM0166",
+    "name": "Left lower abdominal pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0167",
+    "code": "SYM0167",
+    "name": "Lower abdominal pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0168",
+    "code": "SYM0168",
+    "name": "Pain around navel",
+    "isActive": true
+  },
+  {
+    "id": "SYM0169",
+    "code": "SYM0169",
+    "name": "Severe abdominal pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0170",
+    "code": "SYM0170",
+    "name": "Colicky abdominal pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0171",
+    "code": "SYM0171",
+    "name": "Nausea",
+    "isActive": true
+  },
+  {
+    "id": "SYM0172",
+    "code": "SYM0172",
+    "name": "Vomiting",
+    "isActive": true
+  },
+  {
+    "id": "SYM0173",
+    "code": "SYM0173",
+    "name": "Vomiting blood",
+    "isActive": true
+  },
+  {
+    "id": "SYM0174",
+    "code": "SYM0174",
+    "name": "Projectile vomiting",
+    "isActive": true
+  },
+  {
+    "id": "SYM0175",
+    "code": "SYM0175",
+    "name": "Heartburn",
+    "isActive": true
+  },
+  {
+    "id": "SYM0176",
+    "code": "SYM0176",
+    "name": "Acidity",
+    "isActive": true
+  },
+  {
+    "id": "SYM0177",
+    "code": "SYM0177",
+    "name": "Indigestion",
+    "isActive": true
+  },
+  {
+    "id": "SYM0178",
+    "code": "SYM0178",
+    "name": "Sour belching",
+    "isActive": true
+  },
+  {
+    "id": "SYM0179",
+    "code": "SYM0179",
+    "name": "Belching",
+    "isActive": true
+  },
+  {
+    "id": "SYM0180",
+    "code": "SYM0180",
+    "name": "Bloating",
+    "isActive": true
+  },
+  {
+    "id": "SYM0181",
+    "code": "SYM0181",
+    "name": "Excessive gas",
+    "isActive": true
+  },
+  {
+    "id": "SYM0182",
+    "code": "SYM0182",
+    "name": "Diarrhea",
+    "isActive": true
+  },
+  {
+    "id": "SYM0183",
+    "code": "SYM0183",
+    "name": "Bloody diarrhea",
+    "isActive": true
+  },
+  {
+    "id": "SYM0184",
+    "code": "SYM0184",
+    "name": "Watery diarrhea",
+    "isActive": true
+  },
+  {
+    "id": "SYM0185",
+    "code": "SYM0185",
+    "name": "Constipation",
+    "isActive": true
+  },
+  {
+    "id": "SYM0186",
+    "code": "SYM0186",
+    "name": "Blood in stool",
+    "isActive": true
+  },
+  {
+    "id": "SYM0187",
+    "code": "SYM0187",
+    "name": "Black tarry stool",
+    "isActive": true
+  },
+  {
+    "id": "SYM0188",
+    "code": "SYM0188",
+    "name": "Pale stool",
+    "isActive": true
+  },
+  {
+    "id": "SYM0189",
+    "code": "SYM0189",
+    "name": "Mucus in stool",
+    "isActive": true
+  },
+  {
+    "id": "SYM0190",
+    "code": "SYM0190",
+    "name": "Change in bowel habits",
+    "isActive": true
+  },
+  {
+    "id": "SYM0191",
+    "code": "SYM0191",
+    "name": "Urgency to pass stool",
+    "isActive": true
+  },
+  {
+    "id": "SYM0192",
+    "code": "SYM0192",
+    "name": "Fecal incontinence",
+    "isActive": true
+  },
+  {
+    "id": "SYM0193",
+    "code": "SYM0193",
+    "name": "Painful defecation",
+    "isActive": true
+  },
+  {
+    "id": "SYM0194",
+    "code": "SYM0194",
+    "name": "Anal pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0195",
+    "code": "SYM0195",
+    "name": "Anal itching",
+    "isActive": true
+  },
+  {
+    "id": "SYM0196",
+    "code": "SYM0196",
+    "name": "Piles",
+    "isActive": true
+  },
+  {
+    "id": "SYM0197",
+    "code": "SYM0197",
+    "name": "Anal swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0198",
+    "code": "SYM0198",
+    "name": "Yellowing of skin",
+    "isActive": true
+  },
+  {
+    "id": "SYM0199",
+    "code": "SYM0199",
+    "name": "Abdominal swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0200",
+    "code": "SYM0200",
+    "name": "Abdominal lump",
+    "isActive": true
+  },
+  {
+    "id": "SYM0201",
+    "code": "SYM0201",
+    "name": "Early satiety",
+    "isActive": true
+  },
+  {
+    "id": "SYM0202",
+    "code": "SYM0202",
+    "name": "Groin swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0203",
+    "code": "SYM0203",
+    "name": "Worms in stool",
+    "isActive": true
+  },
+  {
+    "id": "SYM0204",
+    "code": "SYM0204",
+    "name": "Burning urination",
+    "isActive": true
+  },
+  {
+    "id": "SYM0205",
+    "code": "SYM0205",
+    "name": "Frequent urination",
+    "isActive": true
+  },
+  {
+    "id": "SYM0206",
+    "code": "SYM0206",
+    "name": "Urgency to urinate",
+    "isActive": true
+  },
+  {
+    "id": "SYM0207",
+    "code": "SYM0207",
+    "name": "Night-time urination",
+    "isActive": true
+  },
+  {
+    "id": "SYM0208",
+    "code": "SYM0208",
+    "name": "Excessive urination",
+    "isActive": true
+  },
+  {
+    "id": "SYM0209",
+    "code": "SYM0209",
+    "name": "Reduced urine output",
+    "isActive": true
+  },
+  {
+    "id": "SYM0210",
+    "code": "SYM0210",
+    "name": "No urine output",
+    "isActive": true
+  },
+  {
+    "id": "SYM0211",
+    "code": "SYM0211",
+    "name": "Blood in urine",
+    "isActive": true
+  },
+  {
+    "id": "SYM0212",
+    "code": "SYM0212",
+    "name": "Cloudy urine",
+    "isActive": true
+  },
+  {
+    "id": "SYM0213",
+    "code": "SYM0213",
+    "name": "Dark urine",
+    "isActive": true
+  },
+  {
+    "id": "SYM0214",
+    "code": "SYM0214",
+    "name": "Foamy urine",
+    "isActive": true
+  },
+  {
+    "id": "SYM0215",
+    "code": "SYM0215",
+    "name": "Foul-smelling urine",
+    "isActive": true
+  },
+  {
+    "id": "SYM0216",
+    "code": "SYM0216",
+    "name": "Difficulty passing urine",
+    "isActive": true
+  },
+  {
+    "id": "SYM0217",
+    "code": "SYM0217",
+    "name": "Weak urine stream",
+    "isActive": true
+  },
+  {
+    "id": "SYM0218",
+    "code": "SYM0218",
+    "name": "Dribbling of urine",
+    "isActive": true
+  },
+  {
+    "id": "SYM0219",
+    "code": "SYM0219",
+    "name": "Incomplete bladder emptying",
+    "isActive": true
+  },
+  {
+    "id": "SYM0220",
+    "code": "SYM0220",
+    "name": "Inability to pass urine",
+    "isActive": true
+  },
+  {
+    "id": "SYM0221",
+    "code": "SYM0221",
+    "name": "Urinary incontinence",
+    "isActive": true
+  },
+  {
+    "id": "SYM0222",
+    "code": "SYM0222",
+    "name": "Bedwetting",
+    "isActive": true
+  },
+  {
+    "id": "SYM0223",
+    "code": "SYM0223",
+    "name": "Flank pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0224",
+    "code": "SYM0224",
+    "name": "Renal colic",
+    "isActive": true
+  },
+  {
+    "id": "SYM0225",
+    "code": "SYM0225",
+    "name": "Facial puffiness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0226",
+    "code": "SYM0226",
+    "name": "Testicular pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0227",
+    "code": "SYM0227",
+    "name": "Sudden severe testicular pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0228",
+    "code": "SYM0228",
+    "name": "Scrotal swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0229",
+    "code": "SYM0229",
+    "name": "Penile discharge",
+    "isActive": true
+  },
+  {
+    "id": "SYM0230",
+    "code": "SYM0230",
+    "name": "Penile sore",
+    "isActive": true
+  },
+  {
+    "id": "SYM0231",
+    "code": "SYM0231",
+    "name": "Erectile dysfunction",
+    "isActive": true
+  },
+  {
+    "id": "SYM0232",
+    "code": "SYM0232",
+    "name": "Premature ejaculation",
+    "isActive": true
+  },
+  {
+    "id": "SYM0233",
+    "code": "SYM0233",
+    "name": "Reduced libido",
+    "isActive": true
+  },
+  {
+    "id": "SYM0234",
+    "code": "SYM0234",
+    "name": "Blood in semen",
+    "isActive": true
+  },
+  {
+    "id": "SYM0235",
+    "code": "SYM0235",
+    "name": "Male infertility",
+    "isActive": true
+  },
+  {
+    "id": "SYM0236",
+    "code": "SYM0236",
+    "name": "Breast enlargement in male",
+    "isActive": true
+  },
+  {
+    "id": "SYM0237",
+    "code": "SYM0237",
+    "name": "Missed period",
+    "isActive": true
+  },
+  {
+    "id": "SYM0238",
+    "code": "SYM0238",
+    "name": "Irregular periods",
+    "isActive": true
+  },
+  {
+    "id": "SYM0239",
+    "code": "SYM0239",
+    "name": "Heavy periods",
+    "isActive": true
+  },
+  {
+    "id": "SYM0240",
+    "code": "SYM0240",
+    "name": "Painful periods",
+    "isActive": true
+  },
+  {
+    "id": "SYM0241",
+    "code": "SYM0241",
+    "name": "Scanty periods",
+    "isActive": true
+  },
+  {
+    "id": "SYM0242",
+    "code": "SYM0242",
+    "name": "Frequent periods",
+    "isActive": true
+  },
+  {
+    "id": "SYM0243",
+    "code": "SYM0243",
+    "name": "Bleeding between periods",
+    "isActive": true
+  },
+  {
+    "id": "SYM0244",
+    "code": "SYM0244",
+    "name": "Postmenopausal bleeding",
+    "isActive": true
+  },
+  {
+    "id": "SYM0245",
+    "code": "SYM0245",
+    "name": "Bleeding after intercourse",
+    "isActive": true
+  },
+  {
+    "id": "SYM0246",
+    "code": "SYM0246",
+    "name": "Vaginal discharge",
+    "isActive": true
+  },
+  {
+    "id": "SYM0247",
+    "code": "SYM0247",
+    "name": "Foul-smelling vaginal discharge",
+    "isActive": true
+  },
+  {
+    "id": "SYM0248",
+    "code": "SYM0248",
+    "name": "Vaginal itching",
+    "isActive": true
+  },
+  {
+    "id": "SYM0249",
+    "code": "SYM0249",
+    "name": "Vaginal dryness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0250",
+    "code": "SYM0250",
+    "name": "Pelvic pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0251",
+    "code": "SYM0251",
+    "name": "Pain during intercourse",
+    "isActive": true
+  },
+  {
+    "id": "SYM0252",
+    "code": "SYM0252",
+    "name": "Lump in vagina",
+    "isActive": true
+  },
+  {
+    "id": "SYM0253",
+    "code": "SYM0253",
+    "name": "Hot flushes",
+    "isActive": true
+  },
+  {
+    "id": "SYM0254",
+    "code": "SYM0254",
+    "name": "Female infertility",
+    "isActive": true
+  },
+  {
+    "id": "SYM0255",
+    "code": "SYM0255",
+    "name": "Excess facial hair",
+    "isActive": true
+  },
+  {
+    "id": "SYM0256",
+    "code": "SYM0256",
+    "name": "Morning sickness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0257",
+    "code": "SYM0257",
+    "name": "Severe vomiting in pregnancy",
+    "isActive": true
+  },
+  {
+    "id": "SYM0258",
+    "code": "SYM0258",
+    "name": "Bleeding in pregnancy",
+    "isActive": true
+  },
+  {
+    "id": "SYM0259",
+    "code": "SYM0259",
+    "name": "Abdominal pain in pregnancy",
+    "isActive": true
+  },
+  {
+    "id": "SYM0260",
+    "code": "SYM0260",
+    "name": "Reduced fetal movements",
+    "isActive": true
+  },
+  {
+    "id": "SYM0261",
+    "code": "SYM0261",
+    "name": "Leaking fluid in pregnancy",
+    "isActive": true
+  },
+  {
+    "id": "SYM0262",
+    "code": "SYM0262",
+    "name": "Labor pains",
+    "isActive": true
+  },
+  {
+    "id": "SYM0263",
+    "code": "SYM0263",
+    "name": "Swelling and headache in pregnancy",
+    "isActive": true
+  },
+  {
+    "id": "SYM0264",
+    "code": "SYM0264",
+    "name": "Breast pain during breastfeeding",
+    "isActive": true
+  },
+  {
+    "id": "SYM0265",
+    "code": "SYM0265",
+    "name": "Low breast milk supply",
+    "isActive": true
+  },
+  {
+    "id": "SYM0266",
+    "code": "SYM0266",
+    "name": "Heavy bleeding after delivery",
+    "isActive": true
+  },
+  {
+    "id": "SYM0267",
+    "code": "SYM0267",
+    "name": "Breast lump",
+    "isActive": true
+  },
+  {
+    "id": "SYM0268",
+    "code": "SYM0268",
+    "name": "Breast pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0269",
+    "code": "SYM0269",
+    "name": "Nipple discharge",
+    "isActive": true
+  },
+  {
+    "id": "SYM0270",
+    "code": "SYM0270",
+    "name": "Nipple retraction",
+    "isActive": true
+  },
+  {
+    "id": "SYM0271",
+    "code": "SYM0271",
+    "name": "Breast swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0272",
+    "code": "SYM0272",
+    "name": "Breast skin changes",
+    "isActive": true
+  },
+  {
+    "id": "SYM0273",
+    "code": "SYM0273",
+    "name": "Breast redness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0274",
+    "code": "SYM0274",
+    "name": "Joint pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0275",
+    "code": "SYM0275",
+    "name": "Joint swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0276",
+    "code": "SYM0276",
+    "name": "Joint stiffness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0277",
+    "code": "SYM0277",
+    "name": "Knee pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0278",
+    "code": "SYM0278",
+    "name": "Hip pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0279",
+    "code": "SYM0279",
+    "name": "Shoulder pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0280",
+    "code": "SYM0280",
+    "name": "Elbow pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0281",
+    "code": "SYM0281",
+    "name": "Wrist pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0282",
+    "code": "SYM0282",
+    "name": "Hand pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0283",
+    "code": "SYM0283",
+    "name": "Ankle pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0284",
+    "code": "SYM0284",
+    "name": "Heel pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0285",
+    "code": "SYM0285",
+    "name": "Foot pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0286",
+    "code": "SYM0286",
+    "name": "Back pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0287",
+    "code": "SYM0287",
+    "name": "Lower back pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0288",
+    "code": "SYM0288",
+    "name": "Upper back pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0289",
+    "code": "SYM0289",
+    "name": "Neck pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0290",
+    "code": "SYM0290",
+    "name": "Sciatica",
+    "isActive": true
+  },
+  {
+    "id": "SYM0291",
+    "code": "SYM0291",
+    "name": "Muscle cramps",
+    "isActive": true
+  },
+  {
+    "id": "SYM0292",
+    "code": "SYM0292",
+    "name": "Muscle weakness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0293",
+    "code": "SYM0293",
+    "name": "Muscle pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0294",
+    "code": "SYM0294",
+    "name": "Limited range of motion",
+    "isActive": true
+  },
+  {
+    "id": "SYM0295",
+    "code": "SYM0295",
+    "name": "Bone pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0296",
+    "code": "SYM0296",
+    "name": "Limping",
+    "isActive": true
+  },
+  {
+    "id": "SYM0297",
+    "code": "SYM0297",
+    "name": "Joint redness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0298",
+    "code": "SYM0298",
+    "name": "Big toe pain and swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0299",
+    "code": "SYM0299",
+    "name": "Deformity of limb",
+    "isActive": true
+  },
+  {
+    "id": "SYM0300",
+    "code": "SYM0300",
+    "name": "Clicking joints",
+    "isActive": true
+  },
+  {
+    "id": "SYM0301",
+    "code": "SYM0301",
+    "name": "Generalized body pain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0302",
+    "code": "SYM0302",
+    "name": "Rash",
+    "isActive": true
+  },
+  {
+    "id": "SYM0303",
+    "code": "SYM0303",
+    "name": "Itching",
+    "isActive": true
+  },
+  {
+    "id": "SYM0304",
+    "code": "SYM0304",
+    "name": "Hives",
+    "isActive": true
+  },
+  {
+    "id": "SYM0305",
+    "code": "SYM0305",
+    "name": "Skin redness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0306",
+    "code": "SYM0306",
+    "name": "Blisters",
+    "isActive": true
+  },
+  {
+    "id": "SYM0307",
+    "code": "SYM0307",
+    "name": "Pustules",
+    "isActive": true
+  },
+  {
+    "id": "SYM0308",
+    "code": "SYM0308",
+    "name": "Acne",
+    "isActive": true
+  },
+  {
+    "id": "SYM0309",
+    "code": "SYM0309",
+    "name": "Dry skin",
+    "isActive": true
+  },
+  {
+    "id": "SYM0310",
+    "code": "SYM0310",
+    "name": "Scaly skin",
+    "isActive": true
+  },
+  {
+    "id": "SYM0311",
+    "code": "SYM0311",
+    "name": "Skin lesion",
+    "isActive": true
+  },
+  {
+    "id": "SYM0312",
+    "code": "SYM0312",
+    "name": "Skin ulcer",
+    "isActive": true
+  },
+  {
+    "id": "SYM0313",
+    "code": "SYM0313",
+    "name": "Wound infection",
+    "isActive": true
+  },
+  {
+    "id": "SYM0314",
+    "code": "SYM0314",
+    "name": "Boil",
+    "isActive": true
+  },
+  {
+    "id": "SYM0315",
+    "code": "SYM0315",
+    "name": "Bruising",
+    "isActive": true
+  },
+  {
+    "id": "SYM0316",
+    "code": "SYM0316",
+    "name": "Small red spots",
+    "isActive": true
+  },
+  {
+    "id": "SYM0317",
+    "code": "SYM0317",
+    "name": "Purple patches",
+    "isActive": true
+  },
+  {
+    "id": "SYM0318",
+    "code": "SYM0318",
+    "name": "Skin discoloration",
+    "isActive": true
+  },
+  {
+    "id": "SYM0319",
+    "code": "SYM0319",
+    "name": "White patches on skin",
+    "isActive": true
+  },
+  {
+    "id": "SYM0320",
+    "code": "SYM0320",
+    "name": "Change in mole",
+    "isActive": true
+  },
+  {
+    "id": "SYM0321",
+    "code": "SYM0321",
+    "name": "Skin lump",
+    "isActive": true
+  },
+  {
+    "id": "SYM0322",
+    "code": "SYM0322",
+    "name": "Fungal infection of skin",
+    "isActive": true
+  },
+  {
+    "id": "SYM0323",
+    "code": "SYM0323",
+    "name": "Scabies",
+    "isActive": true
+  },
+  {
+    "id": "SYM0324",
+    "code": "SYM0324",
+    "name": "Burning skin",
+    "isActive": true
+  },
+  {
+    "id": "SYM0325",
+    "code": "SYM0325",
+    "name": "Sunburn",
+    "isActive": true
+  },
+  {
+    "id": "SYM0326",
+    "code": "SYM0326",
+    "name": "Hair loss",
+    "isActive": true
+  },
+  {
+    "id": "SYM0327",
+    "code": "SYM0327",
+    "name": "Patchy hair loss",
+    "isActive": true
+  },
+  {
+    "id": "SYM0328",
+    "code": "SYM0328",
+    "name": "Dandruff",
+    "isActive": true
+  },
+  {
+    "id": "SYM0329",
+    "code": "SYM0329",
+    "name": "Nail changes",
+    "isActive": true
+  },
+  {
+    "id": "SYM0330",
+    "code": "SYM0330",
+    "name": "Nail clubbing",
+    "isActive": true
+  },
+  {
+    "id": "SYM0331",
+    "code": "SYM0331",
+    "name": "Nail fungus",
+    "isActive": true
+  },
+  {
+    "id": "SYM0332",
+    "code": "SYM0332",
+    "name": "Ingrown toenail",
+    "isActive": true
+  },
+  {
+    "id": "SYM0333",
+    "code": "SYM0333",
+    "name": "Excessive body hair",
+    "isActive": true
+  },
+  {
+    "id": "SYM0334",
+    "code": "SYM0334",
+    "name": "Bed sores",
+    "isActive": true
+  },
+  {
+    "id": "SYM0335",
+    "code": "SYM0335",
+    "name": "Rapidly spreading skin redness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0336",
+    "code": "SYM0336",
+    "name": "Widespread blistering rash",
+    "isActive": true
+  },
+  {
+    "id": "SYM0337",
+    "code": "SYM0337",
+    "name": "Low blood sugar symptoms",
+    "isActive": true
+  },
+  {
+    "id": "SYM0338",
+    "code": "SYM0338",
+    "name": "High blood sugar reading",
+    "isActive": true
+  },
+  {
+    "id": "SYM0339",
+    "code": "SYM0339",
+    "name": "Neck swelling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0340",
+    "code": "SYM0340",
+    "name": "Slow wound healing",
+    "isActive": true
+  },
+  {
+    "id": "SYM0341",
+    "code": "SYM0341",
+    "name": "Darkened skin folds",
+    "isActive": true
+  },
+  {
+    "id": "SYM0342",
+    "code": "SYM0342",
+    "name": "Excessive hunger and thirst",
+    "isActive": true
+  },
+  {
+    "id": "SYM0343",
+    "code": "SYM0343",
+    "name": "Moon face",
+    "isActive": true
+  },
+  {
+    "id": "SYM0344",
+    "code": "SYM0344",
+    "name": "Hands and feet growing larger",
+    "isActive": true
+  },
+  {
+    "id": "SYM0345",
+    "code": "SYM0345",
+    "name": "Swollen lymph nodes",
+    "isActive": true
+  },
+  {
+    "id": "SYM0346",
+    "code": "SYM0346",
+    "name": "Neck lump",
+    "isActive": true
+  },
+  {
+    "id": "SYM0347",
+    "code": "SYM0347",
+    "name": "Armpit lump",
+    "isActive": true
+  },
+  {
+    "id": "SYM0348",
+    "code": "SYM0348",
+    "name": "Easy bleeding",
+    "isActive": true
+  },
+  {
+    "id": "SYM0349",
+    "code": "SYM0349",
+    "name": "Prolonged bleeding from cuts",
+    "isActive": true
+  },
+  {
+    "id": "SYM0350",
+    "code": "SYM0350",
+    "name": "Recurrent infections",
+    "isActive": true
+  },
+  {
+    "id": "SYM0351",
+    "code": "SYM0351",
+    "name": "Allergic reaction",
+    "isActive": true
+  },
+  {
+    "id": "SYM0352",
+    "code": "SYM0352",
+    "name": "Anaphylaxis",
+    "isActive": true
+  },
+  {
+    "id": "SYM0353",
+    "code": "SYM0353",
+    "name": "Pale and tired",
+    "isActive": true
+  },
+  {
+    "id": "SYM0354",
+    "code": "SYM0354",
+    "name": "Craving to eat ice or soil",
+    "isActive": true
+  },
+  {
+    "id": "SYM0355",
+    "code": "SYM0355",
+    "name": "Enlarged spleen",
+    "isActive": true
+  },
+  {
+    "id": "SYM0356",
+    "code": "SYM0356",
+    "name": "Anxiety",
+    "isActive": true
+  },
+  {
+    "id": "SYM0357",
+    "code": "SYM0357",
+    "name": "Panic attacks",
+    "isActive": true
+  },
+  {
+    "id": "SYM0358",
+    "code": "SYM0358",
+    "name": "Low mood",
+    "isActive": true
+  },
+  {
+    "id": "SYM0359",
+    "code": "SYM0359",
+    "name": "Loss of interest",
+    "isActive": true
+  },
+  {
+    "id": "SYM0360",
+    "code": "SYM0360",
+    "name": "Irritability",
+    "isActive": true
+  },
+  {
+    "id": "SYM0361",
+    "code": "SYM0361",
+    "name": "Mood swings",
+    "isActive": true
+  },
+  {
+    "id": "SYM0362",
+    "code": "SYM0362",
+    "name": "Excessive anger",
+    "isActive": true
+  },
+  {
+    "id": "SYM0363",
+    "code": "SYM0363",
+    "name": "Restlessness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0364",
+    "code": "SYM0364",
+    "name": "Suicidal thoughts",
+    "isActive": true
+  },
+  {
+    "id": "SYM0365",
+    "code": "SYM0365",
+    "name": "Hallucinations",
+    "isActive": true
+  },
+  {
+    "id": "SYM0366",
+    "code": "SYM0366",
+    "name": "Delusions",
+    "isActive": true
+  },
+  {
+    "id": "SYM0367",
+    "code": "SYM0367",
+    "name": "Paranoia",
+    "isActive": true
+  },
+  {
+    "id": "SYM0368",
+    "code": "SYM0368",
+    "name": "Obsessive thoughts",
+    "isActive": true
+  },
+  {
+    "id": "SYM0369",
+    "code": "SYM0369",
+    "name": "Social withdrawal",
+    "isActive": true
+  },
+  {
+    "id": "SYM0370",
+    "code": "SYM0370",
+    "name": "Excessive worry about health",
+    "isActive": true
+  },
+  {
+    "id": "SYM0371",
+    "code": "SYM0371",
+    "name": "Behavior change",
+    "isActive": true
+  },
+  {
+    "id": "SYM0372",
+    "code": "SYM0372",
+    "name": "Substance use",
+    "isActive": true
+  },
+  {
+    "id": "SYM0373",
+    "code": "SYM0373",
+    "name": "Alcohol use",
+    "isActive": true
+  },
+  {
+    "id": "SYM0374",
+    "code": "SYM0374",
+    "name": "Smoking",
+    "isActive": true
+  },
+  {
+    "id": "SYM0375",
+    "code": "SYM0375",
+    "name": "Low energy",
+    "isActive": true
+  },
+  {
+    "id": "SYM0376",
+    "code": "SYM0376",
+    "name": "Insomnia",
+    "isActive": true
+  },
+  {
+    "id": "SYM0377",
+    "code": "SYM0377",
+    "name": "Excessive sleepiness",
+    "isActive": true
+  },
+  {
+    "id": "SYM0378",
+    "code": "SYM0378",
+    "name": "Disturbed sleep",
+    "isActive": true
+  },
+  {
+    "id": "SYM0379",
+    "code": "SYM0379",
+    "name": "Nightmares",
+    "isActive": true
+  },
+  {
+    "id": "SYM0380",
+    "code": "SYM0380",
+    "name": "Sleepwalking",
+    "isActive": true
+  },
+  {
+    "id": "SYM0381",
+    "code": "SYM0381",
+    "name": "Teeth grinding",
+    "isActive": true
+  },
+  {
+    "id": "SYM0382",
+    "code": "SYM0382",
+    "name": "Poor feeding",
+    "isActive": true
+  },
+  {
+    "id": "SYM0383",
+    "code": "SYM0383",
+    "name": "Excessive crying",
+    "isActive": true
+  },
+  {
+    "id": "SYM0384",
+    "code": "SYM0384",
+    "name": "Failure to thrive",
+    "isActive": true
+  },
+  {
+    "id": "SYM0385",
+    "code": "SYM0385",
+    "name": "Delayed milestones",
+    "isActive": true
+  },
+  {
+    "id": "SYM0386",
+    "code": "SYM0386",
+    "name": "Neonatal jaundice",
+    "isActive": true
+  },
+  {
+    "id": "SYM0387",
+    "code": "SYM0387",
+    "name": "Fever in infant",
+    "isActive": true
+  },
+  {
+    "id": "SYM0388",
+    "code": "SYM0388",
+    "name": "Febrile seizure",
+    "isActive": true
+  },
+  {
+    "id": "SYM0389",
+    "code": "SYM0389",
+    "name": "Diaper rash",
+    "isActive": true
+  },
+  {
+    "id": "SYM0390",
+    "code": "SYM0390",
+    "name": "Teething",
+    "isActive": true
+  },
+  {
+    "id": "SYM0391",
+    "code": "SYM0391",
+    "name": "Sunken fontanelle",
+    "isActive": true
+  },
+  {
+    "id": "SYM0392",
+    "code": "SYM0392",
+    "name": "Bulging fontanelle",
+    "isActive": true
+  },
+  {
+    "id": "SYM0393",
+    "code": "SYM0393",
+    "name": "Lethargic child",
+    "isActive": true
+  },
+  {
+    "id": "SYM0394",
+    "code": "SYM0394",
+    "name": "Rapid breathing in child",
+    "isActive": true
+  },
+  {
+    "id": "SYM0395",
+    "code": "SYM0395",
+    "name": "Chest indrawing",
+    "isActive": true
+  },
+  {
+    "id": "SYM0396",
+    "code": "SYM0396",
+    "name": "Ear pulling",
+    "isActive": true
+  },
+  {
+    "id": "SYM0397",
+    "code": "SYM0397",
+    "name": "Bedwetting in child",
+    "isActive": true
+  },
+  {
+    "id": "SYM0398",
+    "code": "SYM0398",
+    "name": "Hyperactivity",
+    "isActive": true
+  },
+  {
+    "id": "SYM0399",
+    "code": "SYM0399",
+    "name": "Speech delay",
+    "isActive": true
+  },
+  {
+    "id": "SYM0400",
+    "code": "SYM0400",
+    "name": "Picky eating",
+    "isActive": true
+  },
+  {
+    "id": "SYM0401",
+    "code": "SYM0401",
+    "name": "Noisy breathing in infant",
+    "isActive": true
+  },
+  {
+    "id": "SYM0402",
+    "code": "SYM0402",
+    "name": "Umbilical discharge",
+    "isActive": true
+  },
+  {
+    "id": "SYM0403",
+    "code": "SYM0403",
+    "name": "Head injury",
+    "isActive": true
+  },
+  {
+    "id": "SYM0404",
+    "code": "SYM0404",
+    "name": "Road traffic accident",
+    "isActive": true
+  },
+  {
+    "id": "SYM0405",
+    "code": "SYM0405",
+    "name": "Fall",
+    "isActive": true
+  },
+  {
+    "id": "SYM0406",
+    "code": "SYM0406",
+    "name": "Cut",
+    "isActive": true
+  },
+  {
+    "id": "SYM0407",
+    "code": "SYM0407",
+    "name": "Abrasion",
+    "isActive": true
+  },
+  {
+    "id": "SYM0408",
+    "code": "SYM0408",
+    "name": "Contusion",
+    "isActive": true
+  },
+  {
+    "id": "SYM0409",
+    "code": "SYM0409",
+    "name": "Sprain",
+    "isActive": true
+  },
+  {
+    "id": "SYM0410",
+    "code": "SYM0410",
+    "name": "Suspected fracture",
+    "isActive": true
+  },
+  {
+    "id": "SYM0411",
+    "code": "SYM0411",
+    "name": "Burns",
+    "isActive": true
+  },
+  {
+    "id": "SYM0412",
+    "code": "SYM0412",
+    "name": "Dog bite",
+    "isActive": true
+  },
+  {
+    "id": "SYM0413",
+    "code": "SYM0413",
+    "name": "Snake bite",
+    "isActive": true
+  },
+  {
+    "id": "SYM0414",
+    "code": "SYM0414",
+    "name": "Insect bite",
+    "isActive": true
+  },
+  {
+    "id": "SYM0415",
+    "code": "SYM0415",
+    "name": "Bee sting",
+    "isActive": true
+  },
+  {
+    "id": "SYM0416",
+    "code": "SYM0416",
+    "name": "Poisoning",
+    "isActive": true
+  },
+  {
+    "id": "SYM0417",
+    "code": "SYM0417",
+    "name": "Drug overdose",
+    "isActive": true
+  },
+  {
+    "id": "SYM0418",
+    "code": "SYM0418",
+    "name": "Foreign body",
+    "isActive": true
+  },
+  {
+    "id": "SYM0419",
+    "code": "SYM0419",
+    "name": "Bleeding wound",
+    "isActive": true
+  },
+  {
+    "id": "SYM0420",
+    "code": "SYM0420",
+    "name": "Electric shock",
+    "isActive": true
+  },
+  {
+    "id": "SYM0421",
+    "code": "SYM0421",
+    "name": "Heat stroke",
+    "isActive": true
+  },
+  {
+    "id": "SYM0422",
+    "code": "SYM0422",
+    "name": "Workplace injury",
+    "isActive": true
+  }
+]

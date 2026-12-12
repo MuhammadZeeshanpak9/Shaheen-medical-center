@@ -1,0 +1,423 @@
+symptom_id,symptom_name
+SYM0001,Fever
+SYM0002,High grade fever
+SYM0003,Low grade fever
+SYM0004,Fever with chills
+SYM0005,Intermittent fever
+SYM0006,Night fever
+SYM0007,Chills
+SYM0008,Rigors
+SYM0009,Fatigue
+SYM0010,Generalized weakness
+SYM0011,Lethargy
+SYM0012,Body aches
+SYM0013,Loss of appetite
+SYM0014,Increased appetite
+SYM0015,Unintentional weight loss
+SYM0016,Weight gain
+SYM0017,Night sweats
+SYM0018,Excessive sweating
+SYM0019,Cold intolerance
+SYM0020,Heat intolerance
+SYM0021,Excessive thirst
+SYM0022,Dehydration
+SYM0023,Fainting
+SYM0024,Near fainting
+SYM0025,Generalized swelling
+SYM0026,Pallor
+SYM0027,Flu-like symptoms
+SYM0028,Feeling unwell
+SYM0029,Unresponsiveness
+SYM0030,Headache
+SYM0031,Severe sudden headache
+SYM0032,One-sided headache
+SYM0033,Throbbing headache
+SYM0034,Morning headache
+SYM0035,Dizziness
+SYM0036,Vertigo
+SYM0037,Lightheadedness
+SYM0038,Seizure
+SYM0039,Tremor
+SYM0040,Numbness
+SYM0041,Tingling
+SYM0042,Burning feet
+SYM0043,Weakness of one side of body
+SYM0044,Facial drooping
+SYM0045,Slurred speech
+SYM0046,Difficulty speaking
+SYM0047,Confusion
+SYM0048,Memory loss
+SYM0049,Poor concentration
+SYM0050,Loss of consciousness
+SYM0051,Drowsiness
+SYM0052,Unsteady gait
+SYM0053,Difficulty walking
+SYM0054,Involuntary movements
+SYM0055,Muscle twitching
+SYM0056,Neck stiffness
+SYM0057,Sensitivity to light
+SYM0058,Sensitivity to sound
+SYM0059,Facial pain
+SYM0060,Fainting spells
+SYM0061,Sudden loss of vision with headache
+SYM0062,Restless legs
+SYM0063,Blurred vision
+SYM0064,Sudden loss of vision
+SYM0065,Double vision
+SYM0066,Eye pain
+SYM0067,Red eye
+SYM0068,Itchy eyes
+SYM0069,Watery eyes
+SYM0070,Eye discharge
+SYM0071,Dry eyes
+SYM0072,Eye swelling
+SYM0073,Foreign body sensation in eye
+SYM0074,Flashes of light
+SYM0075,Floaters
+SYM0076,Yellow eyes
+SYM0077,Drooping eyelid
+SYM0078,Night blindness
+SYM0079,Halos around lights
+SYM0080,Squint
+SYM0081,Bulging eyes
+SYM0082,Eye injury
+SYM0083,Ear pain
+SYM0084,Ear discharge
+SYM0085,Hearing loss
+SYM0086,Sudden hearing loss
+SYM0087,Ringing in ears
+SYM0088,Ear fullness
+SYM0089,Itchy ear
+SYM0090,Ear bleeding
+SYM0091,Ear wax
+SYM0092,Runny nose
+SYM0093,Nasal congestion
+SYM0094,Sneezing
+SYM0095,Nosebleed
+SYM0096,Loss of smell
+SYM0097,Postnasal drip
+SYM0098,Sinus pain
+SYM0099,Sore throat
+SYM0100,Hoarseness
+SYM0101,Loss of voice
+SYM0102,Difficulty swallowing
+SYM0103,Painful swallowing
+SYM0104,Lump in throat
+SYM0105,Tonsil swelling
+SYM0106,Mouth ulcers
+SYM0107,Dry mouth
+SYM0108,Bad breath
+SYM0109,Bleeding gums
+SYM0110,Swollen gums
+SYM0111,Toothache
+SYM0112,Jaw pain
+SYM0113,Loss of taste
+SYM0114,Altered taste
+SYM0115,Tongue swelling
+SYM0116,Sore tongue
+SYM0117,White patches in mouth
+SYM0118,Excessive salivation
+SYM0119,Difficulty opening mouth
+SYM0120,Throat swelling
+SYM0121,Snoring
+SYM0122,Cough
+SYM0123,Dry cough
+SYM0124,Productive cough
+SYM0125,Chronic cough
+SYM0126,Night cough
+SYM0127,Coughing up blood
+SYM0128,Sputum
+SYM0129,Yellow-green sputum
+SYM0130,Shortness of breath
+SYM0131,Shortness of breath on exertion
+SYM0132,Shortness of breath lying flat
+SYM0133,Waking up breathless at night
+SYM0134,Wheezing
+SYM0135,Chest tightness
+SYM0136,Pleuritic chest pain
+SYM0137,Rapid breathing
+SYM0138,Difficulty breathing
+SYM0139,Noisy breathing
+SYM0140,Bluish lips
+SYM0141,Hiccups
+SYM0142,Breathing pauses during sleep
+SYM0143,Chest pain
+SYM0144,Crushing chest pain
+SYM0145,Chest pain on exertion
+SYM0146,Chest pain radiating to arm or jaw
+SYM0147,Palpitations
+SYM0148,Irregular heartbeat
+SYM0149,Slow heartbeat
+SYM0150,Fast heartbeat
+SYM0151,Leg swelling
+SYM0152,Ankle swelling
+SYM0153,Calf pain on walking
+SYM0154,Calf pain and swelling
+SYM0155,Cold hands and feet
+SYM0156,Bluish fingers
+SYM0157,Fainting on exertion
+SYM0158,Varicose veins
+SYM0159,High blood pressure reading
+SYM0160,Low blood pressure reading
+SYM0161,Dizziness on standing
+SYM0162,Abdominal pain
+SYM0163,Upper abdominal pain
+SYM0164,Right upper abdominal pain
+SYM0165,Right lower abdominal pain
+SYM0166,Left lower abdominal pain
+SYM0167,Lower abdominal pain
+SYM0168,Pain around navel
+SYM0169,Severe abdominal pain
+SYM0170,Colicky abdominal pain
+SYM0171,Nausea
+SYM0172,Vomiting
+SYM0173,Vomiting blood
+SYM0174,Projectile vomiting
+SYM0175,Heartburn
+SYM0176,Acidity
+SYM0177,Indigestion
+SYM0178,Sour belching
+SYM0179,Belching
+SYM0180,Bloating
+SYM0181,Excessive gas
+SYM0182,Diarrhea
+SYM0183,Bloody diarrhea
+SYM0184,Watery diarrhea
+SYM0185,Constipation
+SYM0186,Blood in stool
+SYM0187,Black tarry stool
+SYM0188,Pale stool
+SYM0189,Mucus in stool
+SYM0190,Change in bowel habits
+SYM0191,Urgency to pass stool
+SYM0192,Fecal incontinence
+SYM0193,Painful defecation
+SYM0194,Anal pain
+SYM0195,Anal itching
+SYM0196,Piles
+SYM0197,Anal swelling
+SYM0198,Yellowing of skin
+SYM0199,Abdominal swelling
+SYM0200,Abdominal lump
+SYM0201,Early satiety
+SYM0202,Groin swelling
+SYM0203,Worms in stool
+SYM0204,Burning urination
+SYM0205,Frequent urination
+SYM0206,Urgency to urinate
+SYM0207,Night-time urination
+SYM0208,Excessive urination
+SYM0209,Reduced urine output
+SYM0210,No urine output
+SYM0211,Blood in urine
+SYM0212,Cloudy urine
+SYM0213,Dark urine
+SYM0214,Foamy urine
+SYM0215,Foul-smelling urine
+SYM0216,Difficulty passing urine
+SYM0217,Weak urine stream
+SYM0218,Dribbling of urine
+SYM0219,Incomplete bladder emptying
+SYM0220,Inability to pass urine
+SYM0221,Urinary incontinence
+SYM0222,Bedwetting
+SYM0223,Flank pain
+SYM0224,Renal colic
+SYM0225,Facial puffiness
+SYM0226,Testicular pain
+SYM0227,Sudden severe testicular pain
+SYM0228,Scrotal swelling
+SYM0229,Penile discharge
+SYM0230,Penile sore
+SYM0231,Erectile dysfunction
+SYM0232,Premature ejaculation
+SYM0233,Reduced libido
+SYM0234,Blood in semen
+SYM0235,Male infertility
+SYM0236,Breast enlargement in male
+SYM0237,Missed period
+SYM0238,Irregular periods
+SYM0239,Heavy periods
+SYM0240,Painful periods
+SYM0241,Scanty periods
+SYM0242,Frequent periods
+SYM0243,Bleeding between periods
+SYM0244,Postmenopausal bleeding
+SYM0245,Bleeding after intercourse
+SYM0246,Vaginal discharge
+SYM0247,Foul-smelling vaginal discharge
+SYM0248,Vaginal itching
+SYM0249,Vaginal dryness
+SYM0250,Pelvic pain
+SYM0251,Pain during intercourse
+SYM0252,Lump in vagina
+SYM0253,Hot flushes
+SYM0254,Female infertility
+SYM0255,Excess facial hair
+SYM0256,Morning sickness
+SYM0257,Severe vomiting in pregnancy
+SYM0258,Bleeding in pregnancy
+SYM0259,Abdominal pain in pregnancy
+SYM0260,Reduced fetal movements
+SYM0261,Leaking fluid in pregnancy
+SYM0262,Labor pains
+SYM0263,Swelling and headache in pregnancy
+SYM0264,Breast pain during breastfeeding
+SYM0265,Low breast milk supply
+SYM0266,Heavy bleeding after delivery
+SYM0267,Breast lump
+SYM0268,Breast pain
+SYM0269,Nipple discharge
+SYM0270,Nipple retraction
+SYM0271,Breast swelling
+SYM0272,Breast skin changes
+SYM0273,Breast redness
+SYM0274,Joint pain
+SYM0275,Joint swelling
+SYM0276,Joint stiffness
+SYM0277,Knee pain
+SYM0278,Hip pain
+SYM0279,Shoulder pain
+SYM0280,Elbow pain
+SYM0281,Wrist pain
+SYM0282,Hand pain
+SYM0283,Ankle pain
+SYM0284,Heel pain
+SYM0285,Foot pain
+SYM0286,Back pain
+SYM0287,Lower back pain
+SYM0288,Upper back pain
+SYM0289,Neck pain
+SYM0290,Sciatica
+SYM0291,Muscle cramps
+SYM0292,Muscle weakness
+SYM0293,Muscle pain
+SYM0294,Limited range of motion
+SYM0295,Bone pain
+SYM0296,Limping
+SYM0297,Joint redness
+SYM0298,Big toe pain and swelling
+SYM0299,Deformity of limb
+SYM0300,Clicking joints
+SYM0301,Generalized body pain
+SYM0302,Rash
+SYM0303,Itching
+SYM0304,Hives
+SYM0305,Skin redness
+SYM0306,Blisters
+SYM0307,Pustules
+SYM0308,Acne
+SYM0309,Dry skin
+SYM0310,Scaly skin
+SYM0311,Skin lesion
+SYM0312,Skin ulcer
+SYM0313,Wound infection
+SYM0314,Boil
+SYM0315,Bruising
+SYM0316,Small red spots
+SYM0317,Purple patches
+SYM0318,Skin discoloration
+SYM0319,White patches on skin
+SYM0320,Change in mole
+SYM0321,Skin lump
+SYM0322,Fungal infection of skin
+SYM0323,Scabies
+SYM0324,Burning skin
+SYM0325,Sunburn
+SYM0326,Hair loss
+SYM0327,Patchy hair loss
+SYM0328,Dandruff
+SYM0329,Nail changes
+SYM0330,Nail clubbing
+SYM0331,Nail fungus
+SYM0332,Ingrown toenail
+SYM0333,Excessive body hair
+SYM0334,Bed sores
+SYM0335,Rapidly spreading skin redness
+SYM0336,Widespread blistering rash
+SYM0337,Low blood sugar symptoms
+SYM0338,High blood sugar reading
+SYM0339,Neck swelling
+SYM0340,Slow wound healing
+SYM0341,Darkened skin folds
+SYM0342,Excessive hunger and thirst
+SYM0343,Moon face
+SYM0344,Hands and feet growing larger
+SYM0345,Swollen lymph nodes
+SYM0346,Neck lump
+SYM0347,Armpit lump
+SYM0348,Easy bleeding
+SYM0349,Prolonged bleeding from cuts
+SYM0350,Recurrent infections
+SYM0351,Allergic reaction
+SYM0352,Anaphylaxis
+SYM0353,Pale and tired
+SYM0354,Craving to eat ice or soil
+SYM0355,Enlarged spleen
+SYM0356,Anxiety
+SYM0357,Panic attacks
+SYM0358,Low mood
+SYM0359,Loss of interest
+SYM0360,Irritability
+SYM0361,Mood swings
+SYM0362,Excessive anger
+SYM0363,Restlessness
+SYM0364,Suicidal thoughts
+SYM0365,Hallucinations
+SYM0366,Delusions
+SYM0367,Paranoia
+SYM0368,Obsessive thoughts
+SYM0369,Social withdrawal
+SYM0370,Excessive worry about health
+SYM0371,Behavior change
+SYM0372,Substance use
+SYM0373,Alcohol use
+SYM0374,Smoking
+SYM0375,Low energy
+SYM0376,Insomnia
+SYM0377,Excessive sleepiness
+SYM0378,Disturbed sleep
+SYM0379,Nightmares
+SYM0380,Sleepwalking
+SYM0381,Teeth grinding
+SYM0382,Poor feeding
+SYM0383,Excessive crying
+SYM0384,Failure to thrive
+SYM0385,Delayed milestones
+SYM0386,Neonatal jaundice
+SYM0387,Fever in infant
+SYM0388,Febrile seizure
+SYM0389,Diaper rash
+SYM0390,Teething
+SYM0391,Sunken fontanelle
+SYM0392,Bulging fontanelle
+SYM0393,Lethargic child
+SYM0394,Rapid breathing in child
+SYM0395,Chest indrawing
+SYM0396,Ear pulling
+SYM0397,Bedwetting in child
+SYM0398,Hyperactivity
+SYM0399,Speech delay
+SYM0400,Picky eating
+SYM0401,Noisy breathing in infant
+SYM0402,Umbilical discharge
+SYM0403,Head injury
+SYM0404,Road traffic accident
+SYM0405,Fall
+SYM0406,Cut
+SYM0407,Abrasion
+SYM0408,Contusion
+SYM0409,Sprain
+SYM0410,Suspected fracture
+SYM0411,Burns
+SYM0412,Dog bite
+SYM0413,Snake bite
+SYM0414,Insect bite
+SYM0415,Bee sting
+SYM0416,Poisoning
+SYM0417,Drug overdose
+SYM0418,Foreign body
+SYM0419,Bleeding wound
+SYM0420,Electric shock
+SYM0421,Heat stroke
+SYM0422,Workplace injury

@@ -1,0 +1,2852 @@
+[
+  {
+    "id": "SGN0001",
+    "code": "SGN0001",
+    "name": "Fever on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0002",
+    "code": "SGN0002",
+    "name": "High grade fever on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0003",
+    "code": "SGN0003",
+    "name": "Hypothermia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0004",
+    "code": "SGN0004",
+    "name": "Tachycardia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0005",
+    "code": "SGN0005",
+    "name": "Bradycardia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0006",
+    "code": "SGN0006",
+    "name": "Irregular pulse",
+    "isActive": true
+  },
+  {
+    "id": "SGN0007",
+    "code": "SGN0007",
+    "name": "Weak thready pulse",
+    "isActive": true
+  },
+  {
+    "id": "SGN0008",
+    "code": "SGN0008",
+    "name": "Bounding pulse",
+    "isActive": true
+  },
+  {
+    "id": "SGN0009",
+    "code": "SGN0009",
+    "name": "Pulse deficit",
+    "isActive": true
+  },
+  {
+    "id": "SGN0010",
+    "code": "SGN0010",
+    "name": "Raised blood pressure",
+    "isActive": true
+  },
+  {
+    "id": "SGN0011",
+    "code": "SGN0011",
+    "name": "Severely raised blood pressure",
+    "isActive": true
+  },
+  {
+    "id": "SGN0012",
+    "code": "SGN0012",
+    "name": "Hypotension",
+    "isActive": true
+  },
+  {
+    "id": "SGN0013",
+    "code": "SGN0013",
+    "name": "Postural drop in blood pressure",
+    "isActive": true
+  },
+  {
+    "id": "SGN0014",
+    "code": "SGN0014",
+    "name": "Tachypnea",
+    "isActive": true
+  },
+  {
+    "id": "SGN0015",
+    "code": "SGN0015",
+    "name": "Bradypnea",
+    "isActive": true
+  },
+  {
+    "id": "SGN0016",
+    "code": "SGN0016",
+    "name": "Low oxygen saturation",
+    "isActive": true
+  },
+  {
+    "id": "SGN0017",
+    "code": "SGN0017",
+    "name": "Pulsus paradoxus",
+    "isActive": true
+  },
+  {
+    "id": "SGN0018",
+    "code": "SGN0018",
+    "name": "Radio-femoral delay",
+    "isActive": true
+  },
+  {
+    "id": "SGN0019",
+    "code": "SGN0019",
+    "name": "Vitals stable",
+    "isActive": true
+  },
+  {
+    "id": "SGN0020",
+    "code": "SGN0020",
+    "name": "Afebrile",
+    "isActive": true
+  },
+  {
+    "id": "SGN0021",
+    "code": "SGN0021",
+    "name": "Ill-looking",
+    "isActive": true
+  },
+  {
+    "id": "SGN0022",
+    "code": "SGN0022",
+    "name": "Lethargic",
+    "isActive": true
+  },
+  {
+    "id": "SGN0023",
+    "code": "SGN0023",
+    "name": "Unconscious",
+    "isActive": true
+  },
+  {
+    "id": "SGN0024",
+    "code": "SGN0024",
+    "name": "Altered level of consciousness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0025",
+    "code": "SGN0025",
+    "name": "Restless",
+    "isActive": true
+  },
+  {
+    "id": "SGN0026",
+    "code": "SGN0026",
+    "name": "Anxious",
+    "isActive": true
+  },
+  {
+    "id": "SGN0027",
+    "code": "SGN0027",
+    "name": "Distressed",
+    "isActive": true
+  },
+  {
+    "id": "SGN0028",
+    "code": "SGN0028",
+    "name": "In pain",
+    "isActive": true
+  },
+  {
+    "id": "SGN0029",
+    "code": "SGN0029",
+    "name": "Respiratory distress",
+    "isActive": true
+  },
+  {
+    "id": "SGN0030",
+    "code": "SGN0030",
+    "name": "Cachexia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0031",
+    "code": "SGN0031",
+    "name": "Obese",
+    "isActive": true
+  },
+  {
+    "id": "SGN0032",
+    "code": "SGN0032",
+    "name": "Underweight",
+    "isActive": true
+  },
+  {
+    "id": "SGN0033",
+    "code": "SGN0033",
+    "name": "Moon face",
+    "isActive": true
+  },
+  {
+    "id": "SGN0034",
+    "code": "SGN0034",
+    "name": "Dysmorphic features",
+    "isActive": true
+  },
+  {
+    "id": "SGN0035",
+    "code": "SGN0035",
+    "name": "Abnormal gait",
+    "isActive": true
+  },
+  {
+    "id": "SGN0036",
+    "code": "SGN0036",
+    "name": "Foul breath odor",
+    "isActive": true
+  },
+  {
+    "id": "SGN0037",
+    "code": "SGN0037",
+    "name": "Fruity breath odor",
+    "isActive": true
+  },
+  {
+    "id": "SGN0038",
+    "code": "SGN0038",
+    "name": "Alcohol on breath",
+    "isActive": true
+  },
+  {
+    "id": "SGN0039",
+    "code": "SGN0039",
+    "name": "Uremic breath odor",
+    "isActive": true
+  },
+  {
+    "id": "SGN0040",
+    "code": "SGN0040",
+    "name": "Hepatic fetor",
+    "isActive": true
+  },
+  {
+    "id": "SGN0041",
+    "code": "SGN0041",
+    "name": "Well-looking",
+    "isActive": true
+  },
+  {
+    "id": "SGN0042",
+    "code": "SGN0042",
+    "name": "Conscious and oriented",
+    "isActive": true
+  },
+  {
+    "id": "SGN0043",
+    "code": "SGN0043",
+    "name": "Pallor",
+    "isActive": true
+  },
+  {
+    "id": "SGN0044",
+    "code": "SGN0044",
+    "name": "Jaundice on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0045",
+    "code": "SGN0045",
+    "name": "Central cyanosis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0046",
+    "code": "SGN0046",
+    "name": "Peripheral cyanosis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0047",
+    "code": "SGN0047",
+    "name": "Clubbing",
+    "isActive": true
+  },
+  {
+    "id": "SGN0048",
+    "code": "SGN0048",
+    "name": "Koilonychia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0049",
+    "code": "SGN0049",
+    "name": "Leukonychia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0050",
+    "code": "SGN0050",
+    "name": "Splinter hemorrhages",
+    "isActive": true
+  },
+  {
+    "id": "SGN0051",
+    "code": "SGN0051",
+    "name": "Pedal edema",
+    "isActive": true
+  },
+  {
+    "id": "SGN0052",
+    "code": "SGN0052",
+    "name": "Non-pitting edema",
+    "isActive": true
+  },
+  {
+    "id": "SGN0053",
+    "code": "SGN0053",
+    "name": "Sacral edema",
+    "isActive": true
+  },
+  {
+    "id": "SGN0054",
+    "code": "SGN0054",
+    "name": "Facial puffiness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0055",
+    "code": "SGN0055",
+    "name": "Generalized edema",
+    "isActive": true
+  },
+  {
+    "id": "SGN0056",
+    "code": "SGN0056",
+    "name": "Cervical lymphadenopathy",
+    "isActive": true
+  },
+  {
+    "id": "SGN0057",
+    "code": "SGN0057",
+    "name": "Axillary lymphadenopathy",
+    "isActive": true
+  },
+  {
+    "id": "SGN0058",
+    "code": "SGN0058",
+    "name": "Inguinal lymphadenopathy",
+    "isActive": true
+  },
+  {
+    "id": "SGN0059",
+    "code": "SGN0059",
+    "name": "Generalized lymphadenopathy",
+    "isActive": true
+  },
+  {
+    "id": "SGN0060",
+    "code": "SGN0060",
+    "name": "Supraclavicular lymph node",
+    "isActive": true
+  },
+  {
+    "id": "SGN0061",
+    "code": "SGN0061",
+    "name": "Mild dehydration",
+    "isActive": true
+  },
+  {
+    "id": "SGN0062",
+    "code": "SGN0062",
+    "name": "Severe dehydration",
+    "isActive": true
+  },
+  {
+    "id": "SGN0063",
+    "code": "SGN0063",
+    "name": "Dry mucous membranes",
+    "isActive": true
+  },
+  {
+    "id": "SGN0064",
+    "code": "SGN0064",
+    "name": "Reduced skin turgor",
+    "isActive": true
+  },
+  {
+    "id": "SGN0065",
+    "code": "SGN0065",
+    "name": "Sunken eyes",
+    "isActive": true
+  },
+  {
+    "id": "SGN0066",
+    "code": "SGN0066",
+    "name": "Delayed capillary refill",
+    "isActive": true
+  },
+  {
+    "id": "SGN0067",
+    "code": "SGN0067",
+    "name": "Cold peripheries",
+    "isActive": true
+  },
+  {
+    "id": "SGN0068",
+    "code": "SGN0068",
+    "name": "Raised JVP",
+    "isActive": true
+  },
+  {
+    "id": "SGN0069",
+    "code": "SGN0069",
+    "name": "Thyroid enlargement",
+    "isActive": true
+  },
+  {
+    "id": "SGN0070",
+    "code": "SGN0070",
+    "name": "Thyroid nodule palpable",
+    "isActive": true
+  },
+  {
+    "id": "SGN0071",
+    "code": "SGN0071",
+    "name": "Palmar erythema",
+    "isActive": true
+  },
+  {
+    "id": "SGN0072",
+    "code": "SGN0072",
+    "name": "Spider nevi",
+    "isActive": true
+  },
+  {
+    "id": "SGN0073",
+    "code": "SGN0073",
+    "name": "Gynecomastia on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0074",
+    "code": "SGN0074",
+    "name": "Flapping tremor",
+    "isActive": true
+  },
+  {
+    "id": "SGN0075",
+    "code": "SGN0075",
+    "name": "Parotid enlargement",
+    "isActive": true
+  },
+  {
+    "id": "SGN0076",
+    "code": "SGN0076",
+    "name": "Bruising on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0077",
+    "code": "SGN0077",
+    "name": "\"No pallor",
+    "isActive": true
+  },
+  {
+    "id": "SGN0078",
+    "code": "SGN0078",
+    "name": "Conjunctival congestion",
+    "isActive": true
+  },
+  {
+    "id": "SGN0079",
+    "code": "SGN0079",
+    "name": "Conjunctival pallor",
+    "isActive": true
+  },
+  {
+    "id": "SGN0080",
+    "code": "SGN0080",
+    "name": "Scleral icterus",
+    "isActive": true
+  },
+  {
+    "id": "SGN0081",
+    "code": "SGN0081",
+    "name": "Subconjunctival hemorrhage",
+    "isActive": true
+  },
+  {
+    "id": "SGN0082",
+    "code": "SGN0082",
+    "name": "Eye discharge on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0083",
+    "code": "SGN0083",
+    "name": "Periorbital swelling",
+    "isActive": true
+  },
+  {
+    "id": "SGN0084",
+    "code": "SGN0084",
+    "name": "Lid edema",
+    "isActive": true
+  },
+  {
+    "id": "SGN0085",
+    "code": "SGN0085",
+    "name": "Stye on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0086",
+    "code": "SGN0086",
+    "name": "Ptosis on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0087",
+    "code": "SGN0087",
+    "name": "Proptosis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0088",
+    "code": "SGN0088",
+    "name": "Lid lag",
+    "isActive": true
+  },
+  {
+    "id": "SGN0089",
+    "code": "SGN0089",
+    "name": "Squint on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0090",
+    "code": "SGN0090",
+    "name": "Nystagmus",
+    "isActive": true
+  },
+  {
+    "id": "SGN0091",
+    "code": "SGN0091",
+    "name": "Unequal pupils",
+    "isActive": true
+  },
+  {
+    "id": "SGN0092",
+    "code": "SGN0092",
+    "name": "Fixed dilated pupils",
+    "isActive": true
+  },
+  {
+    "id": "SGN0093",
+    "code": "SGN0093",
+    "name": "Pinpoint pupils",
+    "isActive": true
+  },
+  {
+    "id": "SGN0094",
+    "code": "SGN0094",
+    "name": "Dilated pupils",
+    "isActive": true
+  },
+  {
+    "id": "SGN0095",
+    "code": "SGN0095",
+    "name": "Sluggish pupillary reaction",
+    "isActive": true
+  },
+  {
+    "id": "SGN0096",
+    "code": "SGN0096",
+    "name": "Corneal opacity",
+    "isActive": true
+  },
+  {
+    "id": "SGN0097",
+    "code": "SGN0097",
+    "name": "Corneal ulcer on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0098",
+    "code": "SGN0098",
+    "name": "Cataract on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0099",
+    "code": "SGN0099",
+    "name": "Papilledema",
+    "isActive": true
+  },
+  {
+    "id": "SGN0100",
+    "code": "SGN0100",
+    "name": "Retinal hemorrhages",
+    "isActive": true
+  },
+  {
+    "id": "SGN0101",
+    "code": "SGN0101",
+    "name": "Reduced visual acuity",
+    "isActive": true
+  },
+  {
+    "id": "SGN0102",
+    "code": "SGN0102",
+    "name": "Visual field defect",
+    "isActive": true
+  },
+  {
+    "id": "SGN0103",
+    "code": "SGN0103",
+    "name": "Kayser-Fleischer rings",
+    "isActive": true
+  },
+  {
+    "id": "SGN0104",
+    "code": "SGN0104",
+    "name": "Arcus senilis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0105",
+    "code": "SGN0105",
+    "name": "Xanthelasma",
+    "isActive": true
+  },
+  {
+    "id": "SGN0106",
+    "code": "SGN0106",
+    "name": "Bitot spots",
+    "isActive": true
+  },
+  {
+    "id": "SGN0107",
+    "code": "SGN0107",
+    "name": "Pupils equal and reactive",
+    "isActive": true
+  },
+  {
+    "id": "SGN0108",
+    "code": "SGN0108",
+    "name": "Fundus normal",
+    "isActive": true
+  },
+  {
+    "id": "SGN0109",
+    "code": "SGN0109",
+    "name": "Congested pharynx",
+    "isActive": true
+  },
+  {
+    "id": "SGN0110",
+    "code": "SGN0110",
+    "name": "Enlarged tonsils",
+    "isActive": true
+  },
+  {
+    "id": "SGN0111",
+    "code": "SGN0111",
+    "name": "Tonsillar exudate",
+    "isActive": true
+  },
+  {
+    "id": "SGN0112",
+    "code": "SGN0112",
+    "name": "Peritonsillar swelling",
+    "isActive": true
+  },
+  {
+    "id": "SGN0113",
+    "code": "SGN0113",
+    "name": "Postnasal drip on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0114",
+    "code": "SGN0114",
+    "name": "Coated tongue",
+    "isActive": true
+  },
+  {
+    "id": "SGN0115",
+    "code": "SGN0115",
+    "name": "Oral thrush on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0116",
+    "code": "SGN0116",
+    "name": "Oral ulcers on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0117",
+    "code": "SGN0117",
+    "name": "Gum hypertrophy",
+    "isActive": true
+  },
+  {
+    "id": "SGN0118",
+    "code": "SGN0118",
+    "name": "Bleeding gums on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0119",
+    "code": "SGN0119",
+    "name": "Dental caries on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0120",
+    "code": "SGN0120",
+    "name": "Dental abscess on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0121",
+    "code": "SGN0121",
+    "name": "Glossitis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0122",
+    "code": "SGN0122",
+    "name": "Angular cheilitis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0123",
+    "code": "SGN0123",
+    "name": "Pale tongue",
+    "isActive": true
+  },
+  {
+    "id": "SGN0124",
+    "code": "SGN0124",
+    "name": "Tongue deviation",
+    "isActive": true
+  },
+  {
+    "id": "SGN0125",
+    "code": "SGN0125",
+    "name": "Oral leukoplakia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0126",
+    "code": "SGN0126",
+    "name": "Submucous fibrosis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0127",
+    "code": "SGN0127",
+    "name": "Congested nasal mucosa",
+    "isActive": true
+  },
+  {
+    "id": "SGN0128",
+    "code": "SGN0128",
+    "name": "Pale boggy nasal mucosa",
+    "isActive": true
+  },
+  {
+    "id": "SGN0129",
+    "code": "SGN0129",
+    "name": "Nasal discharge on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0130",
+    "code": "SGN0130",
+    "name": "Deviated septum on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0131",
+    "code": "SGN0131",
+    "name": "Nasal polyps on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0132",
+    "code": "SGN0132",
+    "name": "Turbinate hypertrophy",
+    "isActive": true
+  },
+  {
+    "id": "SGN0133",
+    "code": "SGN0133",
+    "name": "Sinus tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0134",
+    "code": "SGN0134",
+    "name": "Bleeding point in nose",
+    "isActive": true
+  },
+  {
+    "id": "SGN0135",
+    "code": "SGN0135",
+    "name": "Red bulging tympanic membrane",
+    "isActive": true
+  },
+  {
+    "id": "SGN0136",
+    "code": "SGN0136",
+    "name": "Tympanic membrane perforation on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0137",
+    "code": "SGN0137",
+    "name": "Ear discharge on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0138",
+    "code": "SGN0138",
+    "name": "Ear wax on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0139",
+    "code": "SGN0139",
+    "name": "Swollen ear canal",
+    "isActive": true
+  },
+  {
+    "id": "SGN0140",
+    "code": "SGN0140",
+    "name": "Tragal tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0141",
+    "code": "SGN0141",
+    "name": "Mastoid tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0142",
+    "code": "SGN0142",
+    "name": "Rinne test negative",
+    "isActive": true
+  },
+  {
+    "id": "SGN0143",
+    "code": "SGN0143",
+    "name": "Weber lateralized",
+    "isActive": true
+  },
+  {
+    "id": "SGN0144",
+    "code": "SGN0144",
+    "name": "Stridor on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0145",
+    "code": "SGN0145",
+    "name": "Hoarse voice on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0146",
+    "code": "SGN0146",
+    "name": "Throat normal",
+    "isActive": true
+  },
+  {
+    "id": "SGN0147",
+    "code": "SGN0147",
+    "name": "Tympanic membranes normal",
+    "isActive": true
+  },
+  {
+    "id": "SGN0148",
+    "code": "SGN0148",
+    "name": "Neck stiffness on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0149",
+    "code": "SGN0149",
+    "name": "Positive Kernig sign",
+    "isActive": true
+  },
+  {
+    "id": "SGN0150",
+    "code": "SGN0150",
+    "name": "Positive Brudzinski sign",
+    "isActive": true
+  },
+  {
+    "id": "SGN0151",
+    "code": "SGN0151",
+    "name": "Neck mass",
+    "isActive": true
+  },
+  {
+    "id": "SGN0152",
+    "code": "SGN0152",
+    "name": "Tracheal deviation",
+    "isActive": true
+  },
+  {
+    "id": "SGN0153",
+    "code": "SGN0153",
+    "name": "Carotid bruit",
+    "isActive": true
+  },
+  {
+    "id": "SGN0154",
+    "code": "SGN0154",
+    "name": "Torticollis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0155",
+    "code": "SGN0155",
+    "name": "Restricted neck movements",
+    "isActive": true
+  },
+  {
+    "id": "SGN0156",
+    "code": "SGN0156",
+    "name": "Wheeze",
+    "isActive": true
+  },
+  {
+    "id": "SGN0157",
+    "code": "SGN0157",
+    "name": "Bilateral wheeze",
+    "isActive": true
+  },
+  {
+    "id": "SGN0158",
+    "code": "SGN0158",
+    "name": "Crepitations",
+    "isActive": true
+  },
+  {
+    "id": "SGN0159",
+    "code": "SGN0159",
+    "name": "Fine crepitations",
+    "isActive": true
+  },
+  {
+    "id": "SGN0160",
+    "code": "SGN0160",
+    "name": "Coarse crepitations",
+    "isActive": true
+  },
+  {
+    "id": "SGN0161",
+    "code": "SGN0161",
+    "name": "Basal crepitations",
+    "isActive": true
+  },
+  {
+    "id": "SGN0162",
+    "code": "SGN0162",
+    "name": "Bronchial breath sounds",
+    "isActive": true
+  },
+  {
+    "id": "SGN0163",
+    "code": "SGN0163",
+    "name": "Reduced air entry",
+    "isActive": true
+  },
+  {
+    "id": "SGN0164",
+    "code": "SGN0164",
+    "name": "Absent breath sounds",
+    "isActive": true
+  },
+  {
+    "id": "SGN0165",
+    "code": "SGN0165",
+    "name": "Prolonged expiration",
+    "isActive": true
+  },
+  {
+    "id": "SGN0166",
+    "code": "SGN0166",
+    "name": "Pleural rub",
+    "isActive": true
+  },
+  {
+    "id": "SGN0167",
+    "code": "SGN0167",
+    "name": "Dull percussion note",
+    "isActive": true
+  },
+  {
+    "id": "SGN0168",
+    "code": "SGN0168",
+    "name": "Stony dull percussion note",
+    "isActive": true
+  },
+  {
+    "id": "SGN0169",
+    "code": "SGN0169",
+    "name": "Hyper-resonant percussion note",
+    "isActive": true
+  },
+  {
+    "id": "SGN0170",
+    "code": "SGN0170",
+    "name": "Reduced chest expansion",
+    "isActive": true
+  },
+  {
+    "id": "SGN0171",
+    "code": "SGN0171",
+    "name": "Increased vocal resonance",
+    "isActive": true
+  },
+  {
+    "id": "SGN0172",
+    "code": "SGN0172",
+    "name": "Decreased vocal resonance",
+    "isActive": true
+  },
+  {
+    "id": "SGN0173",
+    "code": "SGN0173",
+    "name": "Subcostal recession",
+    "isActive": true
+  },
+  {
+    "id": "SGN0174",
+    "code": "SGN0174",
+    "name": "Use of accessory muscles",
+    "isActive": true
+  },
+  {
+    "id": "SGN0175",
+    "code": "SGN0175",
+    "name": "Nasal flaring",
+    "isActive": true
+  },
+  {
+    "id": "SGN0176",
+    "code": "SGN0176",
+    "name": "Barrel-shaped chest",
+    "isActive": true
+  },
+  {
+    "id": "SGN0177",
+    "code": "SGN0177",
+    "name": "Chest deformity",
+    "isActive": true
+  },
+  {
+    "id": "SGN0178",
+    "code": "SGN0178",
+    "name": "Kyphoscoliosis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0179",
+    "code": "SGN0179",
+    "name": "Chest wall tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0180",
+    "code": "SGN0180",
+    "name": "Surgical emphysema",
+    "isActive": true
+  },
+  {
+    "id": "SGN0181",
+    "code": "SGN0181",
+    "name": "Mediastinal shift",
+    "isActive": true
+  },
+  {
+    "id": "SGN0182",
+    "code": "SGN0182",
+    "name": "Productive cough on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0183",
+    "code": "SGN0183",
+    "name": "Unable to complete sentences",
+    "isActive": true
+  },
+  {
+    "id": "SGN0184",
+    "code": "SGN0184",
+    "name": "Chest clear",
+    "isActive": true
+  },
+  {
+    "id": "SGN0185",
+    "code": "SGN0185",
+    "name": "Equal air entry bilaterally",
+    "isActive": true
+  },
+  {
+    "id": "SGN0186",
+    "code": "SGN0186",
+    "name": "Systolic murmur",
+    "isActive": true
+  },
+  {
+    "id": "SGN0187",
+    "code": "SGN0187",
+    "name": "Diastolic murmur",
+    "isActive": true
+  },
+  {
+    "id": "SGN0188",
+    "code": "SGN0188",
+    "name": "Continuous murmur",
+    "isActive": true
+  },
+  {
+    "id": "SGN0189",
+    "code": "SGN0189",
+    "name": "Third heart sound",
+    "isActive": true
+  },
+  {
+    "id": "SGN0190",
+    "code": "SGN0190",
+    "name": "Fourth heart sound",
+    "isActive": true
+  },
+  {
+    "id": "SGN0191",
+    "code": "SGN0191",
+    "name": "Loud first heart sound",
+    "isActive": true
+  },
+  {
+    "id": "SGN0192",
+    "code": "SGN0192",
+    "name": "Muffled heart sounds",
+    "isActive": true
+  },
+  {
+    "id": "SGN0193",
+    "code": "SGN0193",
+    "name": "Pericardial rub",
+    "isActive": true
+  },
+  {
+    "id": "SGN0194",
+    "code": "SGN0194",
+    "name": "Displaced apex beat",
+    "isActive": true
+  },
+  {
+    "id": "SGN0195",
+    "code": "SGN0195",
+    "name": "Heaving apex beat",
+    "isActive": true
+  },
+  {
+    "id": "SGN0196",
+    "code": "SGN0196",
+    "name": "Parasternal heave",
+    "isActive": true
+  },
+  {
+    "id": "SGN0197",
+    "code": "SGN0197",
+    "name": "Palpable thrill",
+    "isActive": true
+  },
+  {
+    "id": "SGN0198",
+    "code": "SGN0198",
+    "name": "Irregular heart rhythm",
+    "isActive": true
+  },
+  {
+    "id": "SGN0199",
+    "code": "SGN0199",
+    "name": "Tachycardia on auscultation",
+    "isActive": true
+  },
+  {
+    "id": "SGN0200",
+    "code": "SGN0200",
+    "name": "Absent peripheral pulses",
+    "isActive": true
+  },
+  {
+    "id": "SGN0201",
+    "code": "SGN0201",
+    "name": "Weak peripheral pulses",
+    "isActive": true
+  },
+  {
+    "id": "SGN0202",
+    "code": "SGN0202",
+    "name": "Varicose veins on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0203",
+    "code": "SGN0203",
+    "name": "Calf tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0204",
+    "code": "SGN0204",
+    "name": "Venous ulcer",
+    "isActive": true
+  },
+  {
+    "id": "SGN0205",
+    "code": "SGN0205",
+    "name": "Arterial ulcer",
+    "isActive": true
+  },
+  {
+    "id": "SGN0206",
+    "code": "SGN0206",
+    "name": "Gangrene",
+    "isActive": true
+  },
+  {
+    "id": "SGN0207",
+    "code": "SGN0207",
+    "name": "Wet gangrene",
+    "isActive": true
+  },
+  {
+    "id": "SGN0208",
+    "code": "SGN0208",
+    "name": "Heart sounds normal",
+    "isActive": true
+  },
+  {
+    "id": "SGN0209",
+    "code": "SGN0209",
+    "name": "Peripheral pulses palpable",
+    "isActive": true
+  },
+  {
+    "id": "SGN0210",
+    "code": "SGN0210",
+    "name": "Abdominal tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0211",
+    "code": "SGN0211",
+    "name": "Epigastric tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0212",
+    "code": "SGN0212",
+    "name": "Right upper quadrant tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0213",
+    "code": "SGN0213",
+    "name": "Right iliac fossa tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0214",
+    "code": "SGN0214",
+    "name": "Left iliac fossa tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0215",
+    "code": "SGN0215",
+    "name": "Suprapubic tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0216",
+    "code": "SGN0216",
+    "name": "Periumbilical tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0217",
+    "code": "SGN0217",
+    "name": "Renal angle tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0218",
+    "code": "SGN0218",
+    "name": "Positive Murphy sign",
+    "isActive": true
+  },
+  {
+    "id": "SGN0219",
+    "code": "SGN0219",
+    "name": "Positive Rovsing sign",
+    "isActive": true
+  },
+  {
+    "id": "SGN0220",
+    "code": "SGN0220",
+    "name": "Rebound tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0221",
+    "code": "SGN0221",
+    "name": "Guarding",
+    "isActive": true
+  },
+  {
+    "id": "SGN0222",
+    "code": "SGN0222",
+    "name": "Rigid abdomen",
+    "isActive": true
+  },
+  {
+    "id": "SGN0223",
+    "code": "SGN0223",
+    "name": "Abdominal distension",
+    "isActive": true
+  },
+  {
+    "id": "SGN0224",
+    "code": "SGN0224",
+    "name": "Ascites on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0225",
+    "code": "SGN0225",
+    "name": "Hepatomegaly",
+    "isActive": true
+  },
+  {
+    "id": "SGN0226",
+    "code": "SGN0226",
+    "name": "Tender hepatomegaly",
+    "isActive": true
+  },
+  {
+    "id": "SGN0227",
+    "code": "SGN0227",
+    "name": "Splenomegaly on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0228",
+    "code": "SGN0228",
+    "name": "Hepatosplenomegaly",
+    "isActive": true
+  },
+  {
+    "id": "SGN0229",
+    "code": "SGN0229",
+    "name": "Palpable kidney",
+    "isActive": true
+  },
+  {
+    "id": "SGN0230",
+    "code": "SGN0230",
+    "name": "Palpable bladder",
+    "isActive": true
+  },
+  {
+    "id": "SGN0231",
+    "code": "SGN0231",
+    "name": "Abdominal mass",
+    "isActive": true
+  },
+  {
+    "id": "SGN0232",
+    "code": "SGN0232",
+    "name": "Pulsatile abdominal mass",
+    "isActive": true
+  },
+  {
+    "id": "SGN0233",
+    "code": "SGN0233",
+    "name": "Visible peristalsis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0234",
+    "code": "SGN0234",
+    "name": "Caput medusae",
+    "isActive": true
+  },
+  {
+    "id": "SGN0235",
+    "code": "SGN0235",
+    "name": "Increased bowel sounds",
+    "isActive": true
+  },
+  {
+    "id": "SGN0236",
+    "code": "SGN0236",
+    "name": "Reduced bowel sounds",
+    "isActive": true
+  },
+  {
+    "id": "SGN0237",
+    "code": "SGN0237",
+    "name": "Absent bowel sounds",
+    "isActive": true
+  },
+  {
+    "id": "SGN0238",
+    "code": "SGN0238",
+    "name": "Tinkling bowel sounds",
+    "isActive": true
+  },
+  {
+    "id": "SGN0239",
+    "code": "SGN0239",
+    "name": "Reducible inguinal hernia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0240",
+    "code": "SGN0240",
+    "name": "Irreducible hernia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0241",
+    "code": "SGN0241",
+    "name": "Umbilical hernia on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0242",
+    "code": "SGN0242",
+    "name": "Incisional hernia on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0243",
+    "code": "SGN0243",
+    "name": "Surgical scar",
+    "isActive": true
+  },
+  {
+    "id": "SGN0244",
+    "code": "SGN0244",
+    "name": "Striae",
+    "isActive": true
+  },
+  {
+    "id": "SGN0245",
+    "code": "SGN0245",
+    "name": "Cullen sign",
+    "isActive": true
+  },
+  {
+    "id": "SGN0246",
+    "code": "SGN0246",
+    "name": "Grey Turner sign",
+    "isActive": true
+  },
+  {
+    "id": "SGN0247",
+    "code": "SGN0247",
+    "name": "\"Abdomen soft",
+    "isActive": true
+  },
+  {
+    "id": "SGN0248",
+    "code": "SGN0248",
+    "name": "No organomegaly",
+    "isActive": true
+  },
+  {
+    "id": "SGN0249",
+    "code": "SGN0249",
+    "name": "Bowel sounds normal",
+    "isActive": true
+  },
+  {
+    "id": "SGN0250",
+    "code": "SGN0250",
+    "name": "External hemorrhoids",
+    "isActive": true
+  },
+  {
+    "id": "SGN0251",
+    "code": "SGN0251",
+    "name": "Internal hemorrhoids on proctoscopy",
+    "isActive": true
+  },
+  {
+    "id": "SGN0252",
+    "code": "SGN0252",
+    "name": "Anal fissure on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0253",
+    "code": "SGN0253",
+    "name": "Perianal abscess on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0254",
+    "code": "SGN0254",
+    "name": "Fistula opening",
+    "isActive": true
+  },
+  {
+    "id": "SGN0255",
+    "code": "SGN0255",
+    "name": "Rectal mass",
+    "isActive": true
+  },
+  {
+    "id": "SGN0256",
+    "code": "SGN0256",
+    "name": "Blood on examining finger",
+    "isActive": true
+  },
+  {
+    "id": "SGN0257",
+    "code": "SGN0257",
+    "name": "Melena on DRE",
+    "isActive": true
+  },
+  {
+    "id": "SGN0258",
+    "code": "SGN0258",
+    "name": "Enlarged prostate",
+    "isActive": true
+  },
+  {
+    "id": "SGN0259",
+    "code": "SGN0259",
+    "name": "Hard nodular prostate",
+    "isActive": true
+  },
+  {
+    "id": "SGN0260",
+    "code": "SGN0260",
+    "name": "Tender prostate",
+    "isActive": true
+  },
+  {
+    "id": "SGN0261",
+    "code": "SGN0261",
+    "name": "Scrotal swelling on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0262",
+    "code": "SGN0262",
+    "name": "Hydrocele on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0263",
+    "code": "SGN0263",
+    "name": "Varicocele on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0264",
+    "code": "SGN0264",
+    "name": "Tender swollen testis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0265",
+    "code": "SGN0265",
+    "name": "Absent testis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0266",
+    "code": "SGN0266",
+    "name": "Phimosis on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0267",
+    "code": "SGN0267",
+    "name": "Urethral discharge on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0268",
+    "code": "SGN0268",
+    "name": "Genital ulcer on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0269",
+    "code": "SGN0269",
+    "name": "Genital warts on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0270",
+    "code": "SGN0270",
+    "name": "Vaginal discharge on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0271",
+    "code": "SGN0271",
+    "name": "Cervical erosion on speculum",
+    "isActive": true
+  },
+  {
+    "id": "SGN0272",
+    "code": "SGN0272",
+    "name": "Cervical motion tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0273",
+    "code": "SGN0273",
+    "name": "Adnexal tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0274",
+    "code": "SGN0274",
+    "name": "Bulky uterus",
+    "isActive": true
+  },
+  {
+    "id": "SGN0275",
+    "code": "SGN0275",
+    "name": "Uterine prolapse on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0276",
+    "code": "SGN0276",
+    "name": "Cystocele",
+    "isActive": true
+  },
+  {
+    "id": "SGN0277",
+    "code": "SGN0277",
+    "name": "Rectocele",
+    "isActive": true
+  },
+  {
+    "id": "SGN0278",
+    "code": "SGN0278",
+    "name": "Fundal height corresponds to dates",
+    "isActive": true
+  },
+  {
+    "id": "SGN0279",
+    "code": "SGN0279",
+    "name": "Fundal height more than dates",
+    "isActive": true
+  },
+  {
+    "id": "SGN0280",
+    "code": "SGN0280",
+    "name": "Fundal height less than dates",
+    "isActive": true
+  },
+  {
+    "id": "SGN0281",
+    "code": "SGN0281",
+    "name": "Cephalic presentation",
+    "isActive": true
+  },
+  {
+    "id": "SGN0282",
+    "code": "SGN0282",
+    "name": "Breech presentation on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0283",
+    "code": "SGN0283",
+    "name": "Transverse lie",
+    "isActive": true
+  },
+  {
+    "id": "SGN0284",
+    "code": "SGN0284",
+    "name": "Fetal heart sounds present",
+    "isActive": true
+  },
+  {
+    "id": "SGN0285",
+    "code": "SGN0285",
+    "name": "Fetal heart sounds absent",
+    "isActive": true
+  },
+  {
+    "id": "SGN0286",
+    "code": "SGN0286",
+    "name": "Fetal distress",
+    "isActive": true
+  },
+  {
+    "id": "SGN0287",
+    "code": "SGN0287",
+    "name": "Uterine contractions present",
+    "isActive": true
+  },
+  {
+    "id": "SGN0288",
+    "code": "SGN0288",
+    "name": "Uterine tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0289",
+    "code": "SGN0289",
+    "name": "Vaginal bleeding on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0290",
+    "code": "SGN0290",
+    "name": "Liquor draining",
+    "isActive": true
+  },
+  {
+    "id": "SGN0291",
+    "code": "SGN0291",
+    "name": "Meconium-stained liquor",
+    "isActive": true
+  },
+  {
+    "id": "SGN0292",
+    "code": "SGN0292",
+    "name": "Cervical dilatation",
+    "isActive": true
+  },
+  {
+    "id": "SGN0293",
+    "code": "SGN0293",
+    "name": "Cervix closed",
+    "isActive": true
+  },
+  {
+    "id": "SGN0294",
+    "code": "SGN0294",
+    "name": "Cervix open",
+    "isActive": true
+  },
+  {
+    "id": "SGN0295",
+    "code": "SGN0295",
+    "name": "Products of conception at os",
+    "isActive": true
+  },
+  {
+    "id": "SGN0296",
+    "code": "SGN0296",
+    "name": "Pedal edema in pregnancy",
+    "isActive": true
+  },
+  {
+    "id": "SGN0297",
+    "code": "SGN0297",
+    "name": "Breast lump on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0298",
+    "code": "SGN0298",
+    "name": "Hard irregular breast lump",
+    "isActive": true
+  },
+  {
+    "id": "SGN0299",
+    "code": "SGN0299",
+    "name": "Mobile breast lump",
+    "isActive": true
+  },
+  {
+    "id": "SGN0300",
+    "code": "SGN0300",
+    "name": "Breast tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0301",
+    "code": "SGN0301",
+    "name": "Breast redness and warmth",
+    "isActive": true
+  },
+  {
+    "id": "SGN0302",
+    "code": "SGN0302",
+    "name": "Fluctuant breast swelling",
+    "isActive": true
+  },
+  {
+    "id": "SGN0303",
+    "code": "SGN0303",
+    "name": "Nipple discharge on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0304",
+    "code": "SGN0304",
+    "name": "Nipple retraction on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0305",
+    "code": "SGN0305",
+    "name": "Peau d'orange",
+    "isActive": true
+  },
+  {
+    "id": "SGN0306",
+    "code": "SGN0306",
+    "name": "Breast skin dimpling",
+    "isActive": true
+  },
+  {
+    "id": "SGN0307",
+    "code": "SGN0307",
+    "name": "Breasts normal",
+    "isActive": true
+  },
+  {
+    "id": "SGN0308",
+    "code": "SGN0308",
+    "name": "Hemiparesis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0309",
+    "code": "SGN0309",
+    "name": "Paraparesis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0310",
+    "code": "SGN0310",
+    "name": "Quadriparesis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0311",
+    "code": "SGN0311",
+    "name": "Monoparesis",
+    "isActive": true
+  },
+  {
+    "id": "SGN0312",
+    "code": "SGN0312",
+    "name": "Reduced muscle power",
+    "isActive": true
+  },
+  {
+    "id": "SGN0313",
+    "code": "SGN0313",
+    "name": "Increased tone",
+    "isActive": true
+  },
+  {
+    "id": "SGN0314",
+    "code": "SGN0314",
+    "name": "Rigidity",
+    "isActive": true
+  },
+  {
+    "id": "SGN0315",
+    "code": "SGN0315",
+    "name": "Reduced tone",
+    "isActive": true
+  },
+  {
+    "id": "SGN0316",
+    "code": "SGN0316",
+    "name": "Brisk reflexes",
+    "isActive": true
+  },
+  {
+    "id": "SGN0317",
+    "code": "SGN0317",
+    "name": "Reduced reflexes",
+    "isActive": true
+  },
+  {
+    "id": "SGN0318",
+    "code": "SGN0318",
+    "name": "Absent reflexes",
+    "isActive": true
+  },
+  {
+    "id": "SGN0319",
+    "code": "SGN0319",
+    "name": "Extensor plantar response",
+    "isActive": true
+  },
+  {
+    "id": "SGN0320",
+    "code": "SGN0320",
+    "name": "Clonus",
+    "isActive": true
+  },
+  {
+    "id": "SGN0321",
+    "code": "SGN0321",
+    "name": "Facial weakness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0322",
+    "code": "SGN0322",
+    "name": "Upper motor neuron facial palsy",
+    "isActive": true
+  },
+  {
+    "id": "SGN0323",
+    "code": "SGN0323",
+    "name": "Lower motor neuron facial palsy",
+    "isActive": true
+  },
+  {
+    "id": "SGN0324",
+    "code": "SGN0324",
+    "name": "Slurred speech on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0325",
+    "code": "SGN0325",
+    "name": "Aphasia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0326",
+    "code": "SGN0326",
+    "name": "Cranial nerve palsy",
+    "isActive": true
+  },
+  {
+    "id": "SGN0327",
+    "code": "SGN0327",
+    "name": "Sensory loss",
+    "isActive": true
+  },
+  {
+    "id": "SGN0328",
+    "code": "SGN0328",
+    "name": "Glove and stocking sensory loss",
+    "isActive": true
+  },
+  {
+    "id": "SGN0329",
+    "code": "SGN0329",
+    "name": "Loss of vibration sense",
+    "isActive": true
+  },
+  {
+    "id": "SGN0330",
+    "code": "SGN0330",
+    "name": "Loss of proprioception",
+    "isActive": true
+  },
+  {
+    "id": "SGN0331",
+    "code": "SGN0331",
+    "name": "Positive Romberg test",
+    "isActive": true
+  },
+  {
+    "id": "SGN0332",
+    "code": "SGN0332",
+    "name": "Ataxic gait",
+    "isActive": true
+  },
+  {
+    "id": "SGN0333",
+    "code": "SGN0333",
+    "name": "Intention tremor",
+    "isActive": true
+  },
+  {
+    "id": "SGN0334",
+    "code": "SGN0334",
+    "name": "Dysdiadochokinesia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0335",
+    "code": "SGN0335",
+    "name": "Past pointing",
+    "isActive": true
+  },
+  {
+    "id": "SGN0336",
+    "code": "SGN0336",
+    "name": "Resting tremor",
+    "isActive": true
+  },
+  {
+    "id": "SGN0337",
+    "code": "SGN0337",
+    "name": "Shuffling gait",
+    "isActive": true
+  },
+  {
+    "id": "SGN0338",
+    "code": "SGN0338",
+    "name": "Bradykinesia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0339",
+    "code": "SGN0339",
+    "name": "Fasciculations on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0340",
+    "code": "SGN0340",
+    "name": "Muscle wasting",
+    "isActive": true
+  },
+  {
+    "id": "SGN0341",
+    "code": "SGN0341",
+    "name": "Positive straight leg raising test",
+    "isActive": true
+  },
+  {
+    "id": "SGN0342",
+    "code": "SGN0342",
+    "name": "Positive Tinel sign",
+    "isActive": true
+  },
+  {
+    "id": "SGN0343",
+    "code": "SGN0343",
+    "name": "Positive Phalen test",
+    "isActive": true
+  },
+  {
+    "id": "SGN0344",
+    "code": "SGN0344",
+    "name": "Positive Dix-Hallpike test",
+    "isActive": true
+  },
+  {
+    "id": "SGN0345",
+    "code": "SGN0345",
+    "name": "Spinal tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0346",
+    "code": "SGN0346",
+    "name": "Saddle anesthesia",
+    "isActive": true
+  },
+  {
+    "id": "SGN0347",
+    "code": "SGN0347",
+    "name": "Disorientation",
+    "isActive": true
+  },
+  {
+    "id": "SGN0348",
+    "code": "SGN0348",
+    "name": "GCS reduced",
+    "isActive": true
+  },
+  {
+    "id": "SGN0349",
+    "code": "SGN0349",
+    "name": "Decerebrate posture",
+    "isActive": true
+  },
+  {
+    "id": "SGN0350",
+    "code": "SGN0350",
+    "name": "Decorticate posture",
+    "isActive": true
+  },
+  {
+    "id": "SGN0351",
+    "code": "SGN0351",
+    "name": "No focal neurological deficit",
+    "isActive": true
+  },
+  {
+    "id": "SGN0352",
+    "code": "SGN0352",
+    "name": "Power normal in all limbs",
+    "isActive": true
+  },
+  {
+    "id": "SGN0353",
+    "code": "SGN0353",
+    "name": "Reflexes normal",
+    "isActive": true
+  },
+  {
+    "id": "SGN0354",
+    "code": "SGN0354",
+    "name": "Joint swelling on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0355",
+    "code": "SGN0355",
+    "name": "Joint effusion",
+    "isActive": true
+  },
+  {
+    "id": "SGN0356",
+    "code": "SGN0356",
+    "name": "Joint tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0357",
+    "code": "SGN0357",
+    "name": "Warm joint",
+    "isActive": true
+  },
+  {
+    "id": "SGN0358",
+    "code": "SGN0358",
+    "name": "Red joint",
+    "isActive": true
+  },
+  {
+    "id": "SGN0359",
+    "code": "SGN0359",
+    "name": "Restricted range of motion",
+    "isActive": true
+  },
+  {
+    "id": "SGN0360",
+    "code": "SGN0360",
+    "name": "Painful range of motion",
+    "isActive": true
+  },
+  {
+    "id": "SGN0361",
+    "code": "SGN0361",
+    "name": "Crepitus",
+    "isActive": true
+  },
+  {
+    "id": "SGN0362",
+    "code": "SGN0362",
+    "name": "Joint deformity",
+    "isActive": true
+  },
+  {
+    "id": "SGN0363",
+    "code": "SGN0363",
+    "name": "Ulnar deviation",
+    "isActive": true
+  },
+  {
+    "id": "SGN0364",
+    "code": "SGN0364",
+    "name": "Swan neck deformity",
+    "isActive": true
+  },
+  {
+    "id": "SGN0365",
+    "code": "SGN0365",
+    "name": "Boutonniere deformity",
+    "isActive": true
+  },
+  {
+    "id": "SGN0366",
+    "code": "SGN0366",
+    "name": "Heberden nodes",
+    "isActive": true
+  },
+  {
+    "id": "SGN0367",
+    "code": "SGN0367",
+    "name": "Bouchard nodes",
+    "isActive": true
+  },
+  {
+    "id": "SGN0368",
+    "code": "SGN0368",
+    "name": "Gouty tophi",
+    "isActive": true
+  },
+  {
+    "id": "SGN0369",
+    "code": "SGN0369",
+    "name": "Muscle spasm",
+    "isActive": true
+  },
+  {
+    "id": "SGN0370",
+    "code": "SGN0370",
+    "name": "Lumbar tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0371",
+    "code": "SGN0371",
+    "name": "Sacroiliac joint tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0372",
+    "code": "SGN0372",
+    "name": "Reduced spinal movements",
+    "isActive": true
+  },
+  {
+    "id": "SGN0373",
+    "code": "SGN0373",
+    "name": "Bony tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0374",
+    "code": "SGN0374",
+    "name": "Deformity suggesting fracture",
+    "isActive": true
+  },
+  {
+    "id": "SGN0375",
+    "code": "SGN0375",
+    "name": "Abnormal mobility",
+    "isActive": true
+  },
+  {
+    "id": "SGN0376",
+    "code": "SGN0376",
+    "name": "Limb shortening",
+    "isActive": true
+  },
+  {
+    "id": "SGN0377",
+    "code": "SGN0377",
+    "name": "Limb externally rotated",
+    "isActive": true
+  },
+  {
+    "id": "SGN0378",
+    "code": "SGN0378",
+    "name": "Positive McMurray test",
+    "isActive": true
+  },
+  {
+    "id": "SGN0379",
+    "code": "SGN0379",
+    "name": "Positive anterior drawer test",
+    "isActive": true
+  },
+  {
+    "id": "SGN0380",
+    "code": "SGN0380",
+    "name": "Positive Lachman test",
+    "isActive": true
+  },
+  {
+    "id": "SGN0381",
+    "code": "SGN0381",
+    "name": "Painful arc",
+    "isActive": true
+  },
+  {
+    "id": "SGN0382",
+    "code": "SGN0382",
+    "name": "Tender lateral epicondyle",
+    "isActive": true
+  },
+  {
+    "id": "SGN0383",
+    "code": "SGN0383",
+    "name": "Positive Finkelstein test",
+    "isActive": true
+  },
+  {
+    "id": "SGN0384",
+    "code": "SGN0384",
+    "name": "Heel tenderness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0385",
+    "code": "SGN0385",
+    "name": "Flat foot on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0386",
+    "code": "SGN0386",
+    "name": "Limping gait",
+    "isActive": true
+  },
+  {
+    "id": "SGN0387",
+    "code": "SGN0387",
+    "name": "Scoliosis on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0388",
+    "code": "SGN0388",
+    "name": "Joints normal",
+    "isActive": true
+  },
+  {
+    "id": "SGN0389",
+    "code": "SGN0389",
+    "name": "Maculopapular rash",
+    "isActive": true
+  },
+  {
+    "id": "SGN0390",
+    "code": "SGN0390",
+    "name": "Vesicular rash",
+    "isActive": true
+  },
+  {
+    "id": "SGN0391",
+    "code": "SGN0391",
+    "name": "Pustular rash",
+    "isActive": true
+  },
+  {
+    "id": "SGN0392",
+    "code": "SGN0392",
+    "name": "Petechial rash",
+    "isActive": true
+  },
+  {
+    "id": "SGN0393",
+    "code": "SGN0393",
+    "name": "Purpuric rash",
+    "isActive": true
+  },
+  {
+    "id": "SGN0394",
+    "code": "SGN0394",
+    "name": "Non-blanching rash",
+    "isActive": true
+  },
+  {
+    "id": "SGN0395",
+    "code": "SGN0395",
+    "name": "Urticarial rash",
+    "isActive": true
+  },
+  {
+    "id": "SGN0396",
+    "code": "SGN0396",
+    "name": "Erythema",
+    "isActive": true
+  },
+  {
+    "id": "SGN0397",
+    "code": "SGN0397",
+    "name": "Dermatomal vesicular rash",
+    "isActive": true
+  },
+  {
+    "id": "SGN0398",
+    "code": "SGN0398",
+    "name": "Scaly plaques",
+    "isActive": true
+  },
+  {
+    "id": "SGN0399",
+    "code": "SGN0399",
+    "name": "Annular lesion",
+    "isActive": true
+  },
+  {
+    "id": "SGN0400",
+    "code": "SGN0400",
+    "name": "Burrows",
+    "isActive": true
+  },
+  {
+    "id": "SGN0401",
+    "code": "SGN0401",
+    "name": "Excoriation marks",
+    "isActive": true
+  },
+  {
+    "id": "SGN0402",
+    "code": "SGN0402",
+    "name": "Lichenification",
+    "isActive": true
+  },
+  {
+    "id": "SGN0403",
+    "code": "SGN0403",
+    "name": "Hypopigmented patch",
+    "isActive": true
+  },
+  {
+    "id": "SGN0404",
+    "code": "SGN0404",
+    "name": "Hyperpigmented patch",
+    "isActive": true
+  },
+  {
+    "id": "SGN0405",
+    "code": "SGN0405",
+    "name": "Depigmented patch",
+    "isActive": true
+  },
+  {
+    "id": "SGN0406",
+    "code": "SGN0406",
+    "name": "Comedones",
+    "isActive": true
+  },
+  {
+    "id": "SGN0407",
+    "code": "SGN0407",
+    "name": "Acneiform lesions",
+    "isActive": true
+  },
+  {
+    "id": "SGN0408",
+    "code": "SGN0408",
+    "name": "Nodule on skin",
+    "isActive": true
+  },
+  {
+    "id": "SGN0409",
+    "code": "SGN0409",
+    "name": "Ulcer on skin",
+    "isActive": true
+  },
+  {
+    "id": "SGN0410",
+    "code": "SGN0410",
+    "name": "Wound on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0411",
+    "code": "SGN0411",
+    "name": "Wound discharge",
+    "isActive": true
+  },
+  {
+    "id": "SGN0412",
+    "code": "SGN0412",
+    "name": "Wound dehiscence",
+    "isActive": true
+  },
+  {
+    "id": "SGN0413",
+    "code": "SGN0413",
+    "name": "Abscess on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0414",
+    "code": "SGN0414",
+    "name": "Cellulitis on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0415",
+    "code": "SGN0415",
+    "name": "Necrotic tissue",
+    "isActive": true
+  },
+  {
+    "id": "SGN0416",
+    "code": "SGN0416",
+    "name": "Burn wound",
+    "isActive": true
+  },
+  {
+    "id": "SGN0417",
+    "code": "SGN0417",
+    "name": "Pressure sore on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0418",
+    "code": "SGN0418",
+    "name": "Cyst on skin",
+    "isActive": true
+  },
+  {
+    "id": "SGN0419",
+    "code": "SGN0419",
+    "name": "Lipoma on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0420",
+    "code": "SGN0420",
+    "name": "Bruises of different ages",
+    "isActive": true
+  },
+  {
+    "id": "SGN0421",
+    "code": "SGN0421",
+    "name": "Hair loss patch",
+    "isActive": true
+  },
+  {
+    "id": "SGN0422",
+    "code": "SGN0422",
+    "name": "Nail pitting",
+    "isActive": true
+  },
+  {
+    "id": "SGN0423",
+    "code": "SGN0423",
+    "name": "Nail fungal changes",
+    "isActive": true
+  },
+  {
+    "id": "SGN0424",
+    "code": "SGN0424",
+    "name": "Paronychia on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0425",
+    "code": "SGN0425",
+    "name": "Acanthosis nigricans",
+    "isActive": true
+  },
+  {
+    "id": "SGN0426",
+    "code": "SGN0426",
+    "name": "Dry skin on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0427",
+    "code": "SGN0427",
+    "name": "Dog bite wound",
+    "isActive": true
+  },
+  {
+    "id": "SGN0428",
+    "code": "SGN0428",
+    "name": "Fang marks",
+    "isActive": true
+  },
+  {
+    "id": "SGN0429",
+    "code": "SGN0429",
+    "name": "Skin normal",
+    "isActive": true
+  },
+  {
+    "id": "SGN0430",
+    "code": "SGN0430",
+    "name": "Anterior fontanelle normal",
+    "isActive": true
+  },
+  {
+    "id": "SGN0431",
+    "code": "SGN0431",
+    "name": "Bulging anterior fontanelle",
+    "isActive": true
+  },
+  {
+    "id": "SGN0432",
+    "code": "SGN0432",
+    "name": "Sunken anterior fontanelle",
+    "isActive": true
+  },
+  {
+    "id": "SGN0433",
+    "code": "SGN0433",
+    "name": "Neonatal jaundice on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0434",
+    "code": "SGN0434",
+    "name": "Poor suck",
+    "isActive": true
+  },
+  {
+    "id": "SGN0435",
+    "code": "SGN0435",
+    "name": "Weak cry",
+    "isActive": true
+  },
+  {
+    "id": "SGN0436",
+    "code": "SGN0436",
+    "name": "High-pitched cry",
+    "isActive": true
+  },
+  {
+    "id": "SGN0437",
+    "code": "SGN0437",
+    "name": "Hypotonia in infant",
+    "isActive": true
+  },
+  {
+    "id": "SGN0438",
+    "code": "SGN0438",
+    "name": "Absent Moro reflex",
+    "isActive": true
+  },
+  {
+    "id": "SGN0439",
+    "code": "SGN0439",
+    "name": "Umbilical redness",
+    "isActive": true
+  },
+  {
+    "id": "SGN0440",
+    "code": "SGN0440",
+    "name": "Cephalhematoma",
+    "isActive": true
+  },
+  {
+    "id": "SGN0441",
+    "code": "SGN0441",
+    "name": "Caput succedaneum",
+    "isActive": true
+  },
+  {
+    "id": "SGN0442",
+    "code": "SGN0442",
+    "name": "Undescended testis on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0443",
+    "code": "SGN0443",
+    "name": "Hip click",
+    "isActive": true
+  },
+  {
+    "id": "SGN0444",
+    "code": "SGN0444",
+    "name": "Visible severe wasting",
+    "isActive": true
+  },
+  {
+    "id": "SGN0445",
+    "code": "SGN0445",
+    "name": "Bilateral pitting edema in child",
+    "isActive": true
+  },
+  {
+    "id": "SGN0446",
+    "code": "SGN0446",
+    "name": "Low weight for age",
+    "isActive": true
+  },
+  {
+    "id": "SGN0447",
+    "code": "SGN0447",
+    "name": "Low height for age",
+    "isActive": true
+  },
+  {
+    "id": "SGN0448",
+    "code": "SGN0448",
+    "name": "Low weight for height",
+    "isActive": true
+  },
+  {
+    "id": "SGN0449",
+    "code": "SGN0449",
+    "name": "Low MUAC",
+    "isActive": true
+  },
+  {
+    "id": "SGN0450",
+    "code": "SGN0450",
+    "name": "Head circumference large",
+    "isActive": true
+  },
+  {
+    "id": "SGN0451",
+    "code": "SGN0451",
+    "name": "Head circumference small",
+    "isActive": true
+  },
+  {
+    "id": "SGN0452",
+    "code": "SGN0452",
+    "name": "Diaper rash on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0453",
+    "code": "SGN0453",
+    "name": "Oral thrush in infant",
+    "isActive": true
+  },
+  {
+    "id": "SGN0454",
+    "code": "SGN0454",
+    "name": "Growth appropriate for age",
+    "isActive": true
+  },
+  {
+    "id": "SGN0455",
+    "code": "SGN0455",
+    "name": "Milestones appropriate",
+    "isActive": true
+  },
+  {
+    "id": "SGN0456",
+    "code": "SGN0456",
+    "name": "Depressed mood",
+    "isActive": true
+  },
+  {
+    "id": "SGN0457",
+    "code": "SGN0457",
+    "name": "Flat affect",
+    "isActive": true
+  },
+  {
+    "id": "SGN0458",
+    "code": "SGN0458",
+    "name": "Anxious affect",
+    "isActive": true
+  },
+  {
+    "id": "SGN0459",
+    "code": "SGN0459",
+    "name": "Elevated mood",
+    "isActive": true
+  },
+  {
+    "id": "SGN0460",
+    "code": "SGN0460",
+    "name": "Pressured speech",
+    "isActive": true
+  },
+  {
+    "id": "SGN0461",
+    "code": "SGN0461",
+    "name": "Poverty of speech",
+    "isActive": true
+  },
+  {
+    "id": "SGN0462",
+    "code": "SGN0462",
+    "name": "Flight of ideas",
+    "isActive": true
+  },
+  {
+    "id": "SGN0463",
+    "code": "SGN0463",
+    "name": "Thought disorder",
+    "isActive": true
+  },
+  {
+    "id": "SGN0464",
+    "code": "SGN0464",
+    "name": "Delusions on examination",
+    "isActive": true
+  },
+  {
+    "id": "SGN0465",
+    "code": "SGN0465",
+    "name": "Auditory hallucinations",
+    "isActive": true
+  },
+  {
+    "id": "SGN0466",
+    "code": "SGN0466",
+    "name": "Visual hallucinations",
+    "isActive": true
+  },
+  {
+    "id": "SGN0467",
+    "code": "SGN0467",
+    "name": "Suicidal ideation",
+    "isActive": true
+  },
+  {
+    "id": "SGN0468",
+    "code": "SGN0468",
+    "name": "Poor insight",
+    "isActive": true
+  },
+  {
+    "id": "SGN0469",
+    "code": "SGN0469",
+    "name": "Impaired judgment",
+    "isActive": true
+  },
+  {
+    "id": "SGN0470",
+    "code": "SGN0470",
+    "name": "Psychomotor retardation",
+    "isActive": true
+  },
+  {
+    "id": "SGN0471",
+    "code": "SGN0471",
+    "name": "Psychomotor agitation",
+    "isActive": true
+  },
+  {
+    "id": "SGN0472",
+    "code": "SGN0472",
+    "name": "Poor eye contact",
+    "isActive": true
+  },
+  {
+    "id": "SGN0473",
+    "code": "SGN0473",
+    "name": "Impaired memory",
+    "isActive": true
+  },
+  {
+    "id": "SGN0474",
+    "code": "SGN0474",
+    "name": "Impaired attention",
+    "isActive": true
+  },
+  {
+    "id": "SGN0475",
+    "code": "SGN0475",
+    "name": "Mental status normal",
+    "isActive": true
+  }
+]

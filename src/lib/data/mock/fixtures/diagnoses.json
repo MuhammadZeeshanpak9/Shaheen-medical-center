@@ -1,0 +1,4004 @@
+[
+  {
+    "id": "DX0001",
+    "code": "DX0001",
+    "name": "Viral fever",
+    "isActive": true
+  },
+  {
+    "id": "DX0002",
+    "code": "DX0002",
+    "name": "Fever of unknown origin",
+    "isActive": true
+  },
+  {
+    "id": "DX0003",
+    "code": "DX0003",
+    "name": "Bacterial infection",
+    "isActive": true
+  },
+  {
+    "id": "DX0004",
+    "code": "DX0004",
+    "name": "Typhoid fever",
+    "isActive": true
+  },
+  {
+    "id": "DX0005",
+    "code": "DX0005",
+    "name": "Paratyphoid fever",
+    "isActive": true
+  },
+  {
+    "id": "DX0006",
+    "code": "DX0006",
+    "name": "Malaria",
+    "isActive": true
+  },
+  {
+    "id": "DX0007",
+    "code": "DX0007",
+    "name": "Plasmodium vivax malaria",
+    "isActive": true
+  },
+  {
+    "id": "DX0008",
+    "code": "DX0008",
+    "name": "Plasmodium falciparum malaria",
+    "isActive": true
+  },
+  {
+    "id": "DX0009",
+    "code": "DX0009",
+    "name": "Dengue fever without warning signs",
+    "isActive": true
+  },
+  {
+    "id": "DX0010",
+    "code": "DX0010",
+    "name": "Dengue fever with warning signs",
+    "isActive": true
+  },
+  {
+    "id": "DX0011",
+    "code": "DX0011",
+    "name": "Severe dengue",
+    "isActive": true
+  },
+  {
+    "id": "DX0012",
+    "code": "DX0012",
+    "name": "Chikungunya",
+    "isActive": true
+  },
+  {
+    "id": "DX0013",
+    "code": "DX0013",
+    "name": "Crimean-Congo hemorrhagic fever",
+    "isActive": true
+  },
+  {
+    "id": "DX0014",
+    "code": "DX0014",
+    "name": "Pulmonary tuberculosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0015",
+    "code": "DX0015",
+    "name": "Tuberculous lymphadenitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0016",
+    "code": "DX0016",
+    "name": "Abdominal tuberculosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0017",
+    "code": "DX0017",
+    "name": "Spinal tuberculosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0018",
+    "code": "DX0018",
+    "name": "Tuberculous meningitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0019",
+    "code": "DX0019",
+    "name": "Acute hepatitis A",
+    "isActive": true
+  },
+  {
+    "id": "DX0020",
+    "code": "DX0020",
+    "name": "Acute hepatitis B",
+    "isActive": true
+  },
+  {
+    "id": "DX0021",
+    "code": "DX0021",
+    "name": "Chronic hepatitis B",
+    "isActive": true
+  },
+  {
+    "id": "DX0022",
+    "code": "DX0022",
+    "name": "Acute hepatitis C",
+    "isActive": true
+  },
+  {
+    "id": "DX0023",
+    "code": "DX0023",
+    "name": "Chronic hepatitis C",
+    "isActive": true
+  },
+  {
+    "id": "DX0024",
+    "code": "DX0024",
+    "name": "Acute hepatitis E",
+    "isActive": true
+  },
+  {
+    "id": "DX0025",
+    "code": "DX0025",
+    "name": "Viral hepatitis unspecified",
+    "isActive": true
+  },
+  {
+    "id": "DX0026",
+    "code": "DX0026",
+    "name": "HIV disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0027",
+    "code": "DX0027",
+    "name": "Asymptomatic HIV infection",
+    "isActive": true
+  },
+  {
+    "id": "DX0028",
+    "code": "DX0028",
+    "name": "COVID-19",
+    "isActive": true
+  },
+  {
+    "id": "DX0029",
+    "code": "DX0029",
+    "name": "Influenza",
+    "isActive": true
+  },
+  {
+    "id": "DX0030",
+    "code": "DX0030",
+    "name": "Measles",
+    "isActive": true
+  },
+  {
+    "id": "DX0031",
+    "code": "DX0031",
+    "name": "Chickenpox",
+    "isActive": true
+  },
+  {
+    "id": "DX0032",
+    "code": "DX0032",
+    "name": "Herpes zoster",
+    "isActive": true
+  },
+  {
+    "id": "DX0033",
+    "code": "DX0033",
+    "name": "Mumps",
+    "isActive": true
+  },
+  {
+    "id": "DX0034",
+    "code": "DX0034",
+    "name": "Rubella",
+    "isActive": true
+  },
+  {
+    "id": "DX0035",
+    "code": "DX0035",
+    "name": "Herpes simplex infection",
+    "isActive": true
+  },
+  {
+    "id": "DX0036",
+    "code": "DX0036",
+    "name": "Herpes labialis",
+    "isActive": true
+  },
+  {
+    "id": "DX0037",
+    "code": "DX0037",
+    "name": "Hand foot and mouth disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0038",
+    "code": "DX0038",
+    "name": "Infectious mononucleosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0039",
+    "code": "DX0039",
+    "name": "Brucellosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0040",
+    "code": "DX0040",
+    "name": "Leptospirosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0041",
+    "code": "DX0041",
+    "name": "Scrub typhus",
+    "isActive": true
+  },
+  {
+    "id": "DX0042",
+    "code": "DX0042",
+    "name": "Tetanus",
+    "isActive": true
+  },
+  {
+    "id": "DX0043",
+    "code": "DX0043",
+    "name": "Rabies",
+    "isActive": true
+  },
+  {
+    "id": "DX0044",
+    "code": "DX0044",
+    "name": "Diphtheria",
+    "isActive": true
+  },
+  {
+    "id": "DX0045",
+    "code": "DX0045",
+    "name": "Pertussis",
+    "isActive": true
+  },
+  {
+    "id": "DX0046",
+    "code": "DX0046",
+    "name": "Poliomyelitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0047",
+    "code": "DX0047",
+    "name": "Mpox",
+    "isActive": true
+  },
+  {
+    "id": "DX0048",
+    "code": "DX0048",
+    "name": "Cholera",
+    "isActive": true
+  },
+  {
+    "id": "DX0049",
+    "code": "DX0049",
+    "name": "Acute gastroenteritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0050",
+    "code": "DX0050",
+    "name": "Food poisoning",
+    "isActive": true
+  },
+  {
+    "id": "DX0051",
+    "code": "DX0051",
+    "name": "Bacillary dysentery",
+    "isActive": true
+  },
+  {
+    "id": "DX0052",
+    "code": "DX0052",
+    "name": "Amoebiasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0053",
+    "code": "DX0053",
+    "name": "Amoebic liver abscess",
+    "isActive": true
+  },
+  {
+    "id": "DX0054",
+    "code": "DX0054",
+    "name": "Giardiasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0055",
+    "code": "DX0055",
+    "name": "Sepsis",
+    "isActive": true
+  },
+  {
+    "id": "DX0056",
+    "code": "DX0056",
+    "name": "Septic shock",
+    "isActive": true
+  },
+  {
+    "id": "DX0057",
+    "code": "DX0057",
+    "name": "Bacterial meningitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0058",
+    "code": "DX0058",
+    "name": "Viral meningitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0059",
+    "code": "DX0059",
+    "name": "Encephalitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0060",
+    "code": "DX0060",
+    "name": "Cutaneous leishmaniasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0061",
+    "code": "DX0061",
+    "name": "Visceral leishmaniasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0062",
+    "code": "DX0062",
+    "name": "Leprosy",
+    "isActive": true
+  },
+  {
+    "id": "DX0063",
+    "code": "DX0063",
+    "name": "Toxoplasmosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0064",
+    "code": "DX0064",
+    "name": "Hydatid cyst",
+    "isActive": true
+  },
+  {
+    "id": "DX0065",
+    "code": "DX0065",
+    "name": "Ascariasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0066",
+    "code": "DX0066",
+    "name": "Hookworm infestation",
+    "isActive": true
+  },
+  {
+    "id": "DX0067",
+    "code": "DX0067",
+    "name": "Enterobiasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0068",
+    "code": "DX0068",
+    "name": "Intestinal worm infestation",
+    "isActive": true
+  },
+  {
+    "id": "DX0069",
+    "code": "DX0069",
+    "name": "Scabies",
+    "isActive": true
+  },
+  {
+    "id": "DX0070",
+    "code": "DX0070",
+    "name": "Head lice",
+    "isActive": true
+  },
+  {
+    "id": "DX0071",
+    "code": "DX0071",
+    "name": "Oral candidiasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0072",
+    "code": "DX0072",
+    "name": "Vaginal candidiasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0073",
+    "code": "DX0073",
+    "name": "Esophageal candidiasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0074",
+    "code": "DX0074",
+    "name": "Tinea corporis",
+    "isActive": true
+  },
+  {
+    "id": "DX0075",
+    "code": "DX0075",
+    "name": "Tinea capitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0076",
+    "code": "DX0076",
+    "name": "Tinea cruris",
+    "isActive": true
+  },
+  {
+    "id": "DX0077",
+    "code": "DX0077",
+    "name": "Tinea pedis",
+    "isActive": true
+  },
+  {
+    "id": "DX0078",
+    "code": "DX0078",
+    "name": "Onychomycosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0079",
+    "code": "DX0079",
+    "name": "Pityriasis versicolor",
+    "isActive": true
+  },
+  {
+    "id": "DX0080",
+    "code": "DX0080",
+    "name": "Fungal infection of skin",
+    "isActive": true
+  },
+  {
+    "id": "DX0081",
+    "code": "DX0081",
+    "name": "Syphilis",
+    "isActive": true
+  },
+  {
+    "id": "DX0082",
+    "code": "DX0082",
+    "name": "Gonorrhea",
+    "isActive": true
+  },
+  {
+    "id": "DX0083",
+    "code": "DX0083",
+    "name": "Chlamydial infection",
+    "isActive": true
+  },
+  {
+    "id": "DX0084",
+    "code": "DX0084",
+    "name": "Genital herpes",
+    "isActive": true
+  },
+  {
+    "id": "DX0085",
+    "code": "DX0085",
+    "name": "Genital warts",
+    "isActive": true
+  },
+  {
+    "id": "DX0086",
+    "code": "DX0086",
+    "name": "Trichomoniasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0087",
+    "code": "DX0087",
+    "name": "Viral warts",
+    "isActive": true
+  },
+  {
+    "id": "DX0088",
+    "code": "DX0088",
+    "name": "Molluscum contagiosum",
+    "isActive": true
+  },
+  {
+    "id": "DX0089",
+    "code": "DX0089",
+    "name": "Common cold",
+    "isActive": true
+  },
+  {
+    "id": "DX0090",
+    "code": "DX0090",
+    "name": "Upper respiratory tract infection",
+    "isActive": true
+  },
+  {
+    "id": "DX0091",
+    "code": "DX0091",
+    "name": "Lower respiratory tract infection",
+    "isActive": true
+  },
+  {
+    "id": "DX0092",
+    "code": "DX0092",
+    "name": "Acute pharyngitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0093",
+    "code": "DX0093",
+    "name": "Streptococcal pharyngitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0094",
+    "code": "DX0094",
+    "name": "Acute tonsillitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0095",
+    "code": "DX0095",
+    "name": "Chronic tonsillitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0096",
+    "code": "DX0096",
+    "name": "Peritonsillar abscess",
+    "isActive": true
+  },
+  {
+    "id": "DX0097",
+    "code": "DX0097",
+    "name": "Adenoid hypertrophy",
+    "isActive": true
+  },
+  {
+    "id": "DX0098",
+    "code": "DX0098",
+    "name": "Acute sinusitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0099",
+    "code": "DX0099",
+    "name": "Chronic sinusitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0100",
+    "code": "DX0100",
+    "name": "Allergic rhinitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0101",
+    "code": "DX0101",
+    "name": "Nasal polyp",
+    "isActive": true
+  },
+  {
+    "id": "DX0102",
+    "code": "DX0102",
+    "name": "Deviated nasal septum",
+    "isActive": true
+  },
+  {
+    "id": "DX0103",
+    "code": "DX0103",
+    "name": "Acute laryngitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0104",
+    "code": "DX0104",
+    "name": "Vocal cord nodules",
+    "isActive": true
+  },
+  {
+    "id": "DX0105",
+    "code": "DX0105",
+    "name": "Croup",
+    "isActive": true
+  },
+  {
+    "id": "DX0106",
+    "code": "DX0106",
+    "name": "Acute epiglottitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0107",
+    "code": "DX0107",
+    "name": "Acute bronchitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0108",
+    "code": "DX0108",
+    "name": "Bronchiolitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0109",
+    "code": "DX0109",
+    "name": "Pneumonia",
+    "isActive": true
+  },
+  {
+    "id": "DX0110",
+    "code": "DX0110",
+    "name": "Bacterial pneumonia",
+    "isActive": true
+  },
+  {
+    "id": "DX0111",
+    "code": "DX0111",
+    "name": "Viral pneumonia",
+    "isActive": true
+  },
+  {
+    "id": "DX0112",
+    "code": "DX0112",
+    "name": "Aspiration pneumonia",
+    "isActive": true
+  },
+  {
+    "id": "DX0113",
+    "code": "DX0113",
+    "name": "Bronchial asthma",
+    "isActive": true
+  },
+  {
+    "id": "DX0114",
+    "code": "DX0114",
+    "name": "Acute severe asthma",
+    "isActive": true
+  },
+  {
+    "id": "DX0115",
+    "code": "DX0115",
+    "name": "Chronic obstructive pulmonary disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0116",
+    "code": "DX0116",
+    "name": "Acute exacerbation of COPD",
+    "isActive": true
+  },
+  {
+    "id": "DX0117",
+    "code": "DX0117",
+    "name": "Bronchiectasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0118",
+    "code": "DX0118",
+    "name": "Pleural effusion",
+    "isActive": true
+  },
+  {
+    "id": "DX0119",
+    "code": "DX0119",
+    "name": "Pneumothorax",
+    "isActive": true
+  },
+  {
+    "id": "DX0120",
+    "code": "DX0120",
+    "name": "Empyema",
+    "isActive": true
+  },
+  {
+    "id": "DX0121",
+    "code": "DX0121",
+    "name": "Lung abscess",
+    "isActive": true
+  },
+  {
+    "id": "DX0122",
+    "code": "DX0122",
+    "name": "Interstitial lung disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0123",
+    "code": "DX0123",
+    "name": "Pulmonary embolism",
+    "isActive": true
+  },
+  {
+    "id": "DX0124",
+    "code": "DX0124",
+    "name": "Acute respiratory distress syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0125",
+    "code": "DX0125",
+    "name": "Respiratory failure",
+    "isActive": true
+  },
+  {
+    "id": "DX0126",
+    "code": "DX0126",
+    "name": "Obstructive sleep apnea",
+    "isActive": true
+  },
+  {
+    "id": "DX0127",
+    "code": "DX0127",
+    "name": "Sarcoidosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0128",
+    "code": "DX0128",
+    "name": "Lung cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0129",
+    "code": "DX0129",
+    "name": "Essential hypertension",
+    "isActive": true
+  },
+  {
+    "id": "DX0130",
+    "code": "DX0130",
+    "name": "Hypertensive heart disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0131",
+    "code": "DX0131",
+    "name": "Ischemic heart disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0132",
+    "code": "DX0132",
+    "name": "Angina pectoris",
+    "isActive": true
+  },
+  {
+    "id": "DX0133",
+    "code": "DX0133",
+    "name": "Unstable angina",
+    "isActive": true
+  },
+  {
+    "id": "DX0134",
+    "code": "DX0134",
+    "name": "Acute myocardial infarction",
+    "isActive": true
+  },
+  {
+    "id": "DX0135",
+    "code": "DX0135",
+    "name": "Non-ST elevation myocardial infarction",
+    "isActive": true
+  },
+  {
+    "id": "DX0136",
+    "code": "DX0136",
+    "name": "Old myocardial infarction",
+    "isActive": true
+  },
+  {
+    "id": "DX0137",
+    "code": "DX0137",
+    "name": "Heart failure",
+    "isActive": true
+  },
+  {
+    "id": "DX0138",
+    "code": "DX0138",
+    "name": "Left ventricular failure",
+    "isActive": true
+  },
+  {
+    "id": "DX0139",
+    "code": "DX0139",
+    "name": "Atrial fibrillation",
+    "isActive": true
+  },
+  {
+    "id": "DX0140",
+    "code": "DX0140",
+    "name": "Supraventricular tachycardia",
+    "isActive": true
+  },
+  {
+    "id": "DX0141",
+    "code": "DX0141",
+    "name": "Ventricular tachycardia",
+    "isActive": true
+  },
+  {
+    "id": "DX0142",
+    "code": "DX0142",
+    "name": "Complete heart block",
+    "isActive": true
+  },
+  {
+    "id": "DX0143",
+    "code": "DX0143",
+    "name": "Bradycardia",
+    "isActive": true
+  },
+  {
+    "id": "DX0144",
+    "code": "DX0144",
+    "name": "Palpitations",
+    "isActive": true
+  },
+  {
+    "id": "DX0145",
+    "code": "DX0145",
+    "name": "Rheumatic fever",
+    "isActive": true
+  },
+  {
+    "id": "DX0146",
+    "code": "DX0146",
+    "name": "Rheumatic heart disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0147",
+    "code": "DX0147",
+    "name": "Mitral stenosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0148",
+    "code": "DX0148",
+    "name": "Aortic stenosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0149",
+    "code": "DX0149",
+    "name": "Infective endocarditis",
+    "isActive": true
+  },
+  {
+    "id": "DX0150",
+    "code": "DX0150",
+    "name": "Pericarditis",
+    "isActive": true
+  },
+  {
+    "id": "DX0151",
+    "code": "DX0151",
+    "name": "Pericardial effusion",
+    "isActive": true
+  },
+  {
+    "id": "DX0152",
+    "code": "DX0152",
+    "name": "Dilated cardiomyopathy",
+    "isActive": true
+  },
+  {
+    "id": "DX0153",
+    "code": "DX0153",
+    "name": "Myocarditis",
+    "isActive": true
+  },
+  {
+    "id": "DX0154",
+    "code": "DX0154",
+    "name": "Congenital heart disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0155",
+    "code": "DX0155",
+    "name": "Ventricular septal defect",
+    "isActive": true
+  },
+  {
+    "id": "DX0156",
+    "code": "DX0156",
+    "name": "Atrial septal defect",
+    "isActive": true
+  },
+  {
+    "id": "DX0157",
+    "code": "DX0157",
+    "name": "Patent ductus arteriosus",
+    "isActive": true
+  },
+  {
+    "id": "DX0158",
+    "code": "DX0158",
+    "name": "Hypotension",
+    "isActive": true
+  },
+  {
+    "id": "DX0159",
+    "code": "DX0159",
+    "name": "Orthostatic hypotension",
+    "isActive": true
+  },
+  {
+    "id": "DX0160",
+    "code": "DX0160",
+    "name": "Syncope",
+    "isActive": true
+  },
+  {
+    "id": "DX0161",
+    "code": "DX0161",
+    "name": "Cardiac arrest",
+    "isActive": true
+  },
+  {
+    "id": "DX0162",
+    "code": "DX0162",
+    "name": "Deep vein thrombosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0163",
+    "code": "DX0163",
+    "name": "Superficial thrombophlebitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0164",
+    "code": "DX0164",
+    "name": "Varicose veins of lower limbs",
+    "isActive": true
+  },
+  {
+    "id": "DX0165",
+    "code": "DX0165",
+    "name": "Peripheral arterial disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0166",
+    "code": "DX0166",
+    "name": "Aortic aneurysm",
+    "isActive": true
+  },
+  {
+    "id": "DX0167",
+    "code": "DX0167",
+    "name": "Dyslipidemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0168",
+    "code": "DX0168",
+    "name": "Hypercholesterolemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0169",
+    "code": "DX0169",
+    "name": "Chest pain unspecified",
+    "isActive": true
+  },
+  {
+    "id": "DX0170",
+    "code": "DX0170",
+    "name": "Migraine",
+    "isActive": true
+  },
+  {
+    "id": "DX0171",
+    "code": "DX0171",
+    "name": "Migraine with aura",
+    "isActive": true
+  },
+  {
+    "id": "DX0172",
+    "code": "DX0172",
+    "name": "Tension type headache",
+    "isActive": true
+  },
+  {
+    "id": "DX0173",
+    "code": "DX0173",
+    "name": "Cluster headache",
+    "isActive": true
+  },
+  {
+    "id": "DX0174",
+    "code": "DX0174",
+    "name": "Headache",
+    "isActive": true
+  },
+  {
+    "id": "DX0175",
+    "code": "DX0175",
+    "name": "Epilepsy",
+    "isActive": true
+  },
+  {
+    "id": "DX0176",
+    "code": "DX0176",
+    "name": "Status epilepticus",
+    "isActive": true
+  },
+  {
+    "id": "DX0177",
+    "code": "DX0177",
+    "name": "Seizure",
+    "isActive": true
+  },
+  {
+    "id": "DX0178",
+    "code": "DX0178",
+    "name": "Febrile convulsion",
+    "isActive": true
+  },
+  {
+    "id": "DX0179",
+    "code": "DX0179",
+    "name": "Stroke",
+    "isActive": true
+  },
+  {
+    "id": "DX0180",
+    "code": "DX0180",
+    "name": "Ischemic stroke",
+    "isActive": true
+  },
+  {
+    "id": "DX0181",
+    "code": "DX0181",
+    "name": "Hemorrhagic stroke",
+    "isActive": true
+  },
+  {
+    "id": "DX0182",
+    "code": "DX0182",
+    "name": "Subarachnoid hemorrhage",
+    "isActive": true
+  },
+  {
+    "id": "DX0183",
+    "code": "DX0183",
+    "name": "Transient ischemic attack",
+    "isActive": true
+  },
+  {
+    "id": "DX0184",
+    "code": "DX0184",
+    "name": "Bell's palsy",
+    "isActive": true
+  },
+  {
+    "id": "DX0185",
+    "code": "DX0185",
+    "name": "Trigeminal neuralgia",
+    "isActive": true
+  },
+  {
+    "id": "DX0186",
+    "code": "DX0186",
+    "name": "Peripheral neuropathy",
+    "isActive": true
+  },
+  {
+    "id": "DX0187",
+    "code": "DX0187",
+    "name": "Diabetic neuropathy",
+    "isActive": true
+  },
+  {
+    "id": "DX0188",
+    "code": "DX0188",
+    "name": "Guillain-Barre syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0189",
+    "code": "DX0189",
+    "name": "Parkinson's disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0190",
+    "code": "DX0190",
+    "name": "Essential tremor",
+    "isActive": true
+  },
+  {
+    "id": "DX0191",
+    "code": "DX0191",
+    "name": "Alzheimer's disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0192",
+    "code": "DX0192",
+    "name": "Dementia",
+    "isActive": true
+  },
+  {
+    "id": "DX0193",
+    "code": "DX0193",
+    "name": "Multiple sclerosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0194",
+    "code": "DX0194",
+    "name": "Myasthenia gravis",
+    "isActive": true
+  },
+  {
+    "id": "DX0195",
+    "code": "DX0195",
+    "name": "Motor neuron disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0196",
+    "code": "DX0196",
+    "name": "Cerebral palsy",
+    "isActive": true
+  },
+  {
+    "id": "DX0197",
+    "code": "DX0197",
+    "name": "Hydrocephalus",
+    "isActive": true
+  },
+  {
+    "id": "DX0198",
+    "code": "DX0198",
+    "name": "Benign paroxysmal positional vertigo",
+    "isActive": true
+  },
+  {
+    "id": "DX0199",
+    "code": "DX0199",
+    "name": "Vestibular neuritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0200",
+    "code": "DX0200",
+    "name": "Meniere's disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0201",
+    "code": "DX0201",
+    "name": "Vertigo",
+    "isActive": true
+  },
+  {
+    "id": "DX0202",
+    "code": "DX0202",
+    "name": "Carpal tunnel syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0203",
+    "code": "DX0203",
+    "name": "Sciatica",
+    "isActive": true
+  },
+  {
+    "id": "DX0204",
+    "code": "DX0204",
+    "name": "Radiculopathy",
+    "isActive": true
+  },
+  {
+    "id": "DX0205",
+    "code": "DX0205",
+    "name": "Restless legs syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0206",
+    "code": "DX0206",
+    "name": "Encephalopathy",
+    "isActive": true
+  },
+  {
+    "id": "DX0207",
+    "code": "DX0207",
+    "name": "Spinal cord compression",
+    "isActive": true
+  },
+  {
+    "id": "DX0208",
+    "code": "DX0208",
+    "name": "Malignant brain tumor",
+    "isActive": true
+  },
+  {
+    "id": "DX0209",
+    "code": "DX0209",
+    "name": "Concussion",
+    "isActive": true
+  },
+  {
+    "id": "DX0210",
+    "code": "DX0210",
+    "name": "Insomnia",
+    "isActive": true
+  },
+  {
+    "id": "DX0211",
+    "code": "DX0211",
+    "name": "Narcolepsy",
+    "isActive": true
+  },
+  {
+    "id": "DX0212",
+    "code": "DX0212",
+    "name": "Chronic fatigue syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0213",
+    "code": "DX0213",
+    "name": "Depressive episode",
+    "isActive": true
+  },
+  {
+    "id": "DX0214",
+    "code": "DX0214",
+    "name": "Recurrent depressive disorder",
+    "isActive": true
+  },
+  {
+    "id": "DX0215",
+    "code": "DX0215",
+    "name": "Generalized anxiety disorder",
+    "isActive": true
+  },
+  {
+    "id": "DX0216",
+    "code": "DX0216",
+    "name": "Panic disorder",
+    "isActive": true
+  },
+  {
+    "id": "DX0217",
+    "code": "DX0217",
+    "name": "Mixed anxiety and depressive disorder",
+    "isActive": true
+  },
+  {
+    "id": "DX0218",
+    "code": "DX0218",
+    "name": "Obsessive compulsive disorder",
+    "isActive": true
+  },
+  {
+    "id": "DX0219",
+    "code": "DX0219",
+    "name": "Post-traumatic stress disorder",
+    "isActive": true
+  },
+  {
+    "id": "DX0220",
+    "code": "DX0220",
+    "name": "Adjustment disorder",
+    "isActive": true
+  },
+  {
+    "id": "DX0221",
+    "code": "DX0221",
+    "name": "Bipolar affective disorder",
+    "isActive": true
+  },
+  {
+    "id": "DX0222",
+    "code": "DX0222",
+    "name": "Schizophrenia",
+    "isActive": true
+  },
+  {
+    "id": "DX0223",
+    "code": "DX0223",
+    "name": "Acute psychosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0224",
+    "code": "DX0224",
+    "name": "Delirium",
+    "isActive": true
+  },
+  {
+    "id": "DX0225",
+    "code": "DX0225",
+    "name": "Somatization disorder",
+    "isActive": true
+  },
+  {
+    "id": "DX0226",
+    "code": "DX0226",
+    "name": "Dissociative conversion disorder",
+    "isActive": true
+  },
+  {
+    "id": "DX0227",
+    "code": "DX0227",
+    "name": "Attention deficit hyperactivity disorder",
+    "isActive": true
+  },
+  {
+    "id": "DX0228",
+    "code": "DX0228",
+    "name": "Autism spectrum disorder",
+    "isActive": true
+  },
+  {
+    "id": "DX0229",
+    "code": "DX0229",
+    "name": "Intellectual disability",
+    "isActive": true
+  },
+  {
+    "id": "DX0230",
+    "code": "DX0230",
+    "name": "Alcohol dependence",
+    "isActive": true
+  },
+  {
+    "id": "DX0231",
+    "code": "DX0231",
+    "name": "Opioid dependence",
+    "isActive": true
+  },
+  {
+    "id": "DX0232",
+    "code": "DX0232",
+    "name": "Cannabis dependence",
+    "isActive": true
+  },
+  {
+    "id": "DX0233",
+    "code": "DX0233",
+    "name": "Nicotine dependence",
+    "isActive": true
+  },
+  {
+    "id": "DX0234",
+    "code": "DX0234",
+    "name": "Anorexia nervosa",
+    "isActive": true
+  },
+  {
+    "id": "DX0235",
+    "code": "DX0235",
+    "name": "Postpartum depression",
+    "isActive": true
+  },
+  {
+    "id": "DX0236",
+    "code": "DX0236",
+    "name": "Intentional self-harm",
+    "isActive": true
+  },
+  {
+    "id": "DX0237",
+    "code": "DX0237",
+    "name": "Gastroesophageal reflux disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0238",
+    "code": "DX0238",
+    "name": "Reflux esophagitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0239",
+    "code": "DX0239",
+    "name": "Gastritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0240",
+    "code": "DX0240",
+    "name": "Acute gastritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0241",
+    "code": "DX0241",
+    "name": "Dyspepsia",
+    "isActive": true
+  },
+  {
+    "id": "DX0242",
+    "code": "DX0242",
+    "name": "Peptic ulcer disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0243",
+    "code": "DX0243",
+    "name": "Gastric ulcer",
+    "isActive": true
+  },
+  {
+    "id": "DX0244",
+    "code": "DX0244",
+    "name": "Duodenal ulcer",
+    "isActive": true
+  },
+  {
+    "id": "DX0245",
+    "code": "DX0245",
+    "name": "Helicobacter pylori infection",
+    "isActive": true
+  },
+  {
+    "id": "DX0246",
+    "code": "DX0246",
+    "name": "Gastrointestinal hemorrhage",
+    "isActive": true
+  },
+  {
+    "id": "DX0247",
+    "code": "DX0247",
+    "name": "Hematemesis",
+    "isActive": true
+  },
+  {
+    "id": "DX0248",
+    "code": "DX0248",
+    "name": "Melena",
+    "isActive": true
+  },
+  {
+    "id": "DX0249",
+    "code": "DX0249",
+    "name": "Esophageal varices",
+    "isActive": true
+  },
+  {
+    "id": "DX0250",
+    "code": "DX0250",
+    "name": "Achalasia",
+    "isActive": true
+  },
+  {
+    "id": "DX0251",
+    "code": "DX0251",
+    "name": "Hiatus hernia",
+    "isActive": true
+  },
+  {
+    "id": "DX0252",
+    "code": "DX0252",
+    "name": "Irritable bowel syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0253",
+    "code": "DX0253",
+    "name": "Constipation",
+    "isActive": true
+  },
+  {
+    "id": "DX0254",
+    "code": "DX0254",
+    "name": "Noninfective gastroenteritis and colitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0255",
+    "code": "DX0255",
+    "name": "Ulcerative colitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0256",
+    "code": "DX0256",
+    "name": "Crohn's disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0257",
+    "code": "DX0257",
+    "name": "Celiac disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0258",
+    "code": "DX0258",
+    "name": "Lactose intolerance",
+    "isActive": true
+  },
+  {
+    "id": "DX0259",
+    "code": "DX0259",
+    "name": "Acute appendicitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0260",
+    "code": "DX0260",
+    "name": "Intestinal obstruction",
+    "isActive": true
+  },
+  {
+    "id": "DX0261",
+    "code": "DX0261",
+    "name": "Paralytic ileus",
+    "isActive": true
+  },
+  {
+    "id": "DX0262",
+    "code": "DX0262",
+    "name": "Volvulus",
+    "isActive": true
+  },
+  {
+    "id": "DX0263",
+    "code": "DX0263",
+    "name": "Intussusception",
+    "isActive": true
+  },
+  {
+    "id": "DX0264",
+    "code": "DX0264",
+    "name": "Mesenteric ischemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0265",
+    "code": "DX0265",
+    "name": "Peritonitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0266",
+    "code": "DX0266",
+    "name": "Inguinal hernia",
+    "isActive": true
+  },
+  {
+    "id": "DX0267",
+    "code": "DX0267",
+    "name": "Umbilical hernia",
+    "isActive": true
+  },
+  {
+    "id": "DX0268",
+    "code": "DX0268",
+    "name": "Incisional hernia",
+    "isActive": true
+  },
+  {
+    "id": "DX0269",
+    "code": "DX0269",
+    "name": "Hemorrhoids",
+    "isActive": true
+  },
+  {
+    "id": "DX0270",
+    "code": "DX0270",
+    "name": "Anal fissure",
+    "isActive": true
+  },
+  {
+    "id": "DX0271",
+    "code": "DX0271",
+    "name": "Anal fistula",
+    "isActive": true
+  },
+  {
+    "id": "DX0272",
+    "code": "DX0272",
+    "name": "Perianal abscess",
+    "isActive": true
+  },
+  {
+    "id": "DX0273",
+    "code": "DX0273",
+    "name": "Pilonidal sinus",
+    "isActive": true
+  },
+  {
+    "id": "DX0274",
+    "code": "DX0274",
+    "name": "Diverticular disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0275",
+    "code": "DX0275",
+    "name": "Acute pancreatitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0276",
+    "code": "DX0276",
+    "name": "Chronic pancreatitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0277",
+    "code": "DX0277",
+    "name": "Cholelithiasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0278",
+    "code": "DX0278",
+    "name": "Acute cholecystitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0279",
+    "code": "DX0279",
+    "name": "Chronic cholecystitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0280",
+    "code": "DX0280",
+    "name": "Choledocholithiasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0281",
+    "code": "DX0281",
+    "name": "Cholangitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0282",
+    "code": "DX0282",
+    "name": "Obstructive jaundice",
+    "isActive": true
+  },
+  {
+    "id": "DX0283",
+    "code": "DX0283",
+    "name": "Jaundice",
+    "isActive": true
+  },
+  {
+    "id": "DX0284",
+    "code": "DX0284",
+    "name": "Fatty liver",
+    "isActive": true
+  },
+  {
+    "id": "DX0285",
+    "code": "DX0285",
+    "name": "Alcoholic liver disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0286",
+    "code": "DX0286",
+    "name": "Liver cirrhosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0287",
+    "code": "DX0287",
+    "name": "Portal hypertension",
+    "isActive": true
+  },
+  {
+    "id": "DX0288",
+    "code": "DX0288",
+    "name": "Hepatic encephalopathy",
+    "isActive": true
+  },
+  {
+    "id": "DX0289",
+    "code": "DX0289",
+    "name": "Acute liver failure",
+    "isActive": true
+  },
+  {
+    "id": "DX0290",
+    "code": "DX0290",
+    "name": "Liver abscess",
+    "isActive": true
+  },
+  {
+    "id": "DX0291",
+    "code": "DX0291",
+    "name": "Ascites",
+    "isActive": true
+  },
+  {
+    "id": "DX0292",
+    "code": "DX0292",
+    "name": "Abdominal pain",
+    "isActive": true
+  },
+  {
+    "id": "DX0293",
+    "code": "DX0293",
+    "name": "Nausea and vomiting",
+    "isActive": true
+  },
+  {
+    "id": "DX0294",
+    "code": "DX0294",
+    "name": "Esophageal cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0295",
+    "code": "DX0295",
+    "name": "Gastric cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0296",
+    "code": "DX0296",
+    "name": "Colon cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0297",
+    "code": "DX0297",
+    "name": "Rectal cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0298",
+    "code": "DX0298",
+    "name": "Pancreatic cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0299",
+    "code": "DX0299",
+    "name": "Hepatocellular carcinoma",
+    "isActive": true
+  },
+  {
+    "id": "DX0300",
+    "code": "DX0300",
+    "name": "Aphthous ulcer",
+    "isActive": true
+  },
+  {
+    "id": "DX0301",
+    "code": "DX0301",
+    "name": "Sialadenitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0302",
+    "code": "DX0302",
+    "name": "Dental caries",
+    "isActive": true
+  },
+  {
+    "id": "DX0303",
+    "code": "DX0303",
+    "name": "Dental abscess",
+    "isActive": true
+  },
+  {
+    "id": "DX0304",
+    "code": "DX0304",
+    "name": "Gingivitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0305",
+    "code": "DX0305",
+    "name": "Periodontitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0306",
+    "code": "DX0306",
+    "name": "Oral cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0307",
+    "code": "DX0307",
+    "name": "Urinary tract infection",
+    "isActive": true
+  },
+  {
+    "id": "DX0308",
+    "code": "DX0308",
+    "name": "Acute cystitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0309",
+    "code": "DX0309",
+    "name": "Acute pyelonephritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0310",
+    "code": "DX0310",
+    "name": "Urethritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0311",
+    "code": "DX0311",
+    "name": "Renal calculus",
+    "isActive": true
+  },
+  {
+    "id": "DX0312",
+    "code": "DX0312",
+    "name": "Ureteric calculus",
+    "isActive": true
+  },
+  {
+    "id": "DX0313",
+    "code": "DX0313",
+    "name": "Bladder stone",
+    "isActive": true
+  },
+  {
+    "id": "DX0314",
+    "code": "DX0314",
+    "name": "Renal colic",
+    "isActive": true
+  },
+  {
+    "id": "DX0315",
+    "code": "DX0315",
+    "name": "Hydronephrosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0316",
+    "code": "DX0316",
+    "name": "Acute kidney injury",
+    "isActive": true
+  },
+  {
+    "id": "DX0317",
+    "code": "DX0317",
+    "name": "Chronic kidney disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0318",
+    "code": "DX0318",
+    "name": "End stage renal disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0319",
+    "code": "DX0319",
+    "name": "Diabetic nephropathy",
+    "isActive": true
+  },
+  {
+    "id": "DX0320",
+    "code": "DX0320",
+    "name": "Nephrotic syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0321",
+    "code": "DX0321",
+    "name": "Acute glomerulonephritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0322",
+    "code": "DX0322",
+    "name": "Polycystic kidney disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0323",
+    "code": "DX0323",
+    "name": "Benign prostatic hyperplasia",
+    "isActive": true
+  },
+  {
+    "id": "DX0324",
+    "code": "DX0324",
+    "name": "Prostatitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0325",
+    "code": "DX0325",
+    "name": "Urinary retention",
+    "isActive": true
+  },
+  {
+    "id": "DX0326",
+    "code": "DX0326",
+    "name": "Urinary incontinence",
+    "isActive": true
+  },
+  {
+    "id": "DX0327",
+    "code": "DX0327",
+    "name": "Overactive bladder",
+    "isActive": true
+  },
+  {
+    "id": "DX0328",
+    "code": "DX0328",
+    "name": "Nocturnal enuresis",
+    "isActive": true
+  },
+  {
+    "id": "DX0329",
+    "code": "DX0329",
+    "name": "Hematuria",
+    "isActive": true
+  },
+  {
+    "id": "DX0330",
+    "code": "DX0330",
+    "name": "Prostate cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0331",
+    "code": "DX0331",
+    "name": "Bladder cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0332",
+    "code": "DX0332",
+    "name": "Renal cell carcinoma",
+    "isActive": true
+  },
+  {
+    "id": "DX0333",
+    "code": "DX0333",
+    "name": "Erectile dysfunction",
+    "isActive": true
+  },
+  {
+    "id": "DX0334",
+    "code": "DX0334",
+    "name": "Premature ejaculation",
+    "isActive": true
+  },
+  {
+    "id": "DX0335",
+    "code": "DX0335",
+    "name": "Hydrocele",
+    "isActive": true
+  },
+  {
+    "id": "DX0336",
+    "code": "DX0336",
+    "name": "Varicocele",
+    "isActive": true
+  },
+  {
+    "id": "DX0337",
+    "code": "DX0337",
+    "name": "Testicular torsion",
+    "isActive": true
+  },
+  {
+    "id": "DX0338",
+    "code": "DX0338",
+    "name": "Epididymo-orchitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0339",
+    "code": "DX0339",
+    "name": "Phimosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0340",
+    "code": "DX0340",
+    "name": "Balanitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0341",
+    "code": "DX0341",
+    "name": "Undescended testis",
+    "isActive": true
+  },
+  {
+    "id": "DX0342",
+    "code": "DX0342",
+    "name": "Male infertility",
+    "isActive": true
+  },
+  {
+    "id": "DX0343",
+    "code": "DX0343",
+    "name": "Testicular cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0344",
+    "code": "DX0344",
+    "name": "Gynecomastia",
+    "isActive": true
+  },
+  {
+    "id": "DX0345",
+    "code": "DX0345",
+    "name": "Normal pregnancy",
+    "isActive": true
+  },
+  {
+    "id": "DX0346",
+    "code": "DX0346",
+    "name": "Hyperemesis gravidarum",
+    "isActive": true
+  },
+  {
+    "id": "DX0347",
+    "code": "DX0347",
+    "name": "Threatened abortion",
+    "isActive": true
+  },
+  {
+    "id": "DX0348",
+    "code": "DX0348",
+    "name": "Spontaneous abortion",
+    "isActive": true
+  },
+  {
+    "id": "DX0349",
+    "code": "DX0349",
+    "name": "Incomplete abortion",
+    "isActive": true
+  },
+  {
+    "id": "DX0350",
+    "code": "DX0350",
+    "name": "Missed abortion",
+    "isActive": true
+  },
+  {
+    "id": "DX0351",
+    "code": "DX0351",
+    "name": "Ectopic pregnancy",
+    "isActive": true
+  },
+  {
+    "id": "DX0352",
+    "code": "DX0352",
+    "name": "Molar pregnancy",
+    "isActive": true
+  },
+  {
+    "id": "DX0353",
+    "code": "DX0353",
+    "name": "Anemia in pregnancy",
+    "isActive": true
+  },
+  {
+    "id": "DX0354",
+    "code": "DX0354",
+    "name": "Gestational hypertension",
+    "isActive": true
+  },
+  {
+    "id": "DX0355",
+    "code": "DX0355",
+    "name": "Pre-eclampsia",
+    "isActive": true
+  },
+  {
+    "id": "DX0356",
+    "code": "DX0356",
+    "name": "Eclampsia",
+    "isActive": true
+  },
+  {
+    "id": "DX0357",
+    "code": "DX0357",
+    "name": "Gestational diabetes mellitus",
+    "isActive": true
+  },
+  {
+    "id": "DX0358",
+    "code": "DX0358",
+    "name": "UTI in pregnancy",
+    "isActive": true
+  },
+  {
+    "id": "DX0359",
+    "code": "DX0359",
+    "name": "Placenta previa",
+    "isActive": true
+  },
+  {
+    "id": "DX0360",
+    "code": "DX0360",
+    "name": "Placental abruption",
+    "isActive": true
+  },
+  {
+    "id": "DX0361",
+    "code": "DX0361",
+    "name": "Preterm labour",
+    "isActive": true
+  },
+  {
+    "id": "DX0362",
+    "code": "DX0362",
+    "name": "Premature rupture of membranes",
+    "isActive": true
+  },
+  {
+    "id": "DX0363",
+    "code": "DX0363",
+    "name": "Breech presentation",
+    "isActive": true
+  },
+  {
+    "id": "DX0364",
+    "code": "DX0364",
+    "name": "Post-term pregnancy",
+    "isActive": true
+  },
+  {
+    "id": "DX0365",
+    "code": "DX0365",
+    "name": "Intrauterine growth restriction",
+    "isActive": true
+  },
+  {
+    "id": "DX0366",
+    "code": "DX0366",
+    "name": "Intrauterine fetal death",
+    "isActive": true
+  },
+  {
+    "id": "DX0367",
+    "code": "DX0367",
+    "name": "Oligohydramnios",
+    "isActive": true
+  },
+  {
+    "id": "DX0368",
+    "code": "DX0368",
+    "name": "Polyhydramnios",
+    "isActive": true
+  },
+  {
+    "id": "DX0369",
+    "code": "DX0369",
+    "name": "Postpartum hemorrhage",
+    "isActive": true
+  },
+  {
+    "id": "DX0370",
+    "code": "DX0370",
+    "name": "Puerperal sepsis",
+    "isActive": true
+  },
+  {
+    "id": "DX0371",
+    "code": "DX0371",
+    "name": "Lactational mastitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0372",
+    "code": "DX0372",
+    "name": "Lactational breast abscess",
+    "isActive": true
+  },
+  {
+    "id": "DX0373",
+    "code": "DX0373",
+    "name": "Dysmenorrhea",
+    "isActive": true
+  },
+  {
+    "id": "DX0374",
+    "code": "DX0374",
+    "name": "Menorrhagia",
+    "isActive": true
+  },
+  {
+    "id": "DX0375",
+    "code": "DX0375",
+    "name": "Irregular menstruation",
+    "isActive": true
+  },
+  {
+    "id": "DX0376",
+    "code": "DX0376",
+    "name": "Amenorrhea",
+    "isActive": true
+  },
+  {
+    "id": "DX0377",
+    "code": "DX0377",
+    "name": "Oligomenorrhea",
+    "isActive": true
+  },
+  {
+    "id": "DX0378",
+    "code": "DX0378",
+    "name": "Abnormal uterine bleeding",
+    "isActive": true
+  },
+  {
+    "id": "DX0379",
+    "code": "DX0379",
+    "name": "Postmenopausal bleeding",
+    "isActive": true
+  },
+  {
+    "id": "DX0380",
+    "code": "DX0380",
+    "name": "Premenstrual syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0381",
+    "code": "DX0381",
+    "name": "Menopausal syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0382",
+    "code": "DX0382",
+    "name": "Polycystic ovary syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0383",
+    "code": "DX0383",
+    "name": "Endometriosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0384",
+    "code": "DX0384",
+    "name": "Uterine fibroid",
+    "isActive": true
+  },
+  {
+    "id": "DX0385",
+    "code": "DX0385",
+    "name": "Ovarian cyst",
+    "isActive": true
+  },
+  {
+    "id": "DX0386",
+    "code": "DX0386",
+    "name": "Pelvic inflammatory disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0387",
+    "code": "DX0387",
+    "name": "Vaginitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0388",
+    "code": "DX0388",
+    "name": "Cervicitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0389",
+    "code": "DX0389",
+    "name": "Cervical ectropion",
+    "isActive": true
+  },
+  {
+    "id": "DX0390",
+    "code": "DX0390",
+    "name": "Uterovaginal prolapse",
+    "isActive": true
+  },
+  {
+    "id": "DX0391",
+    "code": "DX0391",
+    "name": "Bartholin cyst",
+    "isActive": true
+  },
+  {
+    "id": "DX0392",
+    "code": "DX0392",
+    "name": "Female infertility",
+    "isActive": true
+  },
+  {
+    "id": "DX0393",
+    "code": "DX0393",
+    "name": "Contraception counselling",
+    "isActive": true
+  },
+  {
+    "id": "DX0394",
+    "code": "DX0394",
+    "name": "Cervical cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0395",
+    "code": "DX0395",
+    "name": "Ovarian cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0396",
+    "code": "DX0396",
+    "name": "Endometrial cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0397",
+    "code": "DX0397",
+    "name": "Breast cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0398",
+    "code": "DX0398",
+    "name": "Fibroadenoma of breast",
+    "isActive": true
+  },
+  {
+    "id": "DX0399",
+    "code": "DX0399",
+    "name": "Fibrocystic breast disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0400",
+    "code": "DX0400",
+    "name": "Breast abscess",
+    "isActive": true
+  },
+  {
+    "id": "DX0401",
+    "code": "DX0401",
+    "name": "Mastalgia",
+    "isActive": true
+  },
+  {
+    "id": "DX0402",
+    "code": "DX0402",
+    "name": "Type 2 diabetes mellitus",
+    "isActive": true
+  },
+  {
+    "id": "DX0403",
+    "code": "DX0403",
+    "name": "Type 1 diabetes mellitus",
+    "isActive": true
+  },
+  {
+    "id": "DX0404",
+    "code": "DX0404",
+    "name": "Diabetic ketoacidosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0405",
+    "code": "DX0405",
+    "name": "Hypoglycemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0406",
+    "code": "DX0406",
+    "name": "Impaired glucose tolerance",
+    "isActive": true
+  },
+  {
+    "id": "DX0407",
+    "code": "DX0407",
+    "name": "Diabetic foot",
+    "isActive": true
+  },
+  {
+    "id": "DX0408",
+    "code": "DX0408",
+    "name": "Diabetic retinopathy",
+    "isActive": true
+  },
+  {
+    "id": "DX0409",
+    "code": "DX0409",
+    "name": "Hypothyroidism",
+    "isActive": true
+  },
+  {
+    "id": "DX0410",
+    "code": "DX0410",
+    "name": "Congenital hypothyroidism",
+    "isActive": true
+  },
+  {
+    "id": "DX0411",
+    "code": "DX0411",
+    "name": "Hyperthyroidism",
+    "isActive": true
+  },
+  {
+    "id": "DX0412",
+    "code": "DX0412",
+    "name": "Graves disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0413",
+    "code": "DX0413",
+    "name": "Nontoxic goiter",
+    "isActive": true
+  },
+  {
+    "id": "DX0414",
+    "code": "DX0414",
+    "name": "Thyroid nodule",
+    "isActive": true
+  },
+  {
+    "id": "DX0415",
+    "code": "DX0415",
+    "name": "Hashimoto's thyroiditis",
+    "isActive": true
+  },
+  {
+    "id": "DX0416",
+    "code": "DX0416",
+    "name": "Subacute thyroiditis",
+    "isActive": true
+  },
+  {
+    "id": "DX0417",
+    "code": "DX0417",
+    "name": "Thyroid cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0418",
+    "code": "DX0418",
+    "name": "Cushing's syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0419",
+    "code": "DX0419",
+    "name": "Addison's disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0420",
+    "code": "DX0420",
+    "name": "Hyperprolactinemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0421",
+    "code": "DX0421",
+    "name": "Acromegaly",
+    "isActive": true
+  },
+  {
+    "id": "DX0422",
+    "code": "DX0422",
+    "name": "Diabetes insipidus",
+    "isActive": true
+  },
+  {
+    "id": "DX0423",
+    "code": "DX0423",
+    "name": "Obesity",
+    "isActive": true
+  },
+  {
+    "id": "DX0424",
+    "code": "DX0424",
+    "name": "Malnutrition",
+    "isActive": true
+  },
+  {
+    "id": "DX0425",
+    "code": "DX0425",
+    "name": "Severe acute malnutrition",
+    "isActive": true
+  },
+  {
+    "id": "DX0426",
+    "code": "DX0426",
+    "name": "Kwashiorkor",
+    "isActive": true
+  },
+  {
+    "id": "DX0427",
+    "code": "DX0427",
+    "name": "Marasmus",
+    "isActive": true
+  },
+  {
+    "id": "DX0428",
+    "code": "DX0428",
+    "name": "Vitamin D deficiency",
+    "isActive": true
+  },
+  {
+    "id": "DX0429",
+    "code": "DX0429",
+    "name": "Rickets",
+    "isActive": true
+  },
+  {
+    "id": "DX0430",
+    "code": "DX0430",
+    "name": "Vitamin B12 deficiency",
+    "isActive": true
+  },
+  {
+    "id": "DX0431",
+    "code": "DX0431",
+    "name": "Osteoporosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0432",
+    "code": "DX0432",
+    "name": "Gout",
+    "isActive": true
+  },
+  {
+    "id": "DX0433",
+    "code": "DX0433",
+    "name": "Hyperuricemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0434",
+    "code": "DX0434",
+    "name": "Hypokalemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0435",
+    "code": "DX0435",
+    "name": "Hyperkalemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0436",
+    "code": "DX0436",
+    "name": "Hyponatremia",
+    "isActive": true
+  },
+  {
+    "id": "DX0437",
+    "code": "DX0437",
+    "name": "Hypernatremia",
+    "isActive": true
+  },
+  {
+    "id": "DX0438",
+    "code": "DX0438",
+    "name": "Hypocalcemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0439",
+    "code": "DX0439",
+    "name": "Dehydration",
+    "isActive": true
+  },
+  {
+    "id": "DX0440",
+    "code": "DX0440",
+    "name": "Short stature",
+    "isActive": true
+  },
+  {
+    "id": "DX0441",
+    "code": "DX0441",
+    "name": "Precocious puberty",
+    "isActive": true
+  },
+  {
+    "id": "DX0442",
+    "code": "DX0442",
+    "name": "Delayed puberty",
+    "isActive": true
+  },
+  {
+    "id": "DX0443",
+    "code": "DX0443",
+    "name": "Iron deficiency anemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0444",
+    "code": "DX0444",
+    "name": "Anemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0445",
+    "code": "DX0445",
+    "name": "Megaloblastic anemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0446",
+    "code": "DX0446",
+    "name": "Folate deficiency anemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0447",
+    "code": "DX0447",
+    "name": "Beta thalassemia major",
+    "isActive": true
+  },
+  {
+    "id": "DX0448",
+    "code": "DX0448",
+    "name": "Thalassemia trait",
+    "isActive": true
+  },
+  {
+    "id": "DX0449",
+    "code": "DX0449",
+    "name": "Sickle cell disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0450",
+    "code": "DX0450",
+    "name": "Aplastic anemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0451",
+    "code": "DX0451",
+    "name": "Hemolytic anemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0452",
+    "code": "DX0452",
+    "name": "G6PD deficiency",
+    "isActive": true
+  },
+  {
+    "id": "DX0453",
+    "code": "DX0453",
+    "name": "Immune thrombocytopenia",
+    "isActive": true
+  },
+  {
+    "id": "DX0454",
+    "code": "DX0454",
+    "name": "Thrombocytopenia",
+    "isActive": true
+  },
+  {
+    "id": "DX0455",
+    "code": "DX0455",
+    "name": "Henoch-Schonlein purpura",
+    "isActive": true
+  },
+  {
+    "id": "DX0456",
+    "code": "DX0456",
+    "name": "Hemophilia A",
+    "isActive": true
+  },
+  {
+    "id": "DX0457",
+    "code": "DX0457",
+    "name": "Von Willebrand disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0458",
+    "code": "DX0458",
+    "name": "Disseminated intravascular coagulation",
+    "isActive": true
+  },
+  {
+    "id": "DX0459",
+    "code": "DX0459",
+    "name": "Neutropenia",
+    "isActive": true
+  },
+  {
+    "id": "DX0460",
+    "code": "DX0460",
+    "name": "Polycythemia vera",
+    "isActive": true
+  },
+  {
+    "id": "DX0461",
+    "code": "DX0461",
+    "name": "Acute lymphoblastic leukemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0462",
+    "code": "DX0462",
+    "name": "Acute myeloid leukemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0463",
+    "code": "DX0463",
+    "name": "Chronic myeloid leukemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0464",
+    "code": "DX0464",
+    "name": "Chronic lymphocytic leukemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0465",
+    "code": "DX0465",
+    "name": "Hodgkin lymphoma",
+    "isActive": true
+  },
+  {
+    "id": "DX0466",
+    "code": "DX0466",
+    "name": "Non-Hodgkin lymphoma",
+    "isActive": true
+  },
+  {
+    "id": "DX0467",
+    "code": "DX0467",
+    "name": "Multiple myeloma",
+    "isActive": true
+  },
+  {
+    "id": "DX0468",
+    "code": "DX0468",
+    "name": "Lymphadenopathy",
+    "isActive": true
+  },
+  {
+    "id": "DX0469",
+    "code": "DX0469",
+    "name": "Acute lymphadenitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0470",
+    "code": "DX0470",
+    "name": "Splenomegaly",
+    "isActive": true
+  },
+  {
+    "id": "DX0471",
+    "code": "DX0471",
+    "name": "Anaphylaxis",
+    "isActive": true
+  },
+  {
+    "id": "DX0472",
+    "code": "DX0472",
+    "name": "Angioedema",
+    "isActive": true
+  },
+  {
+    "id": "DX0473",
+    "code": "DX0473",
+    "name": "Allergy",
+    "isActive": true
+  },
+  {
+    "id": "DX0474",
+    "code": "DX0474",
+    "name": "Drug allergy",
+    "isActive": true
+  },
+  {
+    "id": "DX0475",
+    "code": "DX0475",
+    "name": "Systemic lupus erythematosus",
+    "isActive": true
+  },
+  {
+    "id": "DX0476",
+    "code": "DX0476",
+    "name": "Kawasaki disease",
+    "isActive": true
+  },
+  {
+    "id": "DX0477",
+    "code": "DX0477",
+    "name": "Osteoarthritis of knee",
+    "isActive": true
+  },
+  {
+    "id": "DX0478",
+    "code": "DX0478",
+    "name": "Osteoarthritis of hip",
+    "isActive": true
+  },
+  {
+    "id": "DX0479",
+    "code": "DX0479",
+    "name": "Generalized osteoarthritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0480",
+    "code": "DX0480",
+    "name": "Rheumatoid arthritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0481",
+    "code": "DX0481",
+    "name": "Ankylosing spondylitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0482",
+    "code": "DX0482",
+    "name": "Psoriatic arthritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0483",
+    "code": "DX0483",
+    "name": "Reactive arthritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0484",
+    "code": "DX0484",
+    "name": "Septic arthritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0485",
+    "code": "DX0485",
+    "name": "Juvenile idiopathic arthritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0486",
+    "code": "DX0486",
+    "name": "Polymyalgia rheumatica",
+    "isActive": true
+  },
+  {
+    "id": "DX0487",
+    "code": "DX0487",
+    "name": "Fibromyalgia",
+    "isActive": true
+  },
+  {
+    "id": "DX0488",
+    "code": "DX0488",
+    "name": "Myalgia",
+    "isActive": true
+  },
+  {
+    "id": "DX0489",
+    "code": "DX0489",
+    "name": "Low back pain",
+    "isActive": true
+  },
+  {
+    "id": "DX0490",
+    "code": "DX0490",
+    "name": "Neck pain",
+    "isActive": true
+  },
+  {
+    "id": "DX0491",
+    "code": "DX0491",
+    "name": "Cervical spondylosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0492",
+    "code": "DX0492",
+    "name": "Lumbar spondylosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0493",
+    "code": "DX0493",
+    "name": "Lumbar disc prolapse",
+    "isActive": true
+  },
+  {
+    "id": "DX0494",
+    "code": "DX0494",
+    "name": "Cervical disc prolapse",
+    "isActive": true
+  },
+  {
+    "id": "DX0495",
+    "code": "DX0495",
+    "name": "Lumbar spinal stenosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0496",
+    "code": "DX0496",
+    "name": "Scoliosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0497",
+    "code": "DX0497",
+    "name": "Frozen shoulder",
+    "isActive": true
+  },
+  {
+    "id": "DX0498",
+    "code": "DX0498",
+    "name": "Rotator cuff syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0499",
+    "code": "DX0499",
+    "name": "Shoulder impingement",
+    "isActive": true
+  },
+  {
+    "id": "DX0500",
+    "code": "DX0500",
+    "name": "Tennis elbow",
+    "isActive": true
+  },
+  {
+    "id": "DX0501",
+    "code": "DX0501",
+    "name": "Golfer's elbow",
+    "isActive": true
+  },
+  {
+    "id": "DX0502",
+    "code": "DX0502",
+    "name": "De Quervain's tenosynovitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0503",
+    "code": "DX0503",
+    "name": "Trigger finger",
+    "isActive": true
+  },
+  {
+    "id": "DX0504",
+    "code": "DX0504",
+    "name": "Ganglion cyst",
+    "isActive": true
+  },
+  {
+    "id": "DX0505",
+    "code": "DX0505",
+    "name": "Baker's cyst",
+    "isActive": true
+  },
+  {
+    "id": "DX0506",
+    "code": "DX0506",
+    "name": "Plantar fasciitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0507",
+    "code": "DX0507",
+    "name": "Flat foot",
+    "isActive": true
+  },
+  {
+    "id": "DX0508",
+    "code": "DX0508",
+    "name": "Costochondritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0509",
+    "code": "DX0509",
+    "name": "Osteomyelitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0510",
+    "code": "DX0510",
+    "name": "Muscle cramp",
+    "isActive": true
+  },
+  {
+    "id": "DX0511",
+    "code": "DX0511",
+    "name": "Fracture of distal radius",
+    "isActive": true
+  },
+  {
+    "id": "DX0512",
+    "code": "DX0512",
+    "name": "Fracture of neck of femur",
+    "isActive": true
+  },
+  {
+    "id": "DX0513",
+    "code": "DX0513",
+    "name": "Fracture of clavicle",
+    "isActive": true
+  },
+  {
+    "id": "DX0514",
+    "code": "DX0514",
+    "name": "Fracture of ankle",
+    "isActive": true
+  },
+  {
+    "id": "DX0515",
+    "code": "DX0515",
+    "name": "Fracture of rib",
+    "isActive": true
+  },
+  {
+    "id": "DX0516",
+    "code": "DX0516",
+    "name": "Fracture",
+    "isActive": true
+  },
+  {
+    "id": "DX0517",
+    "code": "DX0517",
+    "name": "Dislocation of shoulder",
+    "isActive": true
+  },
+  {
+    "id": "DX0518",
+    "code": "DX0518",
+    "name": "Ankle sprain",
+    "isActive": true
+  },
+  {
+    "id": "DX0519",
+    "code": "DX0519",
+    "name": "Anterior cruciate ligament injury",
+    "isActive": true
+  },
+  {
+    "id": "DX0520",
+    "code": "DX0520",
+    "name": "Meniscus tear",
+    "isActive": true
+  },
+  {
+    "id": "DX0521",
+    "code": "DX0521",
+    "name": "Whiplash injury",
+    "isActive": true
+  },
+  {
+    "id": "DX0522",
+    "code": "DX0522",
+    "name": "Acne vulgaris",
+    "isActive": true
+  },
+  {
+    "id": "DX0523",
+    "code": "DX0523",
+    "name": "Atopic dermatitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0524",
+    "code": "DX0524",
+    "name": "Dermatitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0525",
+    "code": "DX0525",
+    "name": "Contact dermatitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0526",
+    "code": "DX0526",
+    "name": "Seborrheic dermatitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0527",
+    "code": "DX0527",
+    "name": "Diaper dermatitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0528",
+    "code": "DX0528",
+    "name": "Intertrigo",
+    "isActive": true
+  },
+  {
+    "id": "DX0529",
+    "code": "DX0529",
+    "name": "Psoriasis",
+    "isActive": true
+  },
+  {
+    "id": "DX0530",
+    "code": "DX0530",
+    "name": "Urticaria",
+    "isActive": true
+  },
+  {
+    "id": "DX0531",
+    "code": "DX0531",
+    "name": "Cellulitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0532",
+    "code": "DX0532",
+    "name": "Cutaneous abscess",
+    "isActive": true
+  },
+  {
+    "id": "DX0533",
+    "code": "DX0533",
+    "name": "Impetigo",
+    "isActive": true
+  },
+  {
+    "id": "DX0534",
+    "code": "DX0534",
+    "name": "Folliculitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0535",
+    "code": "DX0535",
+    "name": "Paronychia",
+    "isActive": true
+  },
+  {
+    "id": "DX0536",
+    "code": "DX0536",
+    "name": "Post-traumatic wound infection",
+    "isActive": true
+  },
+  {
+    "id": "DX0537",
+    "code": "DX0537",
+    "name": "Vitiligo",
+    "isActive": true
+  },
+  {
+    "id": "DX0538",
+    "code": "DX0538",
+    "name": "Melasma",
+    "isActive": true
+  },
+  {
+    "id": "DX0539",
+    "code": "DX0539",
+    "name": "Alopecia areata",
+    "isActive": true
+  },
+  {
+    "id": "DX0540",
+    "code": "DX0540",
+    "name": "Androgenetic alopecia",
+    "isActive": true
+  },
+  {
+    "id": "DX0541",
+    "code": "DX0541",
+    "name": "Telogen effluvium",
+    "isActive": true
+  },
+  {
+    "id": "DX0542",
+    "code": "DX0542",
+    "name": "Pityriasis rosea",
+    "isActive": true
+  },
+  {
+    "id": "DX0543",
+    "code": "DX0543",
+    "name": "Lichen planus",
+    "isActive": true
+  },
+  {
+    "id": "DX0544",
+    "code": "DX0544",
+    "name": "Miliaria",
+    "isActive": true
+  },
+  {
+    "id": "DX0545",
+    "code": "DX0545",
+    "name": "Pressure ulcer",
+    "isActive": true
+  },
+  {
+    "id": "DX0546",
+    "code": "DX0546",
+    "name": "Chronic leg ulcer",
+    "isActive": true
+  },
+  {
+    "id": "DX0547",
+    "code": "DX0547",
+    "name": "Keloid",
+    "isActive": true
+  },
+  {
+    "id": "DX0548",
+    "code": "DX0548",
+    "name": "Epidermoid cyst",
+    "isActive": true
+  },
+  {
+    "id": "DX0549",
+    "code": "DX0549",
+    "name": "Lipoma",
+    "isActive": true
+  },
+  {
+    "id": "DX0550",
+    "code": "DX0550",
+    "name": "Hyperhidrosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0551",
+    "code": "DX0551",
+    "name": "Drug eruption",
+    "isActive": true
+  },
+  {
+    "id": "DX0552",
+    "code": "DX0552",
+    "name": "Stevens-Johnson syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0553",
+    "code": "DX0553",
+    "name": "Rosacea",
+    "isActive": true
+  },
+  {
+    "id": "DX0554",
+    "code": "DX0554",
+    "name": "Ingrown toenail",
+    "isActive": true
+  },
+  {
+    "id": "DX0555",
+    "code": "DX0555",
+    "name": "Sunburn",
+    "isActive": true
+  },
+  {
+    "id": "DX0556",
+    "code": "DX0556",
+    "name": "Pruritus",
+    "isActive": true
+  },
+  {
+    "id": "DX0557",
+    "code": "DX0557",
+    "name": "Rash",
+    "isActive": true
+  },
+  {
+    "id": "DX0558",
+    "code": "DX0558",
+    "name": "Basal cell carcinoma",
+    "isActive": true
+  },
+  {
+    "id": "DX0559",
+    "code": "DX0559",
+    "name": "Melanoma",
+    "isActive": true
+  },
+  {
+    "id": "DX0560",
+    "code": "DX0560",
+    "name": "Conjunctivitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0561",
+    "code": "DX0561",
+    "name": "Bacterial conjunctivitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0562",
+    "code": "DX0562",
+    "name": "Allergic conjunctivitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0563",
+    "code": "DX0563",
+    "name": "Stye",
+    "isActive": true
+  },
+  {
+    "id": "DX0564",
+    "code": "DX0564",
+    "name": "Chalazion",
+    "isActive": true
+  },
+  {
+    "id": "DX0565",
+    "code": "DX0565",
+    "name": "Blepharitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0566",
+    "code": "DX0566",
+    "name": "Dry eye syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0567",
+    "code": "DX0567",
+    "name": "Cataract",
+    "isActive": true
+  },
+  {
+    "id": "DX0568",
+    "code": "DX0568",
+    "name": "Senile cataract",
+    "isActive": true
+  },
+  {
+    "id": "DX0569",
+    "code": "DX0569",
+    "name": "Glaucoma",
+    "isActive": true
+  },
+  {
+    "id": "DX0570",
+    "code": "DX0570",
+    "name": "Acute angle closure glaucoma",
+    "isActive": true
+  },
+  {
+    "id": "DX0571",
+    "code": "DX0571",
+    "name": "Refractive error",
+    "isActive": true
+  },
+  {
+    "id": "DX0572",
+    "code": "DX0572",
+    "name": "Myopia",
+    "isActive": true
+  },
+  {
+    "id": "DX0573",
+    "code": "DX0573",
+    "name": "Hypermetropia",
+    "isActive": true
+  },
+  {
+    "id": "DX0574",
+    "code": "DX0574",
+    "name": "Presbyopia",
+    "isActive": true
+  },
+  {
+    "id": "DX0575",
+    "code": "DX0575",
+    "name": "Astigmatism",
+    "isActive": true
+  },
+  {
+    "id": "DX0576",
+    "code": "DX0576",
+    "name": "Corneal ulcer",
+    "isActive": true
+  },
+  {
+    "id": "DX0577",
+    "code": "DX0577",
+    "name": "Corneal abrasion",
+    "isActive": true
+  },
+  {
+    "id": "DX0578",
+    "code": "DX0578",
+    "name": "Foreign body in eye",
+    "isActive": true
+  },
+  {
+    "id": "DX0579",
+    "code": "DX0579",
+    "name": "Uveitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0580",
+    "code": "DX0580",
+    "name": "Retinal detachment",
+    "isActive": true
+  },
+  {
+    "id": "DX0581",
+    "code": "DX0581",
+    "name": "Hypertensive retinopathy",
+    "isActive": true
+  },
+  {
+    "id": "DX0582",
+    "code": "DX0582",
+    "name": "Age-related macular degeneration",
+    "isActive": true
+  },
+  {
+    "id": "DX0583",
+    "code": "DX0583",
+    "name": "Strabismus",
+    "isActive": true
+  },
+  {
+    "id": "DX0584",
+    "code": "DX0584",
+    "name": "Amblyopia",
+    "isActive": true
+  },
+  {
+    "id": "DX0585",
+    "code": "DX0585",
+    "name": "Pterygium",
+    "isActive": true
+  },
+  {
+    "id": "DX0586",
+    "code": "DX0586",
+    "name": "Subconjunctival hemorrhage",
+    "isActive": true
+  },
+  {
+    "id": "DX0587",
+    "code": "DX0587",
+    "name": "Ptosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0588",
+    "code": "DX0588",
+    "name": "Dacryocystitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0589",
+    "code": "DX0589",
+    "name": "Nasolacrimal duct obstruction",
+    "isActive": true
+  },
+  {
+    "id": "DX0590",
+    "code": "DX0590",
+    "name": "Optic neuritis",
+    "isActive": true
+  },
+  {
+    "id": "DX0591",
+    "code": "DX0591",
+    "name": "Orbital cellulitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0592",
+    "code": "DX0592",
+    "name": "Trachoma",
+    "isActive": true
+  },
+  {
+    "id": "DX0593",
+    "code": "DX0593",
+    "name": "Acute otitis media",
+    "isActive": true
+  },
+  {
+    "id": "DX0594",
+    "code": "DX0594",
+    "name": "Chronic suppurative otitis media",
+    "isActive": true
+  },
+  {
+    "id": "DX0595",
+    "code": "DX0595",
+    "name": "Otitis media with effusion",
+    "isActive": true
+  },
+  {
+    "id": "DX0596",
+    "code": "DX0596",
+    "name": "Otitis externa",
+    "isActive": true
+  },
+  {
+    "id": "DX0597",
+    "code": "DX0597",
+    "name": "Otomycosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0598",
+    "code": "DX0598",
+    "name": "Impacted ear wax",
+    "isActive": true
+  },
+  {
+    "id": "DX0599",
+    "code": "DX0599",
+    "name": "Tympanic membrane perforation",
+    "isActive": true
+  },
+  {
+    "id": "DX0600",
+    "code": "DX0600",
+    "name": "Mastoiditis",
+    "isActive": true
+  },
+  {
+    "id": "DX0601",
+    "code": "DX0601",
+    "name": "Sensorineural hearing loss",
+    "isActive": true
+  },
+  {
+    "id": "DX0602",
+    "code": "DX0602",
+    "name": "Conductive hearing loss",
+    "isActive": true
+  },
+  {
+    "id": "DX0603",
+    "code": "DX0603",
+    "name": "Hearing loss",
+    "isActive": true
+  },
+  {
+    "id": "DX0604",
+    "code": "DX0604",
+    "name": "Presbycusis",
+    "isActive": true
+  },
+  {
+    "id": "DX0605",
+    "code": "DX0605",
+    "name": "Tinnitus",
+    "isActive": true
+  },
+  {
+    "id": "DX0606",
+    "code": "DX0606",
+    "name": "Foreign body in ear",
+    "isActive": true
+  },
+  {
+    "id": "DX0607",
+    "code": "DX0607",
+    "name": "Epistaxis",
+    "isActive": true
+  },
+  {
+    "id": "DX0608",
+    "code": "DX0608",
+    "name": "Foreign body in nose",
+    "isActive": true
+  },
+  {
+    "id": "DX0609",
+    "code": "DX0609",
+    "name": "Foreign body in airway",
+    "isActive": true
+  },
+  {
+    "id": "DX0610",
+    "code": "DX0610",
+    "name": "Laryngeal cancer",
+    "isActive": true
+  },
+  {
+    "id": "DX0611",
+    "code": "DX0611",
+    "name": "Nasopharyngeal carcinoma",
+    "isActive": true
+  },
+  {
+    "id": "DX0612",
+    "code": "DX0612",
+    "name": "Neonatal jaundice",
+    "isActive": true
+  },
+  {
+    "id": "DX0613",
+    "code": "DX0613",
+    "name": "Neonatal sepsis",
+    "isActive": true
+  },
+  {
+    "id": "DX0614",
+    "code": "DX0614",
+    "name": "Birth asphyxia",
+    "isActive": true
+  },
+  {
+    "id": "DX0615",
+    "code": "DX0615",
+    "name": "Prematurity",
+    "isActive": true
+  },
+  {
+    "id": "DX0616",
+    "code": "DX0616",
+    "name": "Low birth weight",
+    "isActive": true
+  },
+  {
+    "id": "DX0617",
+    "code": "DX0617",
+    "name": "Respiratory distress of newborn",
+    "isActive": true
+  },
+  {
+    "id": "DX0618",
+    "code": "DX0618",
+    "name": "Transient tachypnea of newborn",
+    "isActive": true
+  },
+  {
+    "id": "DX0619",
+    "code": "DX0619",
+    "name": "Neonatal hypoglycemia",
+    "isActive": true
+  },
+  {
+    "id": "DX0620",
+    "code": "DX0620",
+    "name": "Omphalitis",
+    "isActive": true
+  },
+  {
+    "id": "DX0621",
+    "code": "DX0621",
+    "name": "Umbilical granuloma",
+    "isActive": true
+  },
+  {
+    "id": "DX0622",
+    "code": "DX0622",
+    "name": "Infantile colic",
+    "isActive": true
+  },
+  {
+    "id": "DX0623",
+    "code": "DX0623",
+    "name": "Failure to thrive",
+    "isActive": true
+  },
+  {
+    "id": "DX0624",
+    "code": "DX0624",
+    "name": "Delayed milestones",
+    "isActive": true
+  },
+  {
+    "id": "DX0625",
+    "code": "DX0625",
+    "name": "Teething syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0626",
+    "code": "DX0626",
+    "name": "Infantile hypertrophic pyloric stenosis",
+    "isActive": true
+  },
+  {
+    "id": "DX0627",
+    "code": "DX0627",
+    "name": "Developmental dysplasia of hip",
+    "isActive": true
+  },
+  {
+    "id": "DX0628",
+    "code": "DX0628",
+    "name": "Club foot",
+    "isActive": true
+  },
+  {
+    "id": "DX0629",
+    "code": "DX0629",
+    "name": "Cleft lip",
+    "isActive": true
+  },
+  {
+    "id": "DX0630",
+    "code": "DX0630",
+    "name": "Cleft palate",
+    "isActive": true
+  },
+  {
+    "id": "DX0631",
+    "code": "DX0631",
+    "name": "Tongue tie",
+    "isActive": true
+  },
+  {
+    "id": "DX0632",
+    "code": "DX0632",
+    "name": "Hypospadias",
+    "isActive": true
+  },
+  {
+    "id": "DX0633",
+    "code": "DX0633",
+    "name": "Spina bifida",
+    "isActive": true
+  },
+  {
+    "id": "DX0634",
+    "code": "DX0634",
+    "name": "Down syndrome",
+    "isActive": true
+  },
+  {
+    "id": "DX0635",
+    "code": "DX0635",
+    "name": "Head injury",
+    "isActive": true
+  },
+  {
+    "id": "DX0636",
+    "code": "DX0636",
+    "name": "Polytrauma",
+    "isActive": true
+  },
+  {
+    "id": "DX0637",
+    "code": "DX0637",
+    "name": "Road traffic accident",
+    "isActive": true
+  },
+  {
+    "id": "DX0638",
+    "code": "DX0638",
+    "name": "Contusion",
+    "isActive": true
+  },
+  {
+    "id": "DX0639",
+    "code": "DX0639",
+    "name": "Open wound",
+    "isActive": true
+  },
+  {
+    "id": "DX0640",
+    "code": "DX0640",
+    "name": "Burns",
+    "isActive": true
+  },
+  {
+    "id": "DX0641",
+    "code": "DX0641",
+    "name": "Dog bite",
+    "isActive": true
+  },
+  {
+    "id": "DX0642",
+    "code": "DX0642",
+    "name": "Snake bite",
+    "isActive": true
+  },
+  {
+    "id": "DX0643",
+    "code": "DX0643",
+    "name": "Bee or wasp sting",
+    "isActive": true
+  },
+  {
+    "id": "DX0644",
+    "code": "DX0644",
+    "name": "Organophosphate poisoning",
+    "isActive": true
+  },
+  {
+    "id": "DX0645",
+    "code": "DX0645",
+    "name": "Paracetamol overdose",
+    "isActive": true
+  },
+  {
+    "id": "DX0646",
+    "code": "DX0646",
+    "name": "Drug overdose",
+    "isActive": true
+  },
+  {
+    "id": "DX0647",
+    "code": "DX0647",
+    "name": "Carbon monoxide poisoning",
+    "isActive": true
+  },
+  {
+    "id": "DX0648",
+    "code": "DX0648",
+    "name": "Heat stroke",
+    "isActive": true
+  },
+  {
+    "id": "DX0649",
+    "code": "DX0649",
+    "name": "Heat exhaustion",
+    "isActive": true
+  },
+  {
+    "id": "DX0650",
+    "code": "DX0650",
+    "name": "Hypothermia",
+    "isActive": true
+  },
+  {
+    "id": "DX0651",
+    "code": "DX0651",
+    "name": "Electric shock",
+    "isActive": true
+  },
+  {
+    "id": "DX0652",
+    "code": "DX0652",
+    "name": "Near drowning",
+    "isActive": true
+  },
+  {
+    "id": "DX0653",
+    "code": "DX0653",
+    "name": "Generalized weakness",
+    "isActive": true
+  },
+  {
+    "id": "DX0654",
+    "code": "DX0654",
+    "name": "Dizziness",
+    "isActive": true
+  },
+  {
+    "id": "DX0655",
+    "code": "DX0655",
+    "name": "Cough",
+    "isActive": true
+  },
+  {
+    "id": "DX0656",
+    "code": "DX0656",
+    "name": "Dyspnea",
+    "isActive": true
+  },
+  {
+    "id": "DX0657",
+    "code": "DX0657",
+    "name": "Hemoptysis",
+    "isActive": true
+  },
+  {
+    "id": "DX0658",
+    "code": "DX0658",
+    "name": "Hiccups",
+    "isActive": true
+  },
+  {
+    "id": "DX0659",
+    "code": "DX0659",
+    "name": "Dysphagia",
+    "isActive": true
+  },
+  {
+    "id": "DX0660",
+    "code": "DX0660",
+    "name": "Dysuria",
+    "isActive": true
+  },
+  {
+    "id": "DX0661",
+    "code": "DX0661",
+    "name": "Edema",
+    "isActive": true
+  },
+  {
+    "id": "DX0662",
+    "code": "DX0662",
+    "name": "Anorexia",
+    "isActive": true
+  },
+  {
+    "id": "DX0663",
+    "code": "DX0663",
+    "name": "Abnormal weight loss",
+    "isActive": true
+  },
+  {
+    "id": "DX0664",
+    "code": "DX0664",
+    "name": "General medical examination",
+    "isActive": true
+  },
+  {
+    "id": "DX0665",
+    "code": "DX0665",
+    "name": "Follow-up examination",
+    "isActive": true
+  },
+  {
+    "id": "DX0666",
+    "code": "DX0666",
+    "name": "Pre-employment medical examination",
+    "isActive": true
+  },
+  {
+    "id": "DX0667",
+    "code": "DX0667",
+    "name": "Medical certificate issue",
+    "isActive": true
+  }
+]

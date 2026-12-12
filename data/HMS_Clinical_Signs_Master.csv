@@ -1,0 +1,476 @@
+sign_id,sign_name
+SGN0001,Fever on examination
+SGN0002,High grade fever on examination
+SGN0003,Hypothermia
+SGN0004,Tachycardia
+SGN0005,Bradycardia
+SGN0006,Irregular pulse
+SGN0007,Weak thready pulse
+SGN0008,Bounding pulse
+SGN0009,Pulse deficit
+SGN0010,Raised blood pressure
+SGN0011,Severely raised blood pressure
+SGN0012,Hypotension
+SGN0013,Postural drop in blood pressure
+SGN0014,Tachypnea
+SGN0015,Bradypnea
+SGN0016,Low oxygen saturation
+SGN0017,Pulsus paradoxus
+SGN0018,Radio-femoral delay
+SGN0019,Vitals stable
+SGN0020,Afebrile
+SGN0021,Ill-looking
+SGN0022,Lethargic
+SGN0023,Unconscious
+SGN0024,Altered level of consciousness
+SGN0025,Restless
+SGN0026,Anxious
+SGN0027,Distressed
+SGN0028,In pain
+SGN0029,Respiratory distress
+SGN0030,Cachexia
+SGN0031,Obese
+SGN0032,Underweight
+SGN0033,Moon face
+SGN0034,Dysmorphic features
+SGN0035,Abnormal gait
+SGN0036,Foul breath odor
+SGN0037,Fruity breath odor
+SGN0038,Alcohol on breath
+SGN0039,Uremic breath odor
+SGN0040,Hepatic fetor
+SGN0041,Well-looking
+SGN0042,Conscious and oriented
+SGN0043,Pallor
+SGN0044,Jaundice on examination
+SGN0045,Central cyanosis
+SGN0046,Peripheral cyanosis
+SGN0047,Clubbing
+SGN0048,Koilonychia
+SGN0049,Leukonychia
+SGN0050,Splinter hemorrhages
+SGN0051,Pedal edema
+SGN0052,Non-pitting edema
+SGN0053,Sacral edema
+SGN0054,Facial puffiness
+SGN0055,Generalized edema
+SGN0056,Cervical lymphadenopathy
+SGN0057,Axillary lymphadenopathy
+SGN0058,Inguinal lymphadenopathy
+SGN0059,Generalized lymphadenopathy
+SGN0060,Supraclavicular lymph node
+SGN0061,Mild dehydration
+SGN0062,Severe dehydration
+SGN0063,Dry mucous membranes
+SGN0064,Reduced skin turgor
+SGN0065,Sunken eyes
+SGN0066,Delayed capillary refill
+SGN0067,Cold peripheries
+SGN0068,Raised JVP
+SGN0069,Thyroid enlargement
+SGN0070,Thyroid nodule palpable
+SGN0071,Palmar erythema
+SGN0072,Spider nevi
+SGN0073,Gynecomastia on examination
+SGN0074,Flapping tremor
+SGN0075,Parotid enlargement
+SGN0076,Bruising on examination
+SGN0077,"No pallor, icterus, cyanosis, clubbing, edema or lymphadenopathy"
+SGN0078,Conjunctival congestion
+SGN0079,Conjunctival pallor
+SGN0080,Scleral icterus
+SGN0081,Subconjunctival hemorrhage
+SGN0082,Eye discharge on examination
+SGN0083,Periorbital swelling
+SGN0084,Lid edema
+SGN0085,Stye on examination
+SGN0086,Ptosis on examination
+SGN0087,Proptosis
+SGN0088,Lid lag
+SGN0089,Squint on examination
+SGN0090,Nystagmus
+SGN0091,Unequal pupils
+SGN0092,Fixed dilated pupils
+SGN0093,Pinpoint pupils
+SGN0094,Dilated pupils
+SGN0095,Sluggish pupillary reaction
+SGN0096,Corneal opacity
+SGN0097,Corneal ulcer on examination
+SGN0098,Cataract on examination
+SGN0099,Papilledema
+SGN0100,Retinal hemorrhages
+SGN0101,Reduced visual acuity
+SGN0102,Visual field defect
+SGN0103,Kayser-Fleischer rings
+SGN0104,Arcus senilis
+SGN0105,Xanthelasma
+SGN0106,Bitot spots
+SGN0107,Pupils equal and reactive
+SGN0108,Fundus normal
+SGN0109,Congested pharynx
+SGN0110,Enlarged tonsils
+SGN0111,Tonsillar exudate
+SGN0112,Peritonsillar swelling
+SGN0113,Postnasal drip on examination
+SGN0114,Coated tongue
+SGN0115,Oral thrush on examination
+SGN0116,Oral ulcers on examination
+SGN0117,Gum hypertrophy
+SGN0118,Bleeding gums on examination
+SGN0119,Dental caries on examination
+SGN0120,Dental abscess on examination
+SGN0121,Glossitis
+SGN0122,Angular cheilitis
+SGN0123,Pale tongue
+SGN0124,Tongue deviation
+SGN0125,Oral leukoplakia
+SGN0126,Submucous fibrosis
+SGN0127,Congested nasal mucosa
+SGN0128,Pale boggy nasal mucosa
+SGN0129,Nasal discharge on examination
+SGN0130,Deviated septum on examination
+SGN0131,Nasal polyps on examination
+SGN0132,Turbinate hypertrophy
+SGN0133,Sinus tenderness
+SGN0134,Bleeding point in nose
+SGN0135,Red bulging tympanic membrane
+SGN0136,Tympanic membrane perforation on examination
+SGN0137,Ear discharge on examination
+SGN0138,Ear wax on examination
+SGN0139,Swollen ear canal
+SGN0140,Tragal tenderness
+SGN0141,Mastoid tenderness
+SGN0142,Rinne test negative
+SGN0143,Weber lateralized
+SGN0144,Stridor on examination
+SGN0145,Hoarse voice on examination
+SGN0146,Throat normal
+SGN0147,Tympanic membranes normal
+SGN0148,Neck stiffness on examination
+SGN0149,Positive Kernig sign
+SGN0150,Positive Brudzinski sign
+SGN0151,Neck mass
+SGN0152,Tracheal deviation
+SGN0153,Carotid bruit
+SGN0154,Torticollis
+SGN0155,Restricted neck movements
+SGN0156,Wheeze
+SGN0157,Bilateral wheeze
+SGN0158,Crepitations
+SGN0159,Fine crepitations
+SGN0160,Coarse crepitations
+SGN0161,Basal crepitations
+SGN0162,Bronchial breath sounds
+SGN0163,Reduced air entry
+SGN0164,Absent breath sounds
+SGN0165,Prolonged expiration
+SGN0166,Pleural rub
+SGN0167,Dull percussion note
+SGN0168,Stony dull percussion note
+SGN0169,Hyper-resonant percussion note
+SGN0170,Reduced chest expansion
+SGN0171,Increased vocal resonance
+SGN0172,Decreased vocal resonance
+SGN0173,Subcostal recession
+SGN0174,Use of accessory muscles
+SGN0175,Nasal flaring
+SGN0176,Barrel-shaped chest
+SGN0177,Chest deformity
+SGN0178,Kyphoscoliosis
+SGN0179,Chest wall tenderness
+SGN0180,Surgical emphysema
+SGN0181,Mediastinal shift
+SGN0182,Productive cough on examination
+SGN0183,Unable to complete sentences
+SGN0184,Chest clear
+SGN0185,Equal air entry bilaterally
+SGN0186,Systolic murmur
+SGN0187,Diastolic murmur
+SGN0188,Continuous murmur
+SGN0189,Third heart sound
+SGN0190,Fourth heart sound
+SGN0191,Loud first heart sound
+SGN0192,Muffled heart sounds
+SGN0193,Pericardial rub
+SGN0194,Displaced apex beat
+SGN0195,Heaving apex beat
+SGN0196,Parasternal heave
+SGN0197,Palpable thrill
+SGN0198,Irregular heart rhythm
+SGN0199,Tachycardia on auscultation
+SGN0200,Absent peripheral pulses
+SGN0201,Weak peripheral pulses
+SGN0202,Varicose veins on examination
+SGN0203,Calf tenderness
+SGN0204,Venous ulcer
+SGN0205,Arterial ulcer
+SGN0206,Gangrene
+SGN0207,Wet gangrene
+SGN0208,Heart sounds normal
+SGN0209,Peripheral pulses palpable
+SGN0210,Abdominal tenderness
+SGN0211,Epigastric tenderness
+SGN0212,Right upper quadrant tenderness
+SGN0213,Right iliac fossa tenderness
+SGN0214,Left iliac fossa tenderness
+SGN0215,Suprapubic tenderness
+SGN0216,Periumbilical tenderness
+SGN0217,Renal angle tenderness
+SGN0218,Positive Murphy sign
+SGN0219,Positive Rovsing sign
+SGN0220,Rebound tenderness
+SGN0221,Guarding
+SGN0222,Rigid abdomen
+SGN0223,Abdominal distension
+SGN0224,Ascites on examination
+SGN0225,Hepatomegaly
+SGN0226,Tender hepatomegaly
+SGN0227,Splenomegaly on examination
+SGN0228,Hepatosplenomegaly
+SGN0229,Palpable kidney
+SGN0230,Palpable bladder
+SGN0231,Abdominal mass
+SGN0232,Pulsatile abdominal mass
+SGN0233,Visible peristalsis
+SGN0234,Caput medusae
+SGN0235,Increased bowel sounds
+SGN0236,Reduced bowel sounds
+SGN0237,Absent bowel sounds
+SGN0238,Tinkling bowel sounds
+SGN0239,Reducible inguinal hernia
+SGN0240,Irreducible hernia
+SGN0241,Umbilical hernia on examination
+SGN0242,Incisional hernia on examination
+SGN0243,Surgical scar
+SGN0244,Striae
+SGN0245,Cullen sign
+SGN0246,Grey Turner sign
+SGN0247,"Abdomen soft, non-tender"
+SGN0248,No organomegaly
+SGN0249,Bowel sounds normal
+SGN0250,External hemorrhoids
+SGN0251,Internal hemorrhoids on proctoscopy
+SGN0252,Anal fissure on examination
+SGN0253,Perianal abscess on examination
+SGN0254,Fistula opening
+SGN0255,Rectal mass
+SGN0256,Blood on examining finger
+SGN0257,Melena on DRE
+SGN0258,Enlarged prostate
+SGN0259,Hard nodular prostate
+SGN0260,Tender prostate
+SGN0261,Scrotal swelling on examination
+SGN0262,Hydrocele on examination
+SGN0263,Varicocele on examination
+SGN0264,Tender swollen testis
+SGN0265,Absent testis
+SGN0266,Phimosis on examination
+SGN0267,Urethral discharge on examination
+SGN0268,Genital ulcer on examination
+SGN0269,Genital warts on examination
+SGN0270,Vaginal discharge on examination
+SGN0271,Cervical erosion on speculum
+SGN0272,Cervical motion tenderness
+SGN0273,Adnexal tenderness
+SGN0274,Bulky uterus
+SGN0275,Uterine prolapse on examination
+SGN0276,Cystocele
+SGN0277,Rectocele
+SGN0278,Fundal height corresponds to dates
+SGN0279,Fundal height more than dates
+SGN0280,Fundal height less than dates
+SGN0281,Cephalic presentation
+SGN0282,Breech presentation on examination
+SGN0283,Transverse lie
+SGN0284,Fetal heart sounds present
+SGN0285,Fetal heart sounds absent
+SGN0286,Fetal distress
+SGN0287,Uterine contractions present
+SGN0288,Uterine tenderness
+SGN0289,Vaginal bleeding on examination
+SGN0290,Liquor draining
+SGN0291,Meconium-stained liquor
+SGN0292,Cervical dilatation
+SGN0293,Cervix closed
+SGN0294,Cervix open
+SGN0295,Products of conception at os
+SGN0296,Pedal edema in pregnancy
+SGN0297,Breast lump on examination
+SGN0298,Hard irregular breast lump
+SGN0299,Mobile breast lump
+SGN0300,Breast tenderness
+SGN0301,Breast redness and warmth
+SGN0302,Fluctuant breast swelling
+SGN0303,Nipple discharge on examination
+SGN0304,Nipple retraction on examination
+SGN0305,Peau d'orange
+SGN0306,Breast skin dimpling
+SGN0307,Breasts normal
+SGN0308,Hemiparesis
+SGN0309,Paraparesis
+SGN0310,Quadriparesis
+SGN0311,Monoparesis
+SGN0312,Reduced muscle power
+SGN0313,Increased tone
+SGN0314,Rigidity
+SGN0315,Reduced tone
+SGN0316,Brisk reflexes
+SGN0317,Reduced reflexes
+SGN0318,Absent reflexes
+SGN0319,Extensor plantar response
+SGN0320,Clonus
+SGN0321,Facial weakness
+SGN0322,Upper motor neuron facial palsy
+SGN0323,Lower motor neuron facial palsy
+SGN0324,Slurred speech on examination
+SGN0325,Aphasia
+SGN0326,Cranial nerve palsy
+SGN0327,Sensory loss
+SGN0328,Glove and stocking sensory loss
+SGN0329,Loss of vibration sense
+SGN0330,Loss of proprioception
+SGN0331,Positive Romberg test
+SGN0332,Ataxic gait
+SGN0333,Intention tremor
+SGN0334,Dysdiadochokinesia
+SGN0335,Past pointing
+SGN0336,Resting tremor
+SGN0337,Shuffling gait
+SGN0338,Bradykinesia
+SGN0339,Fasciculations on examination
+SGN0340,Muscle wasting
+SGN0341,Positive straight leg raising test
+SGN0342,Positive Tinel sign
+SGN0343,Positive Phalen test
+SGN0344,Positive Dix-Hallpike test
+SGN0345,Spinal tenderness
+SGN0346,Saddle anesthesia
+SGN0347,Disorientation
+SGN0348,GCS reduced
+SGN0349,Decerebrate posture
+SGN0350,Decorticate posture
+SGN0351,No focal neurological deficit
+SGN0352,Power normal in all limbs
+SGN0353,Reflexes normal
+SGN0354,Joint swelling on examination
+SGN0355,Joint effusion
+SGN0356,Joint tenderness
+SGN0357,Warm joint
+SGN0358,Red joint
+SGN0359,Restricted range of motion
+SGN0360,Painful range of motion
+SGN0361,Crepitus
+SGN0362,Joint deformity
+SGN0363,Ulnar deviation
+SGN0364,Swan neck deformity
+SGN0365,Boutonniere deformity
+SGN0366,Heberden nodes
+SGN0367,Bouchard nodes
+SGN0368,Gouty tophi
+SGN0369,Muscle spasm
+SGN0370,Lumbar tenderness
+SGN0371,Sacroiliac joint tenderness
+SGN0372,Reduced spinal movements
+SGN0373,Bony tenderness
+SGN0374,Deformity suggesting fracture
+SGN0375,Abnormal mobility
+SGN0376,Limb shortening
+SGN0377,Limb externally rotated
+SGN0378,Positive McMurray test
+SGN0379,Positive anterior drawer test
+SGN0380,Positive Lachman test
+SGN0381,Painful arc
+SGN0382,Tender lateral epicondyle
+SGN0383,Positive Finkelstein test
+SGN0384,Heel tenderness
+SGN0385,Flat foot on examination
+SGN0386,Limping gait
+SGN0387,Scoliosis on examination
+SGN0388,Joints normal
+SGN0389,Maculopapular rash
+SGN0390,Vesicular rash
+SGN0391,Pustular rash
+SGN0392,Petechial rash
+SGN0393,Purpuric rash
+SGN0394,Non-blanching rash
+SGN0395,Urticarial rash
+SGN0396,Erythema
+SGN0397,Dermatomal vesicular rash
+SGN0398,Scaly plaques
+SGN0399,Annular lesion
+SGN0400,Burrows
+SGN0401,Excoriation marks
+SGN0402,Lichenification
+SGN0403,Hypopigmented patch
+SGN0404,Hyperpigmented patch
+SGN0405,Depigmented patch
+SGN0406,Comedones
+SGN0407,Acneiform lesions
+SGN0408,Nodule on skin
+SGN0409,Ulcer on skin
+SGN0410,Wound on examination
+SGN0411,Wound discharge
+SGN0412,Wound dehiscence
+SGN0413,Abscess on examination
+SGN0414,Cellulitis on examination
+SGN0415,Necrotic tissue
+SGN0416,Burn wound
+SGN0417,Pressure sore on examination
+SGN0418,Cyst on skin
+SGN0419,Lipoma on examination
+SGN0420,Bruises of different ages
+SGN0421,Hair loss patch
+SGN0422,Nail pitting
+SGN0423,Nail fungal changes
+SGN0424,Paronychia on examination
+SGN0425,Acanthosis nigricans
+SGN0426,Dry skin on examination
+SGN0427,Dog bite wound
+SGN0428,Fang marks
+SGN0429,Skin normal
+SGN0430,Anterior fontanelle normal
+SGN0431,Bulging anterior fontanelle
+SGN0432,Sunken anterior fontanelle
+SGN0433,Neonatal jaundice on examination
+SGN0434,Poor suck
+SGN0435,Weak cry
+SGN0436,High-pitched cry
+SGN0437,Hypotonia in infant
+SGN0438,Absent Moro reflex
+SGN0439,Umbilical redness
+SGN0440,Cephalhematoma
+SGN0441,Caput succedaneum
+SGN0442,Undescended testis on examination
+SGN0443,Hip click
+SGN0444,Visible severe wasting
+SGN0445,Bilateral pitting edema in child
+SGN0446,Low weight for age
+SGN0447,Low height for age
+SGN0448,Low weight for height
+SGN0449,Low MUAC
+SGN0450,Head circumference large
+SGN0451,Head circumference small
+SGN0452,Diaper rash on examination
+SGN0453,Oral thrush in infant
+SGN0454,Growth appropriate for age
+SGN0455,Milestones appropriate
+SGN0456,Depressed mood
+SGN0457,Flat affect
+SGN0458,Anxious affect
+SGN0459,Elevated mood
+SGN0460,Pressured speech
+SGN0461,Poverty of speech
+SGN0462,Flight of ideas
+SGN0463,Thought disorder
+SGN0464,Delusions on examination
+SGN0465,Auditory hallucinations
+SGN0466,Visual hallucinations
+SGN0467,Suicidal ideation
+SGN0468,Poor insight
+SGN0469,Impaired judgment
+SGN0470,Psychomotor retardation
+SGN0471,Psychomotor agitation
+SGN0472,Poor eye contact
+SGN0473,Impaired memory
+SGN0474,Impaired attention
+SGN0475,Mental status normal

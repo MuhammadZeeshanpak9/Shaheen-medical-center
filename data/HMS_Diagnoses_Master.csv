@@ -1,0 +1,668 @@
+diagnosis_id,diagnosis_name
+DX0001,Viral fever
+DX0002,Fever of unknown origin
+DX0003,Bacterial infection
+DX0004,Typhoid fever
+DX0005,Paratyphoid fever
+DX0006,Malaria
+DX0007,Plasmodium vivax malaria
+DX0008,Plasmodium falciparum malaria
+DX0009,Dengue fever without warning signs
+DX0010,Dengue fever with warning signs
+DX0011,Severe dengue
+DX0012,Chikungunya
+DX0013,Crimean-Congo hemorrhagic fever
+DX0014,Pulmonary tuberculosis
+DX0015,Tuberculous lymphadenitis
+DX0016,Abdominal tuberculosis
+DX0017,Spinal tuberculosis
+DX0018,Tuberculous meningitis
+DX0019,Acute hepatitis A
+DX0020,Acute hepatitis B
+DX0021,Chronic hepatitis B
+DX0022,Acute hepatitis C
+DX0023,Chronic hepatitis C
+DX0024,Acute hepatitis E
+DX0025,Viral hepatitis unspecified
+DX0026,HIV disease
+DX0027,Asymptomatic HIV infection
+DX0028,COVID-19
+DX0029,Influenza
+DX0030,Measles
+DX0031,Chickenpox
+DX0032,Herpes zoster
+DX0033,Mumps
+DX0034,Rubella
+DX0035,Herpes simplex infection
+DX0036,Herpes labialis
+DX0037,Hand foot and mouth disease
+DX0038,Infectious mononucleosis
+DX0039,Brucellosis
+DX0040,Leptospirosis
+DX0041,Scrub typhus
+DX0042,Tetanus
+DX0043,Rabies
+DX0044,Diphtheria
+DX0045,Pertussis
+DX0046,Poliomyelitis
+DX0047,Mpox
+DX0048,Cholera
+DX0049,Acute gastroenteritis
+DX0050,Food poisoning
+DX0051,Bacillary dysentery
+DX0052,Amoebiasis
+DX0053,Amoebic liver abscess
+DX0054,Giardiasis
+DX0055,Sepsis
+DX0056,Septic shock
+DX0057,Bacterial meningitis
+DX0058,Viral meningitis
+DX0059,Encephalitis
+DX0060,Cutaneous leishmaniasis
+DX0061,Visceral leishmaniasis
+DX0062,Leprosy
+DX0063,Toxoplasmosis
+DX0064,Hydatid cyst
+DX0065,Ascariasis
+DX0066,Hookworm infestation
+DX0067,Enterobiasis
+DX0068,Intestinal worm infestation
+DX0069,Scabies
+DX0070,Head lice
+DX0071,Oral candidiasis
+DX0072,Vaginal candidiasis
+DX0073,Esophageal candidiasis
+DX0074,Tinea corporis
+DX0075,Tinea capitis
+DX0076,Tinea cruris
+DX0077,Tinea pedis
+DX0078,Onychomycosis
+DX0079,Pityriasis versicolor
+DX0080,Fungal infection of skin
+DX0081,Syphilis
+DX0082,Gonorrhea
+DX0083,Chlamydial infection
+DX0084,Genital herpes
+DX0085,Genital warts
+DX0086,Trichomoniasis
+DX0087,Viral warts
+DX0088,Molluscum contagiosum
+DX0089,Common cold
+DX0090,Upper respiratory tract infection
+DX0091,Lower respiratory tract infection
+DX0092,Acute pharyngitis
+DX0093,Streptococcal pharyngitis
+DX0094,Acute tonsillitis
+DX0095,Chronic tonsillitis
+DX0096,Peritonsillar abscess
+DX0097,Adenoid hypertrophy
+DX0098,Acute sinusitis
+DX0099,Chronic sinusitis
+DX0100,Allergic rhinitis
+DX0101,Nasal polyp
+DX0102,Deviated nasal septum
+DX0103,Acute laryngitis
+DX0104,Vocal cord nodules
+DX0105,Croup
+DX0106,Acute epiglottitis
+DX0107,Acute bronchitis
+DX0108,Bronchiolitis
+DX0109,Pneumonia
+DX0110,Bacterial pneumonia
+DX0111,Viral pneumonia
+DX0112,Aspiration pneumonia
+DX0113,Bronchial asthma
+DX0114,Acute severe asthma
+DX0115,Chronic obstructive pulmonary disease
+DX0116,Acute exacerbation of COPD
+DX0117,Bronchiectasis
+DX0118,Pleural effusion
+DX0119,Pneumothorax
+DX0120,Empyema
+DX0121,Lung abscess
+DX0122,Interstitial lung disease
+DX0123,Pulmonary embolism
+DX0124,Acute respiratory distress syndrome
+DX0125,Respiratory failure
+DX0126,Obstructive sleep apnea
+DX0127,Sarcoidosis
+DX0128,Lung cancer
+DX0129,Essential hypertension
+DX0130,Hypertensive heart disease
+DX0131,Ischemic heart disease
+DX0132,Angina pectoris
+DX0133,Unstable angina
+DX0134,Acute myocardial infarction
+DX0135,Non-ST elevation myocardial infarction
+DX0136,Old myocardial infarction
+DX0137,Heart failure
+DX0138,Left ventricular failure
+DX0139,Atrial fibrillation
+DX0140,Supraventricular tachycardia
+DX0141,Ventricular tachycardia
+DX0142,Complete heart block
+DX0143,Bradycardia
+DX0144,Palpitations
+DX0145,Rheumatic fever
+DX0146,Rheumatic heart disease
+DX0147,Mitral stenosis
+DX0148,Aortic stenosis
+DX0149,Infective endocarditis
+DX0150,Pericarditis
+DX0151,Pericardial effusion
+DX0152,Dilated cardiomyopathy
+DX0153,Myocarditis
+DX0154,Congenital heart disease
+DX0155,Ventricular septal defect
+DX0156,Atrial septal defect
+DX0157,Patent ductus arteriosus
+DX0158,Hypotension
+DX0159,Orthostatic hypotension
+DX0160,Syncope
+DX0161,Cardiac arrest
+DX0162,Deep vein thrombosis
+DX0163,Superficial thrombophlebitis
+DX0164,Varicose veins of lower limbs
+DX0165,Peripheral arterial disease
+DX0166,Aortic aneurysm
+DX0167,Dyslipidemia
+DX0168,Hypercholesterolemia
+DX0169,Chest pain unspecified
+DX0170,Migraine
+DX0171,Migraine with aura
+DX0172,Tension type headache
+DX0173,Cluster headache
+DX0174,Headache
+DX0175,Epilepsy
+DX0176,Status epilepticus
+DX0177,Seizure
+DX0178,Febrile convulsion
+DX0179,Stroke
+DX0180,Ischemic stroke
+DX0181,Hemorrhagic stroke
+DX0182,Subarachnoid hemorrhage
+DX0183,Transient ischemic attack
+DX0184,Bell's palsy
+DX0185,Trigeminal neuralgia
+DX0186,Peripheral neuropathy
+DX0187,Diabetic neuropathy
+DX0188,Guillain-Barre syndrome
+DX0189,Parkinson's disease
+DX0190,Essential tremor
+DX0191,Alzheimer's disease
+DX0192,Dementia
+DX0193,Multiple sclerosis
+DX0194,Myasthenia gravis
+DX0195,Motor neuron disease
+DX0196,Cerebral palsy
+DX0197,Hydrocephalus
+DX0198,Benign paroxysmal positional vertigo
+DX0199,Vestibular neuritis
+DX0200,Meniere's disease
+DX0201,Vertigo
+DX0202,Carpal tunnel syndrome
+DX0203,Sciatica
+DX0204,Radiculopathy
+DX0205,Restless legs syndrome
+DX0206,Encephalopathy
+DX0207,Spinal cord compression
+DX0208,Malignant brain tumor
+DX0209,Concussion
+DX0210,Insomnia
+DX0211,Narcolepsy
+DX0212,Chronic fatigue syndrome
+DX0213,Depressive episode
+DX0214,Recurrent depressive disorder
+DX0215,Generalized anxiety disorder
+DX0216,Panic disorder
+DX0217,Mixed anxiety and depressive disorder
+DX0218,Obsessive compulsive disorder
+DX0219,Post-traumatic stress disorder
+DX0220,Adjustment disorder
+DX0221,Bipolar affective disorder
+DX0222,Schizophrenia
+DX0223,Acute psychosis
+DX0224,Delirium
+DX0225,Somatization disorder
+DX0226,Dissociative conversion disorder
+DX0227,Attention deficit hyperactivity disorder
+DX0228,Autism spectrum disorder
+DX0229,Intellectual disability
+DX0230,Alcohol dependence
+DX0231,Opioid dependence
+DX0232,Cannabis dependence
+DX0233,Nicotine dependence
+DX0234,Anorexia nervosa
+DX0235,Postpartum depression
+DX0236,Intentional self-harm
+DX0237,Gastroesophageal reflux disease
+DX0238,Reflux esophagitis
+DX0239,Gastritis
+DX0240,Acute gastritis
+DX0241,Dyspepsia
+DX0242,Peptic ulcer disease
+DX0243,Gastric ulcer
+DX0244,Duodenal ulcer
+DX0245,Helicobacter pylori infection
+DX0246,Gastrointestinal hemorrhage
+DX0247,Hematemesis
+DX0248,Melena
+DX0249,Esophageal varices
+DX0250,Achalasia
+DX0251,Hiatus hernia
+DX0252,Irritable bowel syndrome
+DX0253,Constipation
+DX0254,Noninfective gastroenteritis and colitis
+DX0255,Ulcerative colitis
+DX0256,Crohn's disease
+DX0257,Celiac disease
+DX0258,Lactose intolerance
+DX0259,Acute appendicitis
+DX0260,Intestinal obstruction
+DX0261,Paralytic ileus
+DX0262,Volvulus
+DX0263,Intussusception
+DX0264,Mesenteric ischemia
+DX0265,Peritonitis
+DX0266,Inguinal hernia
+DX0267,Umbilical hernia
+DX0268,Incisional hernia
+DX0269,Hemorrhoids
+DX0270,Anal fissure
+DX0271,Anal fistula
+DX0272,Perianal abscess
+DX0273,Pilonidal sinus
+DX0274,Diverticular disease
+DX0275,Acute pancreatitis
+DX0276,Chronic pancreatitis
+DX0277,Cholelithiasis
+DX0278,Acute cholecystitis
+DX0279,Chronic cholecystitis
+DX0280,Choledocholithiasis
+DX0281,Cholangitis
+DX0282,Obstructive jaundice
+DX0283,Jaundice
+DX0284,Fatty liver
+DX0285,Alcoholic liver disease
+DX0286,Liver cirrhosis
+DX0287,Portal hypertension
+DX0288,Hepatic encephalopathy
+DX0289,Acute liver failure
+DX0290,Liver abscess
+DX0291,Ascites
+DX0292,Abdominal pain
+DX0293,Nausea and vomiting
+DX0294,Esophageal cancer
+DX0295,Gastric cancer
+DX0296,Colon cancer
+DX0297,Rectal cancer
+DX0298,Pancreatic cancer
+DX0299,Hepatocellular carcinoma
+DX0300,Aphthous ulcer
+DX0301,Sialadenitis
+DX0302,Dental caries
+DX0303,Dental abscess
+DX0304,Gingivitis
+DX0305,Periodontitis
+DX0306,Oral cancer
+DX0307,Urinary tract infection
+DX0308,Acute cystitis
+DX0309,Acute pyelonephritis
+DX0310,Urethritis
+DX0311,Renal calculus
+DX0312,Ureteric calculus
+DX0313,Bladder stone
+DX0314,Renal colic
+DX0315,Hydronephrosis
+DX0316,Acute kidney injury
+DX0317,Chronic kidney disease
+DX0318,End stage renal disease
+DX0319,Diabetic nephropathy
+DX0320,Nephrotic syndrome
+DX0321,Acute glomerulonephritis
+DX0322,Polycystic kidney disease
+DX0323,Benign prostatic hyperplasia
+DX0324,Prostatitis
+DX0325,Urinary retention
+DX0326,Urinary incontinence
+DX0327,Overactive bladder
+DX0328,Nocturnal enuresis
+DX0329,Hematuria
+DX0330,Prostate cancer
+DX0331,Bladder cancer
+DX0332,Renal cell carcinoma
+DX0333,Erectile dysfunction
+DX0334,Premature ejaculation
+DX0335,Hydrocele
+DX0336,Varicocele
+DX0337,Testicular torsion
+DX0338,Epididymo-orchitis
+DX0339,Phimosis
+DX0340,Balanitis
+DX0341,Undescended testis
+DX0342,Male infertility
+DX0343,Testicular cancer
+DX0344,Gynecomastia
+DX0345,Normal pregnancy
+DX0346,Hyperemesis gravidarum
+DX0347,Threatened abortion
+DX0348,Spontaneous abortion
+DX0349,Incomplete abortion
+DX0350,Missed abortion
+DX0351,Ectopic pregnancy
+DX0352,Molar pregnancy
+DX0353,Anemia in pregnancy
+DX0354,Gestational hypertension
+DX0355,Pre-eclampsia
+DX0356,Eclampsia
+DX0357,Gestational diabetes mellitus
+DX0358,UTI in pregnancy
+DX0359,Placenta previa
+DX0360,Placental abruption
+DX0361,Preterm labour
+DX0362,Premature rupture of membranes
+DX0363,Breech presentation
+DX0364,Post-term pregnancy
+DX0365,Intrauterine growth restriction
+DX0366,Intrauterine fetal death
+DX0367,Oligohydramnios
+DX0368,Polyhydramnios
+DX0369,Postpartum hemorrhage
+DX0370,Puerperal sepsis
+DX0371,Lactational mastitis
+DX0372,Lactational breast abscess
+DX0373,Dysmenorrhea
+DX0374,Menorrhagia
+DX0375,Irregular menstruation
+DX0376,Amenorrhea
+DX0377,Oligomenorrhea
+DX0378,Abnormal uterine bleeding
+DX0379,Postmenopausal bleeding
+DX0380,Premenstrual syndrome
+DX0381,Menopausal syndrome
+DX0382,Polycystic ovary syndrome
+DX0383,Endometriosis
+DX0384,Uterine fibroid
+DX0385,Ovarian cyst
+DX0386,Pelvic inflammatory disease
+DX0387,Vaginitis
+DX0388,Cervicitis
+DX0389,Cervical ectropion
+DX0390,Uterovaginal prolapse
+DX0391,Bartholin cyst
+DX0392,Female infertility
+DX0393,Contraception counselling
+DX0394,Cervical cancer
+DX0395,Ovarian cancer
+DX0396,Endometrial cancer
+DX0397,Breast cancer
+DX0398,Fibroadenoma of breast
+DX0399,Fibrocystic breast disease
+DX0400,Breast abscess
+DX0401,Mastalgia
+DX0402,Type 2 diabetes mellitus
+DX0403,Type 1 diabetes mellitus
+DX0404,Diabetic ketoacidosis
+DX0405,Hypoglycemia
+DX0406,Impaired glucose tolerance
+DX0407,Diabetic foot
+DX0408,Diabetic retinopathy
+DX0409,Hypothyroidism
+DX0410,Congenital hypothyroidism
+DX0411,Hyperthyroidism
+DX0412,Graves disease
+DX0413,Nontoxic goiter
+DX0414,Thyroid nodule
+DX0415,Hashimoto's thyroiditis
+DX0416,Subacute thyroiditis
+DX0417,Thyroid cancer
+DX0418,Cushing's syndrome
+DX0419,Addison's disease
+DX0420,Hyperprolactinemia
+DX0421,Acromegaly
+DX0422,Diabetes insipidus
+DX0423,Obesity
+DX0424,Malnutrition
+DX0425,Severe acute malnutrition
+DX0426,Kwashiorkor
+DX0427,Marasmus
+DX0428,Vitamin D deficiency
+DX0429,Rickets
+DX0430,Vitamin B12 deficiency
+DX0431,Osteoporosis
+DX0432,Gout
+DX0433,Hyperuricemia
+DX0434,Hypokalemia
+DX0435,Hyperkalemia
+DX0436,Hyponatremia
+DX0437,Hypernatremia
+DX0438,Hypocalcemia
+DX0439,Dehydration
+DX0440,Short stature
+DX0441,Precocious puberty
+DX0442,Delayed puberty
+DX0443,Iron deficiency anemia
+DX0444,Anemia
+DX0445,Megaloblastic anemia
+DX0446,Folate deficiency anemia
+DX0447,Beta thalassemia major
+DX0448,Thalassemia trait
+DX0449,Sickle cell disease
+DX0450,Aplastic anemia
+DX0451,Hemolytic anemia
+DX0452,G6PD deficiency
+DX0453,Immune thrombocytopenia
+DX0454,Thrombocytopenia
+DX0455,Henoch-Schonlein purpura
+DX0456,Hemophilia A
+DX0457,Von Willebrand disease
+DX0458,Disseminated intravascular coagulation
+DX0459,Neutropenia
+DX0460,Polycythemia vera
+DX0461,Acute lymphoblastic leukemia
+DX0462,Acute myeloid leukemia
+DX0463,Chronic myeloid leukemia
+DX0464,Chronic lymphocytic leukemia
+DX0465,Hodgkin lymphoma
+DX0466,Non-Hodgkin lymphoma
+DX0467,Multiple myeloma
+DX0468,Lymphadenopathy
+DX0469,Acute lymphadenitis
+DX0470,Splenomegaly
+DX0471,Anaphylaxis
+DX0472,Angioedema
+DX0473,Allergy
+DX0474,Drug allergy
+DX0475,Systemic lupus erythematosus
+DX0476,Kawasaki disease
+DX0477,Osteoarthritis of knee
+DX0478,Osteoarthritis of hip
+DX0479,Generalized osteoarthritis
+DX0480,Rheumatoid arthritis
+DX0481,Ankylosing spondylitis
+DX0482,Psoriatic arthritis
+DX0483,Reactive arthritis
+DX0484,Septic arthritis
+DX0485,Juvenile idiopathic arthritis
+DX0486,Polymyalgia rheumatica
+DX0487,Fibromyalgia
+DX0488,Myalgia
+DX0489,Low back pain
+DX0490,Neck pain
+DX0491,Cervical spondylosis
+DX0492,Lumbar spondylosis
+DX0493,Lumbar disc prolapse
+DX0494,Cervical disc prolapse
+DX0495,Lumbar spinal stenosis
+DX0496,Scoliosis
+DX0497,Frozen shoulder
+DX0498,Rotator cuff syndrome
+DX0499,Shoulder impingement
+DX0500,Tennis elbow
+DX0501,Golfer's elbow
+DX0502,De Quervain's tenosynovitis
+DX0503,Trigger finger
+DX0504,Ganglion cyst
+DX0505,Baker's cyst
+DX0506,Plantar fasciitis
+DX0507,Flat foot
+DX0508,Costochondritis
+DX0509,Osteomyelitis
+DX0510,Muscle cramp
+DX0511,Fracture of distal radius
+DX0512,Fracture of neck of femur
+DX0513,Fracture of clavicle
+DX0514,Fracture of ankle
+DX0515,Fracture of rib
+DX0516,Fracture
+DX0517,Dislocation of shoulder
+DX0518,Ankle sprain
+DX0519,Anterior cruciate ligament injury
+DX0520,Meniscus tear
+DX0521,Whiplash injury
+DX0522,Acne vulgaris
+DX0523,Atopic dermatitis
+DX0524,Dermatitis
+DX0525,Contact dermatitis
+DX0526,Seborrheic dermatitis
+DX0527,Diaper dermatitis
+DX0528,Intertrigo
+DX0529,Psoriasis
+DX0530,Urticaria
+DX0531,Cellulitis
+DX0532,Cutaneous abscess
+DX0533,Impetigo
+DX0534,Folliculitis
+DX0535,Paronychia
+DX0536,Post-traumatic wound infection
+DX0537,Vitiligo
+DX0538,Melasma
+DX0539,Alopecia areata
+DX0540,Androgenetic alopecia
+DX0541,Telogen effluvium
+DX0542,Pityriasis rosea
+DX0543,Lichen planus
+DX0544,Miliaria
+DX0545,Pressure ulcer
+DX0546,Chronic leg ulcer
+DX0547,Keloid
+DX0548,Epidermoid cyst
+DX0549,Lipoma
+DX0550,Hyperhidrosis
+DX0551,Drug eruption
+DX0552,Stevens-Johnson syndrome
+DX0553,Rosacea
+DX0554,Ingrown toenail
+DX0555,Sunburn
+DX0556,Pruritus
+DX0557,Rash
+DX0558,Basal cell carcinoma
+DX0559,Melanoma
+DX0560,Conjunctivitis
+DX0561,Bacterial conjunctivitis
+DX0562,Allergic conjunctivitis
+DX0563,Stye
+DX0564,Chalazion
+DX0565,Blepharitis
+DX0566,Dry eye syndrome
+DX0567,Cataract
+DX0568,Senile cataract
+DX0569,Glaucoma
+DX0570,Acute angle closure glaucoma
+DX0571,Refractive error
+DX0572,Myopia
+DX0573,Hypermetropia
+DX0574,Presbyopia
+DX0575,Astigmatism
+DX0576,Corneal ulcer
+DX0577,Corneal abrasion
+DX0578,Foreign body in eye
+DX0579,Uveitis
+DX0580,Retinal detachment
+DX0581,Hypertensive retinopathy
+DX0582,Age-related macular degeneration
+DX0583,Strabismus
+DX0584,Amblyopia
+DX0585,Pterygium
+DX0586,Subconjunctival hemorrhage
+DX0587,Ptosis
+DX0588,Dacryocystitis
+DX0589,Nasolacrimal duct obstruction
+DX0590,Optic neuritis
+DX0591,Orbital cellulitis
+DX0592,Trachoma
+DX0593,Acute otitis media
+DX0594,Chronic suppurative otitis media
+DX0595,Otitis media with effusion
+DX0596,Otitis externa
+DX0597,Otomycosis
+DX0598,Impacted ear wax
+DX0599,Tympanic membrane perforation
+DX0600,Mastoiditis
+DX0601,Sensorineural hearing loss
+DX0602,Conductive hearing loss
+DX0603,Hearing loss
+DX0604,Presbycusis
+DX0605,Tinnitus
+DX0606,Foreign body in ear
+DX0607,Epistaxis
+DX0608,Foreign body in nose
+DX0609,Foreign body in airway
+DX0610,Laryngeal cancer
+DX0611,Nasopharyngeal carcinoma
+DX0612,Neonatal jaundice
+DX0613,Neonatal sepsis
+DX0614,Birth asphyxia
+DX0615,Prematurity
+DX0616,Low birth weight
+DX0617,Respiratory distress of newborn
+DX0618,Transient tachypnea of newborn
+DX0619,Neonatal hypoglycemia
+DX0620,Omphalitis
+DX0621,Umbilical granuloma
+DX0622,Infantile colic
+DX0623,Failure to thrive
+DX0624,Delayed milestones
+DX0625,Teething syndrome
+DX0626,Infantile hypertrophic pyloric stenosis
+DX0627,Developmental dysplasia of hip
+DX0628,Club foot
+DX0629,Cleft lip
+DX0630,Cleft palate
+DX0631,Tongue tie
+DX0632,Hypospadias
+DX0633,Spina bifida
+DX0634,Down syndrome
+DX0635,Head injury
+DX0636,Polytrauma
+DX0637,Road traffic accident
+DX0638,Contusion
+DX0639,Open wound
+DX0640,Burns
+DX0641,Dog bite
+DX0642,Snake bite
+DX0643,Bee or wasp sting
+DX0644,Organophosphate poisoning
+DX0645,Paracetamol overdose
+DX0646,Drug overdose
+DX0647,Carbon monoxide poisoning
+DX0648,Heat stroke
+DX0649,Heat exhaustion
+DX0650,Hypothermia
+DX0651,Electric shock
+DX0652,Near drowning
+DX0653,Generalized weakness
+DX0654,Dizziness
+DX0655,Cough
+DX0656,Dyspnea
+DX0657,Hemoptysis
+DX0658,Hiccups
+DX0659,Dysphagia
+DX0660,Dysuria
+DX0661,Edema
+DX0662,Anorexia
+DX0663,Abnormal weight loss
+DX0664,General medical examination
+DX0665,Follow-up examination
+DX0666,Pre-employment medical examination
+DX0667,Medical certificate issue

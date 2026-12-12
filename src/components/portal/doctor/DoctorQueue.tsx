@@ -1,0 +1,29 @@
+"use client";
+
+import { useDoctorQueue } from "@/lib/data/hooks";
+import type { Visit } from "@/lib/data/contract";
+
+export default function DoctorQueue({ doctorId, onSelect, activeVisitId }: { doctorId: string; onSelect: (visit: Visit) => void; activeVisitId?: string }) {
+  const { data: visits, loading } = useDoctorQueue(doctorId);
+
+  if (loading) return <p className="text-sm text-navy/60">Loading queue…</p>;
+  if (!visits || visits.length === 0) return <p className="text-sm text-navy/60">No patients waiting.</p>;
+
+  return (
+    <ul className="flex flex-col gap-1.5">
+      {visits.map((v) => (
+        <li key={v.id}>
+          <button
+            onClick={() => onSelect(v)}
+            className={`w-full rounded-md border px-3 py-2 text-left text-sm ${
+              v.id === activeVisitId ? "border-blue bg-sky/40" : "border-line bg-white hover:bg-sky/20"
+            }`}
+          >
+            <span className="font-medium text-navy">{new Date(v.createdAt).toLocaleTimeString()}</span>{" "}
+            <span className="capitalize text-navy/60">{v.status.replace("_", " ")}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
