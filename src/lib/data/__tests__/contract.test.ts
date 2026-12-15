@@ -220,6 +220,164 @@ describe("dispenseVisit", () => {
   });
 });
 
+describe("pharmacy-added medicines at dispense time", () => {
+  it("lets pharmacy add a medicine the doctor never prescribed, without touching the prescription", async () => {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000009");
+    if (!patients.ok) throw new Error("expected ok");
+    const patient = patients.data.items[0];
+    const doctors = await mockAdapter.getActiveDoctors();
+    if (!doctors.ok) throw new Error("expected ok");
+    const doctorId = doctors.data[0].id;
+    const visitRes = await mockAdapter.createVisitForPatient(patient.id, doctorId, 500);
+    if (!visitRes.ok) throw new Error("expected ok: " + visitRes.message);
+    const visitId = visitRes.data.id;
+
+    await mockAdapter.signOut();
+    await signIn(doctorId === "u-doctor1" ? "doctor1" : "doctor2", "doctor123");
+    await mockAdapter.startConsultation(visitId);
+    // Doctor prescribes nothing — pharmacy will add a medicine entirely on its own.
+    const finishRes = await mockAdapter.finishVisit(visitId, { symptomIds: [], diagnosisIds: [], testIds: [], medicines: [] });
+    if (!finishRes.ok) throw new Error("expected ok: " + finishRes.message);
+    expect(finishRes.data.medicines).toHaveLength(0);
+
+    await mockAdapter.signOut();
+    await signIn("reception", "reception123");
+    const finalizeRes = await mockAdapter.finalizeCharges(visitId);
+    if (!finalizeRes.ok) throw new Error("expected ok: " + finalizeRes.message);
+
+    await mockAdapter.signOut();
+    await signIn("pharmacy", "pharmacy123");
+    const medsRes = await mockAdapter.searchMedicines("Panadol 500");
+    if (!medsRes.ok) throw new Error("expected ok");
+    const med = medsRes.data.items[0];
+    const stockBefore = med.stockOnHand;
+
+    const dispenseRes = await mockAdapter.dispenseVisit(visitId, [], [{ medicineId: med.id, quantity: 2, isPack: false }]);
+    expect(dispenseRes.ok).toBe(true);
+    if (!dispenseRes.ok) return;
+    expect(dispenseRes.data.visit.status).toBe("dispensed");
+    expect(dispenseRes.data.bill.medicineTotal).toBeGreaterThan(0);
+    expect(dispenseRes.data.billItems).toHaveLength(1);
+    expect(dispenseRes.data.billItems[0]).toMatchObject({ medicineId: med.id, source: "pharmacy_added", quantity: 2 });
+
+    // Stock decremented for the pharmacy-added medicine, same as a prescribed one would be.
+    const medsAfter = await mockAdapter.searchMedicines("Panadol 500");
+    if (!medsAfter.ok) throw new Error("expected ok");
+    expect(medsAfter.data.items[0].stockOnHand).toBe(stockBefore - 2);
+
+    // The doctor's prescription record is untouched — still zero medicine lines.
+    const visitAfter = await mockAdapter.getVisit(visitId);
+    if (!visitAfter.ok) throw new Error("expected ok");
+    expect(visitAfter.data.medicines).toHaveLength(0);
+
+    // getBillItems returns the same items, independently of dispenseVisit's own response.
+    const itemsRes = await mockAdapter.getBillItems(dispenseRes.data.bill.id);
+    expect(itemsRes.ok).toBe(true);
+    if (itemsRes.ok) expect(itemsRes.data).toHaveLength(1);
+
+    // An audit row records the pharmacy addition distinctly from the ordinary dispense event.
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    const auditRes = await mockAdapter.getAuditLog({}, { pageSize: 50 });
+    if (!auditRes.ok) throw new Error("expected ok");
+    const addedEvent = auditRes.data.items.find((a) => a.action === "pharmacy_medicines_added" && a.entityId === visitId);
+    expect(addedEvent).toBeTruthy();
+  });
+
+  it("merges a pharmacy-added quantity into an existing prescribed line for the same medicine, keeping 'prescribed' provenance", async () => {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000009");
+    if (!patients.ok) throw new Error("expected ok");
+    const patient = patients.data.items[0];
+    const doctors = await mockAdapter.getActiveDoctors();
+    if (!doctors.ok) throw new Error("expected ok");
+    const doctorId = doctors.data[0].id;
+    const visitRes = await mockAdapter.createVisitForPatient(patient.id, doctorId, 500);
+    if (!visitRes.ok) throw new Error("expected ok: " + visitRes.message);
+    const visitId = visitRes.data.id;
+
+    await mockAdapter.signOut();
+    await signIn(doctorId === "u-doctor1" ? "doctor1" : "doctor2", "doctor123");
+    await mockAdapter.startConsultation(visitId);
+    const medsForRx = await mockAdapter.searchMedicines("Panadol 500");
+    if (!medsForRx.ok) throw new Error("expected ok");
+    const med = medsForRx.data.items[0];
+    const finishRes = await mockAdapter.finishVisit(visitId, {
+      symptomIds: [],
+      diagnosisIds: [],
+      testIds: [],
+      medicines: [{ medicineId: med.id, customText: null, quantity: 1, isPack: false }],
+    });
+    if (!finishRes.ok) throw new Error("expected ok: " + finishRes.message);
+    const vmId = finishRes.data.medicines[0].id;
+
+    await mockAdapter.signOut();
+    await signIn("reception", "reception123");
+    const finalizeRes = await mockAdapter.finalizeCharges(visitId);
+    if (!finalizeRes.ok) throw new Error("expected ok: " + finalizeRes.message);
+
+    await mockAdapter.signOut();
+    await signIn("pharmacy", "pharmacy123");
+    const dispenseRes = await mockAdapter.dispenseVisit(
+      visitId,
+      [{ visitMedicineId: vmId, quantity: 1, isPack: false }],
+      [{ medicineId: med.id, quantity: 1, isPack: false }],
+    );
+    expect(dispenseRes.ok).toBe(true);
+    if (!dispenseRes.ok) return;
+    // Same medicine dispensed via both a prescribed line and a pharmacy addition merges into one billItem.
+    expect(dispenseRes.data.billItems).toHaveLength(1);
+    expect(dispenseRes.data.billItems[0]).toMatchObject({ medicineId: med.id, source: "prescribed", quantity: 2 });
+  });
+
+  it("rejects a pharmacy-added line referencing an inactive or unknown medicine", async () => {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000009");
+    if (!patients.ok) throw new Error("expected ok");
+    const patient = patients.data.items[0];
+    const doctors = await mockAdapter.getActiveDoctors();
+    if (!doctors.ok) throw new Error("expected ok");
+    const doctorId = doctors.data[0].id;
+    const visitRes = await mockAdapter.createVisitForPatient(patient.id, doctorId, 500);
+    if (!visitRes.ok) throw new Error("expected ok: " + visitRes.message);
+    const visitId = visitRes.data.id;
+
+    await mockAdapter.signOut();
+    await signIn(doctorId === "u-doctor1" ? "doctor1" : "doctor2", "doctor123");
+    await mockAdapter.startConsultation(visitId);
+    const finishRes = await mockAdapter.finishVisit(visitId, { symptomIds: [], diagnosisIds: [], testIds: [], medicines: [] });
+    if (!finishRes.ok) throw new Error("expected ok: " + finishRes.message);
+
+    await mockAdapter.signOut();
+    await signIn("reception", "reception123");
+    const finalizeRes = await mockAdapter.finalizeCharges(visitId);
+    if (!finalizeRes.ok) throw new Error("expected ok: " + finalizeRes.message);
+
+    await mockAdapter.signOut();
+    await signIn("pharmacy", "pharmacy123");
+    const res = await mockAdapter.dispenseVisit(visitId, [], [{ medicineId: "nonexistent-medicine-id", quantity: 1, isPack: false }]);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("NOT_FOUND");
+  });
+
+  it("getBillItems is forbidden for a doctor caller", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const queue = await mockAdapter.getPharmacyQueue();
+    if (!queue.ok) throw new Error("expected ok");
+    const visit = queue.data[0];
+    const line = visit.medicines[0];
+    const dispenseRes = await mockAdapter.dispenseVisit(visit.id, [{ visitMedicineId: line.id, quantity: line.quantity, isPack: line.isPack }]);
+    if (!dispenseRes.ok) throw new Error("expected ok: " + dispenseRes.message);
+
+    await mockAdapter.signOut();
+    await signIn("doctor1", "doctor123");
+    const res = await mockAdapter.getBillItems(dispenseRes.data.bill.id);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("FORBIDDEN");
+  });
+});
+
 describe("pagination", () => {
   it("paginates large lists", async () => {
     await signIn("admin", "admin123");

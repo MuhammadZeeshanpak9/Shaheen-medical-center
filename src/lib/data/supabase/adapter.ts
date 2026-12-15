@@ -4,6 +4,7 @@ import type {
   AppSettings,
   AuditLogRow,
   Bill,
+  BillItem,
   ChargesSummary,
   DataContract,
   ListItem,
@@ -454,10 +455,16 @@ export const supabaseAdapter: DataContract = {
     return ok(await Promise.all((data ?? []).map(mapVisit)));
   },
 
-  async dispenseVisit(visitId, lines) {
+  async dispenseVisit(visitId, lines, addedLines = []) {
+    // TODO (Step 7 follow-up, not yet applied to any real project): dispense_visit's
+    // SQL body and bill_items.source column still need updating to accept/record
+    // addedLines (pharmacy-added medicines not on the doctor's prescription) — see
+    // the mock adapter's dispenseVisit for the authoritative business rules this
+    // RPC must mirror once that SQL work happens.
     const { data, error } = await supabase.rpc("dispense_visit", {
       p_visit_id: visitId,
       p_lines: lines.map((l) => ({ visitMedicineId: l.visitMedicineId, quantity: l.quantity, isPack: l.isPack })),
+      p_added_lines: addedLines.map((l) => ({ medicineId: l.medicineId, quantity: l.quantity, isPack: l.isPack })),
     });
     if (error) return mapPostgresError(error);
     const row = Array.isArray(data) ? data[0] : data;
@@ -475,7 +482,26 @@ export const supabaseAdapter: DataContract = {
       grandTotal: Number(billRes.data.grand_total),
       createdAt: billRes.data.created_at,
     };
-    return ok({ visit: await mapVisit(visitRes.data), bill });
+    const billItemsRes = await supabaseAdapter.getBillItems(bill.id);
+    return ok({ visit: await mapVisit(visitRes.data), bill, billItems: billItemsRes.ok ? billItemsRes.data : [] });
+  },
+
+  async getBillItems(billId) {
+    const { data, error } = await supabase.from("bill_items").select("*").eq("bill_id", billId);
+    if (error) return mapPostgresError(error);
+    return ok(
+      (data ?? []).map((row) => ({
+        id: row.id as string,
+        billId: row.bill_id as string,
+        medicineId: row.medicine_id as string,
+        medicineName: (row.medicines as unknown as { name: string } | null)?.name ?? "",
+        quantity: Number(row.quantity_base_units),
+        isPack: false,
+        pricePerUnit: Number(row.price_per_unit),
+        lineTotal: Number(row.line_total),
+        source: (row.source as BillItem["source"]) ?? "prescribed",
+      })),
+    );
   },
 
   async searchMedicines(query, pagination) {

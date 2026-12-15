@@ -19,7 +19,9 @@ export default function ReceiptPrintPage() {
     if (!visitRes.ok) return visitRes as Result<never>;
     const patientRes = await data.getPatient(visitRes.data.patientId);
     if (!patientRes.ok) return patientRes as Result<never>;
-    return { ok: true as const, data: { bill: billRes.data, visit: visitRes.data, patient: patientRes.data } };
+    const billItemsRes = await data.getBillItems(billRes.data.id);
+    if (!billItemsRes.ok) return billItemsRes as Result<never>;
+    return { ok: true as const, data: { bill: billRes.data, visit: visitRes.data, patient: patientRes.data, billItems: billItemsRes.data } };
   }, [visitId]);
 
   const { data: result, loading, error } = useContractQuery(fetchData, undefined);
@@ -34,7 +36,7 @@ export default function ReceiptPrintPage() {
   if (loading) return <p className="p-8 text-navy/60">Loading…</p>;
   if (error || !result) return <p className="p-8 text-red-600">{error ?? "Could not load receipt."}</p>;
 
-  const { bill, visit, patient } = result;
+  const { bill, patient, billItems } = result;
 
   return (
     <div className="mx-auto w-[80mm] bg-white p-3 text-black text-xs print:p-1">
@@ -52,18 +54,18 @@ export default function ReceiptPrintPage() {
       </div>
       <table className="w-full border-t border-dashed border-black pt-1">
         <tbody>
-          {visit.medicines
-            .filter((m) => m.medicineId !== null)
-            .map((m) => (
-              <tr key={m.id}>
-                <td>{m.medicineName}</td>
-                <td className="text-right">
-                  {m.quantity} {m.isPack ? "pk" : "u"}
-                </td>
-              </tr>
-            ))}
+          {billItems.map((item) => (
+            <tr key={item.id}>
+              <td>
+                {item.medicineName}
+                {item.source === "pharmacy_added" && <span className="ml-1">*</span>}
+              </td>
+              <td className="text-right">{item.quantity} u</td>
+            </tr>
+          ))}
         </tbody>
       </table>
+      {billItems.some((i) => i.source === "pharmacy_added") && <p className="mt-1 text-[10px]">* added by pharmacy</p>}
       <div className="mt-2 border-t border-dashed border-black pt-1">
         <div className="flex justify-between">
           <span>Consultation</span>

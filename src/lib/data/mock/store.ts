@@ -1,13 +1,13 @@
-import type { AppSettings, AuditLogRow, Bill, ListItem, Medicine, Patient, UserProfile, Visit, VisitChargeLine } from "@/lib/data/contract";
+import type { AppSettings, AuditLogRow, Bill, BillItem, ListItem, Medicine, Patient, UserProfile, Visit, VisitChargeLine } from "@/lib/data/contract";
 import symptomsJson from "./fixtures/symptoms.json";
 import diagnosesJson from "./fixtures/diagnoses.json";
 import clinicalSignsJson from "./fixtures/clinical_signs.json";
 import { buildDemoMedicines, buildDemoPatients, buildDemoSettings, buildDemoTests, buildDemoUsers, buildDemoVisits } from "./demo-fixtures";
 
-// Bumped to v2 when visitCharges/receiptSequence were added to MockState — old
-// v1 localStorage data lacks those fields, which would otherwise crash every
-// charges-related read with "Cannot read properties of undefined".
-const STORAGE_KEY = "smc_mock_store_v2";
+// Bumped each time MockState gains a field that old localStorage data would
+// lack — v2 added visitCharges/receiptSequence, v3 added billItems (pharmacy
+// can now add medicines at dispense time that the doctor didn't prescribe).
+const STORAGE_KEY = "smc_mock_store_v3";
 
 export interface MockState {
   users: UserProfile[];
@@ -20,6 +20,7 @@ export interface MockState {
   tests: ListItem[];
   clinicalSigns: ListItem[];
   bills: Bill[];
+  billItems: BillItem[];
   billSequence: number;
   settings: AppSettings;
   auditLog: AuditLogRow[];
@@ -53,6 +54,7 @@ function seedState(): MockState {
     tests: buildDemoTests(),
     clinicalSigns: clinicalSignsJson as ListItem[],
     bills: [],
+    billItems: [],
     billSequence: 1,
     settings: buildDemoSettings(),
     auditLog: [],
@@ -75,7 +77,7 @@ function loadFromStorage(): void {
       // Guard against a shape that predates a since-added field (e.g. an old
       // STORAGE_KEY version read once during the migration window) — fall
       // back to the fresh seed rather than crash every read on that field.
-      if (Array.isArray(parsed.visitCharges) && typeof parsed.receiptSequence === "number") {
+      if (Array.isArray(parsed.visitCharges) && typeof parsed.receiptSequence === "number" && Array.isArray(parsed.billItems)) {
         state = parsed;
       }
     }

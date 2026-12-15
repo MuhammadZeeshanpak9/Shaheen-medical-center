@@ -157,6 +157,24 @@ export interface Bill {
   createdAt: string;
 }
 
+/**
+ * What pharmacy actually dispensed for a bill — distinct from visit.medicines
+ * (the doctor's prescription, immutable once written). A "pharmacy_added" line
+ * is a medicine pharmacy chose to include at dispense time that the doctor did
+ * not prescribe; it never modifies visit.medicines/the prescription record.
+ */
+export interface BillItem {
+  id: string;
+  billId: string;
+  medicineId: string;
+  medicineName: string;
+  quantity: number;
+  isPack: boolean;
+  pricePerUnit: number;
+  lineTotal: number;
+  source: "prescribed" | "pharmacy_added";
+}
+
 export interface AppSettings {
   clinicName: string;
   clinicAddress: string;
@@ -247,7 +265,9 @@ export interface DataContract {
   dispenseVisit(
     visitId: string,
     lines: Array<{ visitMedicineId: string; quantity: number; isPack: boolean }>,
-  ): Promise<Result<{ visit: Visit; bill: Bill }>>;
+    addedLines?: Array<{ medicineId: string; quantity: number; isPack: boolean }>,
+  ): Promise<Result<{ visit: Visit; bill: Bill; billItems: BillItem[] }>>;
+  getBillItems(billId: string): Promise<Result<BillItem[]>>;
   searchMedicines(query: string, pagination?: PaginationParams): Promise<Result<Paginated<Medicine>>>;
   stockIn(medicineId: string, quantity: number, isPack: boolean, pricePerUnit: number): Promise<Result<Medicine>>;
   adjustStock(medicineId: string, deltaBaseUnits: number, reason: string): Promise<Result<Medicine>>;

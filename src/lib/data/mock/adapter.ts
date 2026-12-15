@@ -2,6 +2,7 @@ import type {
   AppSettings,
   AuditLogRow,
   Bill,
+  BillItem,
   ChargesSummary,
   ChargeLineType,
   DataContract,
@@ -737,7 +738,7 @@ export const mockAdapter: DataContract = {
     });
   },
 
-  async dispenseVisit(visitId, lines) {
+  async dispenseVisit(visitId, lines, addedLines = []) {
     return withCallerMutation((caller) => {
       if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden();
       const visit = getState().visits.find((v) => v.id === visitId);
@@ -747,8 +748,16 @@ export const mockAdapter: DataContract = {
         return fail("CHARGES_NOT_FINALIZED", "Reception has not finalized charges for this visit yet.");
       }
 
-      // Aggregate quantities per medicine (multiple lines can reference the same medicine).
-      const aggregated = new Map<string, { visitMedicineId: string; baseUnits: number }>();
+      // Per-medicine entries to dispense, each tagged with its source and (for
+      // prescribed lines) the originating visitMedicineId, so billItems can
+      // record provenance without ever touching visit.medicines itself.
+      interface DispenseEntry {
+        medicineId: string;
+        baseUnits: number;
+        source: "prescribed" | "pharmacy_added";
+      }
+      const aggregated = new Map<string, DispenseEntry>();
+
       for (const line of lines) {
         const vm = visit.medicines.find((m) => m.id === line.visitMedicineId);
         if (!vm) return fail("VALIDATION_ERROR", "A line does not belong to this visit.", { visitMedicineId: line.visitMedicineId });
@@ -757,11 +766,30 @@ export const mockAdapter: DataContract = {
         if (!medicine) return fail("NOT_FOUND", "Medicine not found.");
         const baseUnits = packToBaseUnits(line.quantity, medicine.unitsPerPack, line.isPack);
         const existing = aggregated.get(medicine.id);
-        aggregated.set(medicine.id, { visitMedicineId: line.visitMedicineId, baseUnits: (existing?.baseUnits ?? 0) + baseUnits });
+        aggregated.set(medicine.id, { medicineId: medicine.id, baseUnits: (existing?.baseUnits ?? 0) + baseUnits, source: "prescribed" });
+      }
+
+      // Pharmacy-added lines: medicines the doctor did not prescribe, chosen by
+      // pharmacy at dispense time. Never written to visit.medicines/the
+      // prescription record — tracked only as billItems with source "pharmacy_added".
+      for (const added of addedLines) {
+        const medicine = getState().medicines.find((m) => m.id === added.medicineId);
+        if (!medicine) return fail("NOT_FOUND", "Medicine not found.", { medicineId: added.medicineId });
+        if (!medicine.isActive) return fail("VALIDATION_ERROR", "Medicine is not active.", { medicineId: added.medicineId });
+        const baseUnits = packToBaseUnits(added.quantity, medicine.unitsPerPack, added.isPack);
+        const existing = aggregated.get(medicine.id);
+        // A medicine already present via a prescribed line keeps "prescribed" provenance
+        // even if pharmacy also added more of the same medicine — the quantities merge,
+        // and provenance favors the richer (billable-by-the-doctor) origin for display.
+        aggregated.set(medicine.id, {
+          medicineId: medicine.id,
+          baseUnits: (existing?.baseUnits ?? 0) + baseUnits,
+          source: existing?.source ?? "pharmacy_added",
+        });
       }
 
       const billableLines = visit.medicines.filter((m) => m.medicineId !== null);
-      if (lines.length === 0 && billableLines.length > 0) {
+      if (lines.length === 0 && addedLines.length === 0 && billableLines.length > 0) {
         return fail("VALIDATION_ERROR", "At least one medicine must be dispensed when billable lines exist.");
       }
 
@@ -785,14 +813,28 @@ export const mockAdapter: DataContract = {
       const chargesTotal = chargesSummaryFor(visitId).total;
 
       let bill: Bill | undefined;
+      let createdBillItems: BillItem[] = [];
       mutateState((draft) => {
         const v = draft.visits.find((x) => x.id === visitId)!;
         const lineTotals: number[] = [];
+        const items: BillItem[] = [];
         for (const medId of medicineIdsSorted) {
           const medicine = draft.medicines.find((m) => m.id === medId)!;
-          const needed = aggregated.get(medId)!.baseUnits;
-          medicine.stockOnHand -= needed;
-          lineTotals.push(lineTotal(needed, medicine.pricePerUnit));
+          const entry = aggregated.get(medId)!;
+          medicine.stockOnHand -= entry.baseUnits;
+          const total = lineTotal(entry.baseUnits, medicine.pricePerUnit);
+          lineTotals.push(total);
+          items.push({
+            id: mockId("billitem"),
+            billId: "", // filled in below once the bill id is known
+            medicineId: medicine.id,
+            medicineName: medicine.name,
+            quantity: entry.baseUnits,
+            isPack: false, // billItems record base units — the pack/unit choice at entry time doesn't change what was actually dispensed
+            pricePerUnit: medicine.pricePerUnit,
+            lineTotal: total,
+            source: entry.source,
+          });
         }
         const medicineTotal = sumTotals(lineTotals);
         const grandTotal = sumTotals([chargesTotal, medicineTotal]);
@@ -807,14 +849,32 @@ export const mockAdapter: DataContract = {
         };
         draft.billSequence += 1;
         draft.bills.push(bill);
+        createdBillItems = items.map((item) => ({ ...item, billId: bill!.id }));
+        draft.billItems.push(...createdBillItems);
         v.status = "dispensed";
         v.dispensedAt = new Date().toISOString();
       });
 
       const updatedVisit = getState().visits.find((v) => v.id === visitId)!;
       addAudit(caller, "visit_dispensed", "visit", visitId, { billId: bill!.id });
+      const pharmacyAdded = createdBillItems.filter((i) => i.source === "pharmacy_added");
+      if (pharmacyAdded.length > 0) {
+        addAudit(caller, "pharmacy_medicines_added", "visit", visitId, {
+          billId: bill!.id,
+          medicines: pharmacyAdded.map((i) => ({ medicineId: i.medicineId, medicineName: i.medicineName, quantity: i.quantity })),
+        });
+      }
       publishVisitEvent({ type: "visit_changed", visitId, recipients: { roles: ["receptionist"] } });
-      return ok({ visit: updatedVisit, bill: bill! });
+      return ok({ visit: updatedVisit, bill: bill!, billItems: createdBillItems });
+    });
+  },
+
+  async getBillItems(billId) {
+    return withCaller((caller) => {
+      if (caller.role === "pharmacy" || caller.role === "receptionist" || caller.role === "admin") {
+        return ok(getState().billItems.filter((i) => i.billId === billId));
+      }
+      return forbidden<BillItem[]>();
     });
   },
 
