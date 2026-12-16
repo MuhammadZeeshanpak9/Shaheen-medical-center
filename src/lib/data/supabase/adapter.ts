@@ -14,12 +14,15 @@ import type {
   Patient,
   PharmacyPatientView,
   Result,
+  SalesReportRow,
   UserProfile,
   Visit,
   VisitChargeLine,
+  WhatsappReminder,
 } from "@/lib/data/contract";
 import { createClient } from "@/lib/supabase/client";
 import { mapPostgresError, ok } from "./error-mapping";
+import { karachiDateKey } from "@/lib/datetime";
 
 // Lazily instantiated: this module is statically imported by src/lib/data/index.ts
 // even when NEXT_PUBLIC_DATA_MODE=mock, so creating the client eagerly at module
@@ -110,16 +113,21 @@ function mapMedicine(row: Record<string, unknown>): Medicine {
 
 async function mapVisit(row: Record<string, unknown>): Promise<Visit> {
   const visitId = row.id as string;
-  const [symptomsRes, diagnosesRes, testsRes, medicinesRes] = await Promise.all([
+  const patientId = row.patient_id as string;
+  const [symptomsRes, diagnosesRes, testsRes, medicinesRes, patientRes] = await Promise.all([
     supabase.from("visit_symptoms").select("symptom_id").eq("visit_id", visitId),
     supabase.from("visit_diagnoses").select("diagnosis_id").eq("visit_id", visitId),
     supabase.from("visit_tests").select("test_id").eq("visit_id", visitId),
     supabase.from("visit_medicines").select("*, medicines(name)").eq("visit_id", visitId),
+    supabase.from("patients").select("full_name, patient_code").eq("id", patientId).maybeSingle(),
   ]);
+  const patientRow = patientRes.data as { full_name: string; patient_code: string } | null;
 
   return {
     id: visitId,
-    patientId: row.patient_id as string,
+    patientId,
+    patientName: patientRow?.full_name ?? "Unknown patient",
+    patientCode: patientRow?.patient_code ?? "",
     doctorId: (row.doctor_id as string) ?? null,
     createdBy: row.created_by as string,
     status: row.status as Visit["status"],
@@ -242,16 +250,17 @@ export const supabaseAdapter: DataContract = {
   },
 
   async updatePatient(id, input) {
-    const { error } = await supabase
-      .from("patients")
-      .update({
-        full_name: input.fullName,
-        age: input.age,
-        gender: input.gender,
-        address: input.address,
-        ...(input.phone ? { phone_display: input.phone } : {}),
-      })
-      .eq("id", id);
+    // Addendum 12, C1: routed through update_patient (SECURITY DEFINER) —
+    // there is no longer a direct UPDATE policy on patients for any role.
+    const { error } = await supabase.rpc("update_patient", {
+      p_patient_id: id,
+      p_full_name: input.fullName ?? null,
+      p_phone: input.phone ?? null,
+      p_phone_display: input.phoneDisplay ?? input.phone ?? null,
+      p_age: input.age ?? null,
+      p_gender: input.gender ?? null,
+      p_address: input.address ?? null,
+    });
     if (error) return mapPostgresError(error);
     const { data, error: readError } = await supabase.from("patients").select("*").eq("id", id).maybeSingle();
     if (readError || !data) return { ok: false, code: "NOT_FOUND", message: "Patient not found." };
@@ -392,7 +401,9 @@ export const supabaseAdapter: DataContract = {
     // doctor) and keep symptom/diagnosis/test/medicine selections client-side until Finish,
     // matching the mock's draft-until-finish semantics for everything except vitals.
     if (partial.vitals) {
-      const { error } = await supabase.from("visits").update({ vitals: partial.vitals }).eq("id", visitId);
+      // Addendum 12, C1: routed through autosave_visit_vitals (SECURITY
+      // DEFINER) — visits no longer has any direct UPDATE policy/privilege.
+      const { error } = await supabase.rpc("autosave_visit_vitals", { p_visit_id: visitId, p_vitals: partial.vitals });
       if (error) return mapPostgresError(error);
     }
     const { data, error: readError } = await supabase.from("visits").select("*").eq("id", visitId).maybeSingle();
@@ -455,16 +466,12 @@ export const supabaseAdapter: DataContract = {
     return ok(await Promise.all((data ?? []).map(mapVisit)));
   },
 
-  async dispenseVisit(visitId, lines, addedLines = []) {
-    // TODO (Step 7 follow-up, not yet applied to any real project): dispense_visit's
-    // SQL body and bill_items.source column still need updating to accept/record
-    // addedLines (pharmacy-added medicines not on the doctor's prescription) — see
-    // the mock adapter's dispenseVisit for the authoritative business rules this
-    // RPC must mirror once that SQL work happens.
+  async dispenseVisit(visitId, lines, addedLines = [], discountPercent = 0) {
     const { data, error } = await supabase.rpc("dispense_visit", {
       p_visit_id: visitId,
       p_lines: lines.map((l) => ({ visitMedicineId: l.visitMedicineId, quantity: l.quantity, isPack: l.isPack })),
       p_added_lines: addedLines.map((l) => ({ medicineId: l.medicineId, quantity: l.quantity, isPack: l.isPack })),
+      p_discount_percent: discountPercent,
     });
     if (error) return mapPostgresError(error);
     const row = Array.isArray(data) ? data[0] : data;
@@ -478,6 +485,9 @@ export const supabaseAdapter: DataContract = {
       billNumber: Number(billRes.data.bill_number),
       visitId,
       consultationFee: Number(billRes.data.consultation_fee),
+      medicineSubtotal: Number(billRes.data.medicine_subtotal),
+      discountPercent: Number(billRes.data.discount_percent),
+      discountAmount: Number(billRes.data.discount_amount),
       medicineTotal: Number(billRes.data.medicine_total),
       grandTotal: Number(billRes.data.grand_total),
       createdAt: billRes.data.created_at,
@@ -612,6 +622,8 @@ export const supabaseAdapter: DataContract = {
       clinicPhone: data.clinic_phone,
       defaultConsultationFee: Number(data.default_consultation_fee),
       receiptFooter: data.receipt_footer,
+      whatsappRemindersEnabled: data.whatsapp_reminders_enabled ?? false,
+      maxDiscountPercent: Number(data.max_discount_percent ?? 100),
     });
   },
 
@@ -622,6 +634,8 @@ export const supabaseAdapter: DataContract = {
       p_clinic_phone: input.clinicPhone ?? null,
       p_default_consultation_fee: input.defaultConsultationFee ?? null,
       p_receipt_footer: input.receiptFooter ?? null,
+      p_whatsapp_reminders_enabled: input.whatsappRemindersEnabled ?? null,
+      p_max_discount_percent: input.maxDiscountPercent ?? null,
     });
     if (error) return mapPostgresError(error);
     return this.getSettings();
@@ -716,18 +730,143 @@ export const supabaseAdapter: DataContract = {
   // Bills
   // -------------------------------------------------------------------
   async getBill(visitId) {
-    const { data, error } = await supabase.from("bills").select("*").eq("visit_id", visitId).maybeSingle();
+    const current = await currentUser();
+    const isPharmacy = current?.role === "pharmacy";
+    // Addendum 12, C2: pharmacy reads bills only through pharmacy_bill_view
+    // (no consultation_fee/grand_total — those columns simply aren't selected
+    // by the view at all, so there's nothing to zero out here; they're
+    // genuinely absent from what pharmacy can see, not just hidden client-side).
+    const table = isPharmacy ? "pharmacy_bill_view" : "bills";
+    const { data, error } = await supabase.from(table).select("*").eq("visit_id", visitId).maybeSingle();
     if (error) return mapPostgresError(error);
     if (!data) return ok(null);
     const bill: Bill = {
       id: data.id,
       billNumber: Number(data.bill_number),
       visitId,
-      consultationFee: Number(data.consultation_fee),
+      consultationFee: isPharmacy ? 0 : Number(data.consultation_fee),
+      medicineSubtotal: Number(data.medicine_subtotal),
+      discountPercent: Number(data.discount_percent),
+      discountAmount: Number(data.discount_amount),
       medicineTotal: Number(data.medicine_total),
-      grandTotal: Number(data.grand_total),
+      grandTotal: isPharmacy ? Number(data.medicine_total) : Number(data.grand_total),
       createdAt: data.created_at,
     };
     return ok(bill);
   },
+
+  // -------------------------------------------------------------------
+  // Admin: sales report
+  // -------------------------------------------------------------------
+  // TODO(Step 7): replace this client-side aggregation with a SQL RPC (e.g. a
+  // get_sales_report function doing the GROUP BY server-side) once the real
+  // schema exists — this mirrors the mock adapter's logic exactly for now so
+  // behavior is identical, but won't scale to a large bills table.
+  async getSalesReport(filters) {
+    const { fromDate, toDate, groupBy } = filters;
+    const { data: visitsData, error: visitsError } = await supabase
+      .from("visits")
+      .select("id, dispensed_at")
+      .eq("status", "dispensed")
+      .gte("dispensed_at", fromDate)
+      .lte("dispensed_at", toDate);
+    if (visitsError) return mapPostgresError(visitsError);
+
+    const visitIds = (visitsData ?? []).map((v) => v.id as string);
+    if (visitIds.length === 0) {
+      return ok({ groupBy, rows: [], totals: { visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0 } });
+    }
+
+    const [chargesRes, billsRes] = await Promise.all([
+      supabase.from("visit_charges").select("visit_id, amount").in("visit_id", visitIds),
+      supabase.from("bills").select("visit_id, medicine_total").in("visit_id", visitIds),
+    ]);
+    if (chargesRes.error) return mapPostgresError(chargesRes.error);
+    if (billsRes.error) return mapPostgresError(billsRes.error);
+
+    const receptionByVisit = new Map<string, number>();
+    for (const row of chargesRes.data ?? []) {
+      const visitId = row.visit_id as string;
+      receptionByVisit.set(visitId, (receptionByVisit.get(visitId) ?? 0) + Number(row.amount ?? 0));
+    }
+    const medicineByVisit = new Map<string, number>();
+    for (const row of billsRes.data ?? []) {
+      medicineByVisit.set(row.visit_id as string, Number(row.medicine_total ?? 0));
+    }
+
+    const buckets = new Map<string, SalesReportRow>();
+    for (const v of visitsData ?? []) {
+      const dispensedAt = new Date(v.dispensed_at as string);
+      const { key, label } = salesPeriodFor(dispensedAt, groupBy);
+      const receptionTotal = receptionByVisit.get(v.id as string) ?? 0;
+      const medicineTotal = medicineByVisit.get(v.id as string) ?? 0;
+      const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0 };
+      row.visitCount += 1;
+      row.receptionTotal += receptionTotal;
+      row.medicineTotal += medicineTotal;
+      row.grandTotal = row.receptionTotal + row.medicineTotal;
+      buckets.set(key, row);
+    }
+
+    const rows = Array.from(buckets.values()).sort((a, b) => a.periodStart.localeCompare(b.periodStart));
+    const totals = rows.reduce(
+      (acc, r) => ({
+        visitCount: acc.visitCount + r.visitCount,
+        receptionTotal: acc.receptionTotal + r.receptionTotal,
+        medicineTotal: acc.medicineTotal + r.medicineTotal,
+        grandTotal: acc.grandTotal + r.grandTotal,
+      }),
+      { visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0 },
+    );
+
+    return ok({ groupBy, rows, totals });
+  },
+
+  async getWhatsappReminders(filters, pagination) {
+    const page = pagination?.page ?? 1;
+    const pageSize = pagination?.pageSize ?? 50;
+    let query = supabase
+      .from("whatsapp_reminders")
+      .select("*", { count: "exact" })
+      .order("scheduled_for", { ascending: false })
+      .range((page - 1) * pageSize, page * pageSize - 1);
+    if (filters.fromDate) query = query.gte("scheduled_for", filters.fromDate);
+    if (filters.toDate) query = query.lte("scheduled_for", filters.toDate);
+    const { data, error, count } = await query;
+    if (error) return mapPostgresError(error);
+    const items: WhatsappReminder[] = (data ?? []).map((row) => ({
+      id: row.id as string,
+      visitId: row.visit_id as string,
+      patientId: row.patient_id as string,
+      kind: row.kind as WhatsappReminder["kind"],
+      status: row.status as WhatsappReminder["status"],
+      scheduledFor: row.scheduled_for as string,
+      claimedAt: (row.claimed_at as string | null) ?? undefined,
+      sentAt: (row.sent_at as string | null) ?? undefined,
+      errorMessage: (row.error_message as string | null) ?? undefined,
+      twilioMessageSid: (row.twilio_message_sid as string | null) ?? undefined,
+    }));
+    return ok(toPaginated(items, count ?? items.length, page, pageSize));
+  },
 };
+
+/** Buckets a dispensed-at timestamp into its Karachi-calendar period key + display label — kept identical to the mock adapter's logic. */
+function salesPeriodFor(date: Date, groupBy: "day" | "week" | "month"): { key: string; label: string } {
+  const dayKey = karachiDateKey(date);
+  const [y, m, d] = dayKey.split("-").map(Number);
+  if (groupBy === "day") {
+    return { key: dayKey, label: new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) };
+  }
+  if (groupBy === "month") {
+    const key = `${y}-${String(m).padStart(2, "0")}-01`;
+    return { key, label: new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) };
+  }
+  const dateUtc = new Date(Date.UTC(y, m - 1, d));
+  const dow = dateUtc.getUTCDay();
+  const diffToMonday = dow === 0 ? 6 : dow - 1;
+  const monday = new Date(dateUtc.getTime() - diffToMonday * 24 * 60 * 60_000);
+  const sunday = new Date(monday.getTime() + 6 * 24 * 60 * 60_000);
+  const mondayKey = `${monday.getUTCFullYear()}-${String(monday.getUTCMonth() + 1).padStart(2, "0")}-${String(monday.getUTCDate()).padStart(2, "0")}`;
+  const fmt = (dt: Date) => dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  return { key: mondayKey, label: `${fmt(monday)} – ${fmt(sunday)}, ${sunday.getUTCFullYear()}` };
+}

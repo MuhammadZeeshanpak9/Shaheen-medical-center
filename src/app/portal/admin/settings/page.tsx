@@ -7,7 +7,15 @@ import PortalButton from "@/components/portal/PortalButton";
 
 export default function AdminSettingsPage() {
   const { data: settings, refetch } = useSettings();
-  const [form, setForm] = useState({ clinicName: "", clinicAddress: "", clinicPhone: "", defaultConsultationFee: 0, receiptFooter: "" });
+  const [form, setForm] = useState({
+    clinicName: "",
+    clinicAddress: "",
+    clinicPhone: "",
+    defaultConsultationFee: 0,
+    receiptFooter: "",
+    whatsappRemindersEnabled: false,
+    maxDiscountPercent: 100,
+  });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -63,6 +71,51 @@ export default function AdminSettingsPage() {
             rows={2}
           />
         </label>
+
+        <div className="mt-2 border-t border-line pt-3">
+          <h2 className="mb-2 font-semibold text-navy">WhatsApp follow-up reminders</h2>
+          <label className="mb-3 flex items-center gap-2 text-sm text-navy">
+            <input
+              type="checkbox"
+              checked={form.whatsappRemindersEnabled}
+              onChange={(e) => setForm({ ...form, whatsappRemindersEnabled: e.target.checked })}
+            />
+            Send automatic WhatsApp reminders (1 hour after dispense, and again 24 hours after dispense)
+          </label>
+          {!form.whatsappRemindersEnabled && (
+            <div className="mb-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+              Reminders are currently OFF. This is the default until Twilio is fully configured (account, WhatsApp sender, and both
+              approved Content templates). Turning this on before that setup is complete will cause sends to fail silently (the Edge
+              Function checks this same switch again at send time and will not send while it is off).
+            </div>
+          )}
+          <div className="rounded-md border border-line bg-sand/40 p-3 text-sm text-navy/70">
+            <p className="mb-1 font-medium text-navy">Wording is fixed by the approved WhatsApp template</p>
+            <p>
+              The message the patient actually receives is whichever Meta-approved template is configured in Twilio (one for the 1-hour
+              reminder, one for the 24-hour reminder). It cannot be changed from this screen — to change the wording, a new template must
+              be submitted and approved in Twilio/Meta first, then the template ID updated in the server configuration.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-2 border-t border-line pt-3">
+          <h2 className="mb-2 font-semibold text-navy">Pharmacy discount ceiling</h2>
+          <label className="flex flex-col gap-1 text-sm text-navy">
+            Maximum discount percent pharmacy can apply
+            <input
+              type="number"
+              min="0"
+              max="100"
+              step="0.5"
+              value={form.maxDiscountPercent}
+              onChange={(e) => setForm({ ...form, maxDiscountPercent: Number(e.target.value) })}
+              className="w-32 rounded-md border border-line px-3 py-2 text-sm"
+            />
+          </label>
+          <p className="mt-1 text-xs text-navy/50">Enforced both in the dispense screen and at the database level — pharmacy cannot exceed this even by editing the request directly.</p>
+        </div>
+
         <div className="flex items-center gap-3">
           <PortalButton type="submit" disabled={saving}>
             {saving ? "Saving…" : "Save settings"}

@@ -76,6 +76,7 @@ export default function AdminVisitsPage() {
           <thead>
             <tr className="border-b border-line text-navy/60">
               <th className="py-2">Date</th>
+              <th className="py-2">Patient</th>
               <th className="py-2">Doctor</th>
               <th className="py-2">Status</th>
               <th className="py-2">Reception charges</th>
@@ -87,6 +88,9 @@ export default function AdminVisitsPage() {
             {result.items.map((v) => (
               <tr key={v.id} className="border-b border-line/60">
                 <td className="py-2">{new Date(v.createdAt).toLocaleString()}</td>
+                <td className="py-2">
+                  {v.patientName} <span className="text-navy/50">({v.patientCode})</span>
+                </td>
                 <td className="py-2">{doctorName(v.doctorId)}</td>
                 <td className="py-2 capitalize">{v.status.replace("_", " ")}</td>
                 <VisitTotalsCells visit={v} />

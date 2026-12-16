@@ -30,3 +30,13 @@ export function isToday(date: Date, now: Date = new Date()): boolean {
   const { startUtc, endUtc } = karachiDayBounds(now);
   return date >= startUtc && date < endUtc;
 }
+
+/** Returns the Karachi calendar date of `date` as a "YYYY-MM-DD" key, for grouping. */
+export function karachiDateKey(date: Date): string {
+  const karachiMs = date.getTime() + KARACHI_OFFSET_MINUTES * 60_000;
+  const karachiDate = new Date(karachiMs);
+  const y = karachiDate.getUTCFullYear();
+  const m = String(karachiDate.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(karachiDate.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}

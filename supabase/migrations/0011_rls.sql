@@ -52,11 +52,13 @@ create policy patients_select_doctor_own on patients for select
 -- Needed because pharmacy_patient_view is security_invoker (Addendum 9, correction
 -- B) — the view enforces, rather than bypasses, this base-table policy, so pharmacy
 -- needs its own scoped SELECT grant on patients, matching the view's own condition.
+-- Pharmacy sees a visit's patient as soon as the doctor finishes it — in parallel
+-- with reception, not gated on reception having finalized charges first.
 create policy patients_select_pharmacy_scoped on patients for select
   using (current_profile_role() = 'pharmacy' and exists (
     select 1 from visits v
     where v.patient_id = patients.id
-      and ((v.status = 'prescribed' and v.charges_finalized_at is not null) or v.status = 'dispensed')
+      and (v.status = 'prescribed' or v.status = 'dispensed')
   ));
 
 create policy patients_write_reception_admin on patients for update
@@ -73,7 +75,7 @@ create view pharmacy_patient_view with (security_invoker = true) as
   where exists (
     select 1 from visits v
     where v.patient_id = p.id
-      and ((v.status = 'prescribed' and v.charges_finalized_at is not null) or v.status = 'dispensed')
+      and (v.status = 'prescribed' or v.status = 'dispensed')
   );
 grant select on pharmacy_patient_view to authenticated;
 
@@ -99,8 +101,9 @@ create policy medicines_insert_admin on medicines for insert with check (current
 -- ---------------------------------------------------------------------------
 -- visits: receptionist/admin read all; doctor reads only their own visits;
 -- pharmacy's visibility is enforced in RLS itself (Addendum 7/9, correction C),
--- not only in application code: SELECT only where
--- (status = 'prescribed' AND charges_finalized_at IS NOT NULL) OR status = 'dispensed'.
+-- not only in application code: SELECT where status = 'prescribed' OR 'dispensed'.
+-- Pharmacy sees a visit as soon as the doctor finishes it — in parallel with
+-- reception's charges-finalize step, not gated behind it.
 -- Writes route through RPCs; the BEFORE UPDATE trigger (migration 0005) enforces
 -- the transition matrix regardless of which policy allowed the UPDATE through.
 -- ---------------------------------------------------------------------------
@@ -113,7 +116,7 @@ create policy visits_select_doctor_own on visits for select
 create policy visits_select_pharmacy_scoped on visits for select
   using (
     current_profile_role() = 'pharmacy'
-    and ((status = 'prescribed' and charges_finalized_at is not null) or status = 'dispensed')
+    and (status = 'prescribed' or status = 'dispensed')
   );
 
 create policy visits_write_staff on visits for update
@@ -128,7 +131,7 @@ create policy visits_insert_reception_admin on visits for insert
 create view pharmacy_visit_view with (security_invoker = true) as
   select id, patient_id, doctor_id, status, prescribed_at, charges_finalized_at, dispensed_at, created_at, updated_at
   from visits
-  where (status = 'prescribed' and charges_finalized_at is not null) or status = 'dispensed';
+  where status = 'prescribed' or status = 'dispensed';
 grant select on pharmacy_visit_view to authenticated;
 
 -- ---------------------------------------------------------------------------
@@ -144,9 +147,9 @@ create policy visit_tests_select on visit_tests for select
   using (exists (select 1 from visits v where v.id = visit_tests.visit_id));
 
 -- ---------------------------------------------------------------------------
--- visit_medicines: pharmacy's read is additionally gated by the same
--- charges-finalized condition as visits (Addendum 7, correction C) — this
--- table carries its own policy referencing the parent visit, not a blanket read.
+-- visit_medicines: pharmacy's read is gated the same way as visits — any
+-- 'prescribed' or 'dispensed' visit, not behind reception's finalize step —
+-- this table carries its own policy referencing the parent visit, not a blanket read.
 -- ---------------------------------------------------------------------------
 create policy visit_medicines_select_reception_admin on visit_medicines for select
   using (current_profile_role() in ('receptionist', 'admin'));
@@ -157,7 +160,7 @@ create policy visit_medicines_select_doctor_own on visit_medicines for select
 create policy visit_medicines_select_pharmacy_scoped on visit_medicines for select
   using (current_profile_role() = 'pharmacy' and exists (
     select 1 from visits v where v.id = visit_medicines.visit_id
-      and ((v.status = 'prescribed' and v.charges_finalized_at is not null) or v.status = 'dispensed')
+      and (v.status = 'prescribed' or v.status = 'dispensed')
   ));
 
 -- ---------------------------------------------------------------------------

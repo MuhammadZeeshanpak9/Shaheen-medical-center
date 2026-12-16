@@ -7,6 +7,7 @@
  * Usage: SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... npx tsx scripts/create-first-admin.ts <username> <full-name> <password>
  */
 import { createClient } from "@supabase/supabase-js";
+import ws from "ws";
 
 const STAFF_EMAIL_DOMAIN = "staff.shaheen.local";
 
@@ -27,7 +28,9 @@ async function main() {
     console.error("create-first-admin: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set.");
     process.exit(1);
   }
-  const supabase = createClient(url, serviceKey);
+  // Node 20 has no native WebSocket global; supabase-js's realtime client needs
+  // one even for a script that never subscribes, so provide `ws` explicitly.
+  const supabase = createClient(url, serviceKey, { realtime: { transport: ws as never } });
 
   const username = usernameArg.trim().toLowerCase();
   const { count } = await supabase.from("profiles").select("*", { count: "exact", head: true }).eq("role", "admin");

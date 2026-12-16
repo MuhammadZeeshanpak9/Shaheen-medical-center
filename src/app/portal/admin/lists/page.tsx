@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { data } from "@/lib/data";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
 import PortalButton from "@/components/portal/PortalButton";
@@ -19,6 +19,14 @@ function SimpleListPanel({ listType, fetcher }: { listType: ListType; fetcher: (
   const { data: items, refetch } = useContractQuery(fetcher, undefined);
   const [newName, setNewName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  const filteredItems = useMemo(() => {
+    if (!items) return items;
+    const q = search.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((item) => item.name.toLowerCase().includes(q));
+  }, [items, search]);
 
   async function handleAdd() {
     if (!newName.trim()) return;
@@ -52,8 +60,15 @@ function SimpleListPanel({ listType, fetcher }: { listType: ListType; fetcher: (
         <PortalButton onClick={handleAdd}>Add</PortalButton>
       </div>
       {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
+      <input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search…"
+        className="mb-2 w-full rounded-md border border-line px-3 py-2 text-sm"
+      />
       <ul className="max-h-96 divide-y divide-line overflow-y-auto rounded-md border border-line bg-white">
-        {items?.map((item) => (
+        {filteredItems?.length === 0 && <li className="px-3 py-2 text-sm text-navy/40">No matches.</li>}
+        {filteredItems?.map((item) => (
           <li key={item.id} className={`flex items-center justify-between px-3 py-2 text-sm ${!item.isActive ? "opacity-50" : ""}`}>
             <span>
               {item.name} {!item.isActive && <span className="text-xs text-navy/40">(deactivated)</span>}
@@ -80,6 +95,14 @@ function TestsPanel() {
   const [newName, setNewName] = useState("");
   const [newPrice, setNewPrice] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  const filteredItems = useMemo(() => {
+    if (!items) return items;
+    const q = search.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((item) => item.name.toLowerCase().includes(q));
+  }, [items, search]);
 
   async function handleAdd() {
     if (!newName.trim()) return;
@@ -129,8 +152,15 @@ function TestsPanel() {
         <PortalButton onClick={handleAdd}>Add</PortalButton>
       </div>
       {error && <p className="mb-2 text-sm text-red-600">{error}</p>}
+      <input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search…"
+        className="mb-2 w-full rounded-md border border-line px-3 py-2 text-sm"
+      />
       <ul className="max-h-96 divide-y divide-line overflow-y-auto rounded-md border border-line bg-white">
-        {items?.map((item) => (
+        {filteredItems?.length === 0 && <li className="px-3 py-2 text-sm text-navy/40">No matches.</li>}
+        {filteredItems?.map((item) => (
           <li key={item.id} className={`flex items-center justify-between px-3 py-2 text-sm ${!item.isActive ? "opacity-50" : ""}`}>
             <span>
               {item.name} {!item.isActive && <span className="text-xs text-navy/40">(deactivated)</span>} —{" "}
@@ -160,6 +190,14 @@ function MedicinesPanel() {
   const { data: result, refetch } = useContractQuery(() => data.getMedicinesList({ pageSize: 200 }), undefined);
   const [showCreate, setShowCreate] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  const filteredItems = useMemo(() => {
+    if (!result) return undefined;
+    const q = search.trim().toLowerCase();
+    if (!q) return result.items;
+    return result.items.filter((m) => m.name.toLowerCase().includes(q) || m.company?.toLowerCase().includes(q) || m.code.toLowerCase().includes(q));
+  }, [result, search]);
 
   async function handleCreate(formData: FormData) {
     setError(null);
@@ -207,8 +245,15 @@ function MedicinesPanel() {
           </PortalButton>
         </form>
       )}
+      <input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search by name, company, or code…"
+        className="mb-2 w-full rounded-md border border-line px-3 py-2 text-sm"
+      />
       <ul className="max-h-96 divide-y divide-line overflow-y-auto rounded-md border border-line bg-white">
-        {result?.items.map((m) => (
+        {filteredItems?.length === 0 && <li className="px-3 py-2 text-sm text-navy/40">No matches.</li>}
+        {filteredItems?.map((m) => (
           <li key={m.id} className={`flex items-center justify-between px-3 py-2 text-sm ${!m.isActive ? "opacity-50" : ""}`}>
             <span>
               {m.name} {m.company && `(${m.company})`} — stock: {m.stockOnHand}, price: {m.pricePerUnit}

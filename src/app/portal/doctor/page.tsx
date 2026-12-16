@@ -66,9 +66,8 @@ export default function DoctorPage() {
             <ConsultationForm
               visit={activeVisit}
               onFinished={() => {
-                setNotice("Visit finished — prescription ready to print.");
+                setNotice("Visit finished — sent to pharmacy and reception.");
                 setLastFinishedVisitId(activeVisit.id);
-                window.open(`/portal/print/prescription/${activeVisit.id}`, "_blank");
                 setActiveVisit(null);
               }}
               onReopened={() => {

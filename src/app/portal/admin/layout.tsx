@@ -8,6 +8,7 @@ const tabs = [
   { href: "/portal/admin/lists", label: "Lists" },
   { href: "/portal/admin/settings", label: "Settings" },
   { href: "/portal/admin/visits", label: "Visits" },
+  { href: "/portal/admin/sales", label: "Sales report" },
   { href: "/portal/admin/audit", label: "Audit" },
 ];
 

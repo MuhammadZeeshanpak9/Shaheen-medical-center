@@ -4,6 +4,25 @@ import { useMemo, useState } from "react";
 import type { Medicine } from "@/lib/data/contract";
 import PortalButton from "@/components/portal/PortalButton";
 
+export const URDU_DOSAGE_PHRASES = [
+  "ایک گولی ناشتے سے پہلے",
+  "ایک گولی رات کو",
+  "ایک گولی صبح و شام",
+  "ایک گولی صبح،دوپہر،شام",
+  "ایک چمچ ناشتے کے بعد",
+  "ایک چمچ ناشتے سے پہلے",
+  "ایک چمچ رات کو",
+  "ایک چمچ صبح و شام",
+  "ایک چمچ صبح،،دوپہر،شام",
+  "دو چمچ ناشتے سے پہلے",
+  "دو چمچ ناشتے کے بعد",
+  "دو چمچ رات کو",
+  "دو چمچ صبح و شام",
+  "دو چمچ صبح،دوپہر،شام",
+  "ہفتے میں ایک بار",
+  "مہینے میں چار بار",
+] as const;
+
 export interface MedicineLineDraft {
   medicineId: string | null;
   customText: string | null;
@@ -118,12 +137,29 @@ export default function MedicinesTable({
                   </select>
                 </td>
                 <td className="py-1">
-                  <input
-                    value={line.instructions ?? ""}
-                    onChange={(e) => updateLine(i, { instructions: e.target.value })}
-                    placeholder="e.g. 1 tablet twice daily"
+                  <select
+                    value={line.instructions && (URDU_DOSAGE_PHRASES as readonly string[]).includes(line.instructions) ? line.instructions : line.instructions ? "__other__" : ""}
+                    onChange={(e) => updateLine(i, { instructions: e.target.value === "__other__" ? "" : e.target.value })}
+                    dir="rtl"
                     className="w-full rounded border border-line px-2 py-1"
-                  />
+                  >
+                    <option value="">-- Select dosage --</option>
+                    {URDU_DOSAGE_PHRASES.map((phrase) => (
+                      <option key={phrase} value={phrase}>
+                        {phrase}
+                      </option>
+                    ))}
+                    <option value="__other__">Other (type manually)</option>
+                  </select>
+                  {(!line.instructions || !(URDU_DOSAGE_PHRASES as readonly string[]).includes(line.instructions)) && (
+                    <input
+                      value={line.instructions ?? ""}
+                      onChange={(e) => updateLine(i, { instructions: e.target.value })}
+                      placeholder="e.g. 1 tablet twice daily"
+                      dir="rtl"
+                      className="mt-1 w-full rounded border border-line px-2 py-1"
+                    />
+                  )}
                 </td>
                 <td className="py-1">
                   <PortalButton variant="secondary" onClick={() => removeLine(i)} className="px-2 py-1 text-xs">

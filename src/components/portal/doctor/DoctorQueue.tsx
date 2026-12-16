@@ -19,7 +19,11 @@ export default function DoctorQueue({ doctorId, onSelect, activeVisitId }: { doc
               v.id === activeVisitId ? "border-blue bg-sky/40" : "border-line bg-white hover:bg-sky/20"
             }`}
           >
-            <span className="font-medium text-navy">{new Date(v.createdAt).toLocaleTimeString()}</span>{" "}
+            <span className="font-medium text-navy">
+              {v.patientName} ({v.patientCode})
+            </span>
+            <br />
+            <span className="text-navy/60">{new Date(v.createdAt).toLocaleTimeString()}</span>{" "}
             <span className="capitalize text-navy/60">{v.status.replace("_", " ")}</span>
           </button>
         </li>

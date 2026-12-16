@@ -15,11 +15,16 @@ import type {
   PharmacyPatientView,
   Result,
   Role,
+  SalesReport,
+  SalesReportRow,
+  StoredVisit,
   UserProfile,
   Visit,
   VisitChargeLine,
+  WhatsappReminder,
 } from "@/lib/data/contract";
 import { isValidTransition, canCancel, canReopen } from "@/lib/visit-status";
+import { karachiDateKey } from "@/lib/datetime";
 import { normalizePkPhone } from "@/lib/phone";
 import { packToBaseUnits, lineTotal, sumTotals, roundMoney } from "@/lib/money";
 import { getState, mutateState, resetDemoData } from "./store";
@@ -91,7 +96,7 @@ function forbidden<T>(): Result<T> {
   return fail("FORBIDDEN", "You do not have permission to perform this action.");
 }
 
-function visitVisibleToCaller(visit: Visit, caller: UserProfile): boolean {
+function visitVisibleToCaller(visit: StoredVisit, caller: UserProfile): boolean {
   switch (caller.role) {
     case "doctor":
       return visit.doctorId === caller.id;
@@ -101,6 +106,41 @@ function visitVisibleToCaller(visit: Visit, caller: UserProfile): boolean {
     case "admin":
       return true;
   }
+}
+
+/**
+ * Denormalizes patient name/code onto a stored visit at read time, so a later
+ * patient edit is always reflected — never stored redundantly on the visit itself.
+ */
+function withPatientInfo(visit: StoredVisit): Visit {
+  const patient = getState().patients.find((p) => p.id === visit.patientId);
+  return { ...visit, patientName: patient?.fullName ?? "Unknown patient", patientCode: patient?.patientCode ?? "" };
+}
+
+function withPatientInfoMany(visits: StoredVisit[]): Visit[] {
+  return visits.map(withPatientInfo);
+}
+
+/** Buckets a dispensed-at timestamp into its Karachi-calendar period key + display label, for the sales report. */
+function salesPeriodFor(date: Date, groupBy: "day" | "week" | "month"): { key: string; label: string } {
+  const dayKey = karachiDateKey(date); // "YYYY-MM-DD" in Karachi time
+  const [y, m, d] = dayKey.split("-").map(Number);
+  if (groupBy === "day") {
+    return { key: dayKey, label: new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) };
+  }
+  if (groupBy === "month") {
+    const key = `${y}-${String(m).padStart(2, "0")}-01`;
+    return { key, label: new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric" }) };
+  }
+  // week: Monday-start week containing this Karachi calendar day.
+  const dateUtc = new Date(Date.UTC(y, m - 1, d));
+  const dow = dateUtc.getUTCDay(); // 0 = Sunday
+  const diffToMonday = dow === 0 ? 6 : dow - 1;
+  const monday = new Date(dateUtc.getTime() - diffToMonday * 24 * 60 * 60_000);
+  const sunday = new Date(monday.getTime() + 6 * 24 * 60 * 60_000);
+  const mondayKey = `${monday.getUTCFullYear()}-${String(monday.getUTCMonth() + 1).padStart(2, "0")}-${String(monday.getUTCDate()).padStart(2, "0")}`;
+  const fmt = (dt: Date) => dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+  return { key: mondayKey, label: `${fmt(monday)} – ${fmt(sunday)}, ${sunday.getUTCFullYear()}` };
 }
 
 function chargesSummaryFor(visitId: string): ChargesSummary {
@@ -122,7 +162,7 @@ function chargesSummaryFor(visitId: string): ChargesSummary {
  *  - "other" lines: never touched.
  * Idempotent — running it twice in a row with no test changes is a no-op.
  */
-function syncChargesDraft(visit: Visit): void {
+function syncChargesDraft(visit: StoredVisit): void {
   mutateState((draft) => {
     const existing = draft.visitCharges.filter((c) => c.visitId === visit.id);
     const maxSortOrder = existing.length ? Math.max(...existing.map((c) => c.sortOrder)) : -1;
@@ -264,7 +304,7 @@ export const mockAdapter: DataContract = {
       const visits = getState()
         .visits.filter((v) => v.patientId === patientId)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      return ok(paginate(visits, pagination));
+      return ok(paginate(withPatientInfoMany(visits), pagination));
     });
   },
 
@@ -281,7 +321,7 @@ export const mockAdapter: DataContract = {
       const doctor = getState().users.find((u) => u.id === input.doctorId && u.role === "doctor" && u.isActive);
       if (!doctor) return fail("VALIDATION_ERROR", "Selected doctor is not available.", { field: "doctorId" });
 
-      let result: { patient: Patient; visit: Visit } | undefined;
+      let result: { patient: Patient; visit: StoredVisit } | undefined;
       mutateState((draft) => {
         const code = nextPatientCode(draft.patientSequence);
         draft.patientSequence += 1;
@@ -298,7 +338,7 @@ export const mockAdapter: DataContract = {
         };
         draft.patients.push(patient);
 
-        const visit: Visit = {
+        const visit: StoredVisit = {
           id: mockId("visit"),
           patientId: patient.id,
           doctorId: doctor.id,
@@ -319,7 +359,7 @@ export const mockAdapter: DataContract = {
       addAudit(caller, "patient_created", "patient", result.patient.id);
       addAudit(caller, "visit_created", "visit", result.visit.id);
       publishVisitEvent({ type: "visit_changed", visitId: result.visit.id, recipients: { userIds: [doctor.id], roles: ["receptionist"] } });
-      return ok(result);
+      return ok({ patient: result.patient, visit: withPatientInfo(result.visit) });
     });
   },
 
@@ -343,7 +383,7 @@ export const mockAdapter: DataContract = {
       const doctor = getState().users.find((u) => u.id === doctorId && u.role === "doctor" && u.isActive);
       if (!doctor) return fail("VALIDATION_ERROR", "Selected doctor is not available.", { field: "doctorId" });
 
-      let visit: Visit | undefined;
+      let visit: StoredVisit | undefined;
       mutateState((draft) => {
         visit = {
           id: mockId("visit"),
@@ -364,7 +404,7 @@ export const mockAdapter: DataContract = {
       if (!visit) return fail("UNKNOWN_ERROR", "Failed to create visit.");
       addAudit(caller, "visit_created", "visit", visit.id);
       publishVisitEvent({ type: "visit_changed", visitId: visit.id, recipients: { userIds: [doctorId], roles: ["receptionist"] } });
-      return ok(visit);
+      return ok(withPatientInfo(visit));
     });
   },
 
@@ -373,7 +413,7 @@ export const mockAdapter: DataContract = {
       const visit = getState().visits.find((v) => v.id === visitId);
       if (!visit) return fail<Visit>("NOT_FOUND", "Visit not found.");
       if (!visitVisibleToCaller(visit, caller)) return forbidden<Visit>();
-      return ok(scopeVisitForRole(visit, caller.role) as Visit);
+      return ok(scopeVisitForRole(withPatientInfo(visit), caller.role) as Visit);
     });
   },
 
@@ -384,7 +424,7 @@ export const mockAdapter: DataContract = {
       const visits = getState()
         .visits.filter((v) => new Date(v.createdAt).toDateString() === todayStr)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      return ok(paginate(visits, pagination));
+      return ok(paginate(withPatientInfoMany(visits), pagination));
     });
   },
 
@@ -393,7 +433,7 @@ export const mockAdapter: DataContract = {
       if (caller.role === "doctor" && caller.id !== doctorId) return forbidden<Visit[]>();
       if (caller.role === "pharmacy" || caller.role === "receptionist") return forbidden<Visit[]>();
       const visits = getState().visits.filter((v) => v.doctorId === doctorId && (v.status === "waiting" || v.status === "in_consultation"));
-      return ok(visits);
+      return ok(withPatientInfoMany(visits));
     });
   },
 
@@ -412,7 +452,7 @@ export const mockAdapter: DataContract = {
       });
       const updated = getState().visits.find((v) => v.id === visitId)!;
       addAudit(caller, "visit_started", "visit", visitId);
-      return ok(updated);
+      return ok(withPatientInfo(updated));
     });
   },
 
@@ -449,7 +489,7 @@ export const mockAdapter: DataContract = {
       updated = getState().visits.find((v) => v.id === visitId)!;
       addAudit(caller, "visit_finished", "visit", visitId);
       publishVisitEvent({ type: "visit_changed", visitId, recipients: { roles: ["receptionist"] } });
-      return ok(updated);
+      return ok(withPatientInfo(updated));
     });
   },
 
@@ -468,7 +508,7 @@ export const mockAdapter: DataContract = {
       });
       const updated = getState().visits.find((v) => v.id === visitId)!;
       addAudit(caller, "visit_fee_updated", "visit", visitId, { fee });
-      return ok(updated);
+      return ok(withPatientInfo(updated));
     });
   },
 
@@ -489,7 +529,7 @@ export const mockAdapter: DataContract = {
       });
       const updated = getState().visits.find((v) => v.id === visitId)!;
       addAudit(caller, "visit_reopened", "visit", visitId);
-      return ok(updated);
+      return ok(withPatientInfo(updated));
     });
   },
 
@@ -513,7 +553,7 @@ export const mockAdapter: DataContract = {
       const updated = getState().visits.find((v) => v.id === visitId)!;
       addAudit(caller, "visit_cancelled", "visit", visitId, { reason });
       publishVisitEvent({ type: "visit_changed", visitId, recipients: { roles: ["receptionist"] } });
-      return ok(updated);
+      return ok(withPatientInfo(updated));
     });
   },
 
@@ -534,7 +574,7 @@ export const mockAdapter: DataContract = {
       addAudit(caller, "visit_reassigned", "visit", visitId, { from: oldDoctorId, to: newDoctorId });
       // Scoped exactly like Step 7 Realtime would behave: the old doctor is NOT notified.
       publishVisitEvent({ type: "visit_changed", visitId, recipients: { userIds: [newDoctorId], roles: ["receptionist"] } });
-      return ok(updated);
+      return ok(withPatientInfo(updated));
     });
   },
 
@@ -564,7 +604,7 @@ export const mockAdapter: DataContract = {
           }));
         }
       });
-      return ok(getState().visits.find((v) => v.id === visitId)!);
+      return ok(withPatientInfo(getState().visits.find((v) => v.id === visitId)!));
     });
   },
 
@@ -577,7 +617,7 @@ export const mockAdapter: DataContract = {
       const visits = getState()
         .visits.filter((v) => v.status === "prescribed" && !v.chargesFinalizedAt)
         .sort((a, b) => (a.prescribedAt ?? "").localeCompare(b.prescribedAt ?? ""));
-      return ok(paginate(visits, pagination));
+      return ok(paginate(withPatientInfoMany(visits), pagination));
     });
   },
 
@@ -664,7 +704,7 @@ export const mockAdapter: DataContract = {
 
       // Idempotent: calling again with no reopen in between is a complete no-op (double-click-safe).
       if (visit.chargesFinalizedAt) {
-        return ok({ visit, charges: chargesSummaryFor(visitId) });
+        return ok({ visit: withPatientInfo(visit), charges: chargesSummaryFor(visitId) });
       }
 
       const lines = getState().visitCharges.filter((c) => c.visitId === visitId);
@@ -676,7 +716,7 @@ export const mockAdapter: DataContract = {
       }
 
       const previousTotal = chargesSummaryFor(visitId).total;
-      let updatedVisit: Visit | undefined;
+      let updatedVisit: StoredVisit | undefined;
       mutateState((draft) => {
         const v = draft.visits.find((x) => x.id === visitId)!;
         const isFirstFinalize = v.receiptNumber === undefined;
@@ -695,7 +735,7 @@ export const mockAdapter: DataContract = {
       const charges = chargesSummaryFor(visitId);
       addAudit(caller, "charges_finalized", "visit", visitId, { revision: updatedVisit!.receiptRevision, previousTotal, total: charges.total });
       publishVisitEvent({ type: "visit_changed", visitId, recipients: { roles: ["receptionist", "pharmacy"] } });
-      return ok({ visit: updatedVisit!, charges });
+      return ok({ visit: withPatientInfo(updatedVisit!), charges });
     });
   },
 
@@ -711,7 +751,7 @@ export const mockAdapter: DataContract = {
       if (!visit.chargesFinalizedAt) return fail("INVALID_TRANSITION", "Charges are not finalized.");
 
       const previousTotal = chargesSummaryFor(visitId).total;
-      let updatedVisit: Visit | undefined;
+      let updatedVisit: StoredVisit | undefined;
       mutateState((draft) => {
         const v = draft.visits.find((x) => x.id === visitId)!;
         // receiptNumber/receiptRevision are NOT cleared — the number is reused on the next finalize (Addendum 8, correction B).
@@ -723,7 +763,7 @@ export const mockAdapter: DataContract = {
       const charges = chargesSummaryFor(visitId);
       addAudit(caller, "charges_reopened", "visit", visitId, { reason, revision: updatedVisit!.receiptRevision, previousTotal });
       publishVisitEvent({ type: "visit_changed", visitId, recipients: { roles: ["receptionist"] } });
-      return ok({ visit: updatedVisit!, charges });
+      return ok({ visit: withPatientInfo(updatedVisit!), charges });
     });
   },
 
@@ -733,20 +773,33 @@ export const mockAdapter: DataContract = {
   async getPharmacyQueue() {
     return withCaller((caller) => {
       if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden<Visit[]>();
-      const visits = getState().visits.filter((v) => v.status === "prescribed" && !!v.chargesFinalizedAt);
-      return ok(visits.map((v) => scopeVisitForRole(v, caller.role) as Visit));
+      // Pharmacy sees a visit as soon as the doctor finishes it — in parallel with
+      // reception, not gated on reception having finalized charges first.
+      const visits = getState().visits.filter((v) => v.status === "prescribed");
+      return ok(withPatientInfoMany(visits).map((v) => scopeVisitForRole(v, caller.role) as Visit));
     });
   },
 
-  async dispenseVisit(visitId, lines, addedLines = []) {
+  async dispenseVisit(visitId, lines, addedLines = [], discountPercent = 0) {
     return withCallerMutation((caller) => {
       if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden();
+      if (discountPercent === null || discountPercent === undefined || Number.isNaN(discountPercent)) {
+        return fail("VALIDATION_ERROR", "Discount percent is required.", { field: "discountPercent" });
+      }
+      if (discountPercent < 0 || discountPercent > 100) {
+        return fail("VALIDATION_ERROR", "Discount must be between 0 and 100.", { field: "discountPercent" });
+      }
+      const maxDiscount = getState().settings.maxDiscountPercent;
+      if (discountPercent > maxDiscount) {
+        return fail("VALIDATION_ERROR", `Discount cannot exceed the configured maximum of ${maxDiscount}%.`, { field: "discountPercent", max: maxDiscount });
+      }
       const visit = getState().visits.find((v) => v.id === visitId);
       if (!visit) return fail("NOT_FOUND", "Visit not found.");
       if (visit.status !== "prescribed") return fail("INVALID_TRANSITION", "Visit is not ready to dispense.");
-      if (!visit.chargesFinalizedAt) {
-        return fail("CHARGES_NOT_FINALIZED", "Reception has not finalized charges for this visit yet.");
-      }
+      // Pharmacy can dispense independently of reception's charges-finalize step
+      // (the two happen in parallel once the doctor finishes the visit) — the
+      // bill's consultationFee/grandTotal simply reflects whatever charges exist
+      // at dispense time, same as it already does once charges are finalized.
 
       // Per-medicine entries to dispense, each tagged with its source and (for
       // prescribed lines) the originating visitMedicineId, so billItems can
@@ -836,13 +889,18 @@ export const mockAdapter: DataContract = {
             source: entry.source,
           });
         }
-        const medicineTotal = sumTotals(lineTotals);
+        const medicineSubtotal = sumTotals(lineTotals);
+        const discountAmount = roundMoney(medicineSubtotal * (discountPercent / 100));
+        const medicineTotal = roundMoney(medicineSubtotal - discountAmount);
         const grandTotal = sumTotals([chargesTotal, medicineTotal]);
         bill = {
           id: mockId("bill"),
           billNumber: draft.billSequence,
           visitId,
           consultationFee: chargesTotal,
+          medicineSubtotal,
+          discountPercent,
+          discountAmount,
           medicineTotal,
           grandTotal,
           createdAt: new Date().toISOString(),
@@ -856,7 +914,13 @@ export const mockAdapter: DataContract = {
       });
 
       const updatedVisit = getState().visits.find((v) => v.id === visitId)!;
-      addAudit(caller, "visit_dispensed", "visit", visitId, { billId: bill!.id });
+      addAudit(caller, "visit_dispensed", "visit", visitId, {
+        billId: bill!.id,
+        medicineSubtotal: bill!.medicineSubtotal,
+        discountPercent: bill!.discountPercent,
+        discountAmount: bill!.discountAmount,
+        medicineTotal: bill!.medicineTotal,
+      });
       const pharmacyAdded = createdBillItems.filter((i) => i.source === "pharmacy_added");
       if (pharmacyAdded.length > 0) {
         addAudit(caller, "pharmacy_medicines_added", "visit", visitId, {
@@ -864,8 +928,36 @@ export const mockAdapter: DataContract = {
           medicines: pharmacyAdded.map((i) => ({ medicineId: i.medicineId, medicineName: i.medicineName, quantity: i.quantity })),
         });
       }
+      // WhatsApp follow-up reminders: BOTH measured from the same anchor,
+      // dispensedAt — reminder 1 at +1h, reminder 2 at +24h (not stacked
+      // on top of reminder 1). In the mock these are just rows; nothing
+      // actually sends them here — a real scheduler (Supabase pg_cron +
+      // Edge Function) is what fires sends in the real system.
+      if (getState().settings.whatsappRemindersEnabled) {
+        const dispensedAt = new Date(updatedVisit.dispensedAt!);
+        mutateState((draft) => {
+          draft.whatsappReminders.push(
+            {
+              id: mockId("wa"),
+              visitId,
+              patientId: updatedVisit.patientId,
+              kind: "1h",
+              status: "pending",
+              scheduledFor: new Date(dispensedAt.getTime() + 60 * 60 * 1000).toISOString(),
+            },
+            {
+              id: mockId("wa"),
+              visitId,
+              patientId: updatedVisit.patientId,
+              kind: "24h",
+              status: "pending",
+              scheduledFor: new Date(dispensedAt.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+            },
+          );
+        });
+      }
       publishVisitEvent({ type: "visit_changed", visitId, recipients: { roles: ["receptionist"] } });
-      return ok({ visit: updatedVisit, bill: bill!, billItems: createdBillItems });
+      return ok({ visit: withPatientInfo(updatedVisit), bill: bill!, billItems: createdBillItems });
     });
   },
 
@@ -1055,6 +1147,9 @@ export const mockAdapter: DataContract = {
   async updateSettings(input) {
     return withCallerMutation((caller) => {
       if (caller.role !== "admin") return forbidden<AppSettings>();
+      if (input.maxDiscountPercent !== undefined && (input.maxDiscountPercent < 0 || input.maxDiscountPercent > 100)) {
+        return fail("VALIDATION_ERROR", "Max discount percent must be between 0 and 100.", { field: "maxDiscountPercent" });
+      }
       mutateState((draft) => {
         Object.assign(draft.settings, input);
       });
@@ -1173,7 +1268,7 @@ export const mockAdapter: DataContract = {
       if (filters.fromDate) visits = visits.filter((v) => v.createdAt >= filters.fromDate!);
       if (filters.toDate) visits = visits.filter((v) => v.createdAt <= filters.toDate!);
       visits = [...visits].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      return ok(paginate(visits, pagination));
+      return ok(paginate(withPatientInfoMany(visits), pagination));
     });
   },
 
@@ -1195,6 +1290,60 @@ export const mockAdapter: DataContract = {
     return withCaller(() => {
       const bill = getState().bills.find((b) => b.visitId === visitId) ?? null;
       return ok(bill);
+    });
+  },
+
+  // -------------------------------------------------------------------
+  // Admin: sales report
+  // -------------------------------------------------------------------
+  async getSalesReport(filters) {
+    return withCaller((caller) => {
+      if (caller.role !== "admin") return forbidden<SalesReport>();
+      const { fromDate, toDate, groupBy } = filters;
+      const visits = getState().visits.filter(
+        (v) => v.status === "dispensed" && v.dispensedAt && v.dispensedAt >= fromDate && v.dispensedAt <= toDate,
+      );
+
+      const buckets = new Map<string, SalesReportRow>();
+      for (const visit of visits) {
+        const bill = getState().bills.find((b) => b.visitId === visit.id);
+        const receptionTotal = chargesSummaryFor(visit.id).total;
+        const medicineTotal = bill?.medicineTotal ?? 0;
+        const { key, label } = salesPeriodFor(new Date(visit.dispensedAt!), groupBy);
+        const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0 };
+        row.visitCount += 1;
+        row.receptionTotal = roundMoney(row.receptionTotal + receptionTotal);
+        row.medicineTotal = roundMoney(row.medicineTotal + medicineTotal);
+        row.grandTotal = roundMoney(row.receptionTotal + row.medicineTotal);
+        buckets.set(key, row);
+      }
+
+      const rows = Array.from(buckets.values()).sort((a, b) => a.periodStart.localeCompare(b.periodStart));
+      const totals = rows.reduce(
+        (acc, r) => ({
+          visitCount: acc.visitCount + r.visitCount,
+          receptionTotal: roundMoney(acc.receptionTotal + r.receptionTotal),
+          medicineTotal: roundMoney(acc.medicineTotal + r.medicineTotal),
+          grandTotal: roundMoney(acc.grandTotal + r.grandTotal),
+        }),
+        { visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0 },
+      );
+
+      return ok({ groupBy, rows, totals });
+    });
+  },
+
+  // -------------------------------------------------------------------
+  // Admin: WhatsApp follow-up reminders
+  // -------------------------------------------------------------------
+  async getWhatsappReminders(filters, pagination) {
+    return withCaller((caller) => {
+      if (caller.role !== "admin") return forbidden<Paginated<WhatsappReminder>>();
+      let rows = getState().whatsappReminders;
+      if (filters.fromDate) rows = rows.filter((r) => r.scheduledFor >= filters.fromDate!);
+      if (filters.toDate) rows = rows.filter((r) => r.scheduledFor <= filters.toDate!);
+      rows = [...rows].sort((a, b) => b.scheduledFor.localeCompare(a.scheduledFor));
+      return ok(paginate(rows, pagination));
     });
   },
 };

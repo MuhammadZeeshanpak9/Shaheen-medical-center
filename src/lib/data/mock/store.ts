@@ -1,4 +1,4 @@
-import type { AppSettings, AuditLogRow, Bill, BillItem, ListItem, Medicine, Patient, UserProfile, Visit, VisitChargeLine } from "@/lib/data/contract";
+import type { AppSettings, AuditLogRow, Bill, BillItem, ListItem, Medicine, Patient, StoredVisit, UserProfile, VisitChargeLine, WhatsappReminder } from "@/lib/data/contract";
 import symptomsJson from "./fixtures/symptoms.json";
 import diagnosesJson from "./fixtures/diagnoses.json";
 import clinicalSignsJson from "./fixtures/clinical_signs.json";
@@ -6,14 +6,15 @@ import { buildDemoMedicines, buildDemoPatients, buildDemoSettings, buildDemoTest
 
 // Bumped each time MockState gains a field that old localStorage data would
 // lack — v2 added visitCharges/receiptSequence, v3 added billItems (pharmacy
-// can now add medicines at dispense time that the doctor didn't prescribe).
-const STORAGE_KEY = "smc_mock_store_v3";
+// can now add medicines at dispense time that the doctor didn't prescribe),
+// v4 added whatsappReminders (1h/24h follow-up reminders scheduled at dispense).
+const STORAGE_KEY = "smc_mock_store_v4";
 
 export interface MockState {
   users: UserProfile[];
   passwords: Record<string, string>; // userId -> password, mock-only
   patients: Patient[];
-  visits: Visit[];
+  visits: StoredVisit[];
   medicines: Medicine[];
   symptoms: ListItem[];
   diagnoses: ListItem[];
@@ -27,6 +28,7 @@ export interface MockState {
   patientSequence: number;
   visitCharges: VisitChargeLine[];
   receiptSequence: number;
+  whatsappReminders: WhatsappReminder[];
 }
 
 function seedState(): MockState {
@@ -61,6 +63,7 @@ function seedState(): MockState {
     patientSequence: patients.length + 1,
     visitCharges: charges,
     receiptSequence: 2, // v-demo-prescribed-1 already used R-000001
+    whatsappReminders: [],
   };
 }
 
@@ -77,7 +80,12 @@ function loadFromStorage(): void {
       // Guard against a shape that predates a since-added field (e.g. an old
       // STORAGE_KEY version read once during the migration window) — fall
       // back to the fresh seed rather than crash every read on that field.
-      if (Array.isArray(parsed.visitCharges) && typeof parsed.receiptSequence === "number" && Array.isArray(parsed.billItems)) {
+      if (
+        Array.isArray(parsed.visitCharges) &&
+        typeof parsed.receiptSequence === "number" &&
+        Array.isArray(parsed.billItems) &&
+        Array.isArray(parsed.whatsappReminders)
+      ) {
         state = parsed;
       }
     }

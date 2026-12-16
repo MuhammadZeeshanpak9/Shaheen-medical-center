@@ -26,6 +26,8 @@ interface AddedLineState {
 
 export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onDispensed: (billId: string) => void }) {
   const { data: medicinesList } = useContractQuery(() => data.getMedicinesList({ pageSize: 1000 }), undefined);
+  const { data: settings } = useContractQuery(() => data.getSettings(), undefined);
+  const maxDiscountPercent = settings?.maxDiscountPercent ?? 100;
 
   const [lines, setLines] = useState<LineState[]>(
     visit.medicines.map((m) => ({
@@ -39,6 +41,7 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
   );
   const [addedLines, setAddedLines] = useState<AddedLineState[]>([]);
   const [addQuery, setAddQuery] = useState("");
+  const [discountPercent, setDiscountPercent] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -90,7 +93,7 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
     setError(null);
     const dispenseLines = lines.filter((l) => l.include).map((l) => ({ visitMedicineId: l.visitMedicineId, quantity: l.quantity, isPack: l.isPack }));
     const dispenseAddedLines = addedLines.map((l) => ({ medicineId: l.medicineId, quantity: l.quantity, isPack: l.isPack }));
-    const res = await data.dispenseVisit(visit.id, dispenseLines, dispenseAddedLines);
+    const res = await data.dispenseVisit(visit.id, dispenseLines, dispenseAddedLines, discountPercent);
     setSubmitting(false);
     if (!res.ok) {
       if (res.code === "INSUFFICIENT_STOCK") {
@@ -229,7 +232,28 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
       </div>
 
       <div className="mt-3 flex flex-col items-end gap-1 text-sm">
-        <div className="font-semibold text-navy">Medicine total: {medicineTotal.toFixed(2)}</div>
+        <div className="flex items-center gap-2">
+          <label htmlFor="discountPercent" className="text-navy/70">
+            Discount % (max {maxDiscountPercent}%)
+          </label>
+          <input
+            id="discountPercent"
+            type="number"
+            min="0"
+            max={maxDiscountPercent}
+            step="0.5"
+            value={discountPercent}
+            onChange={(e) => setDiscountPercent(Math.min(maxDiscountPercent, Math.max(0, Number(e.target.value))))}
+            className="w-20 rounded border border-line px-2 py-1 text-right"
+          />
+        </div>
+        <div className="text-navy/70">Medicine subtotal: {medicineTotal.toFixed(2)}</div>
+        {discountPercent > 0 && (
+          <div className="text-navy/70">
+            Discount ({discountPercent}%): -{(medicineTotal * (discountPercent / 100)).toFixed(2)}
+          </div>
+        )}
+        <div className="font-semibold text-navy">Medicine total after discount: {(medicineTotal - medicineTotal * (discountPercent / 100)).toFixed(2)}</div>
         <p className="text-xs text-navy/50">Reception charges are not shown here — the full receipt total prints after dispensing.</p>
       </div>
 

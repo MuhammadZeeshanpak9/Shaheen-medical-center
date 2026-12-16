@@ -1,4 +1,4 @@
-import type { AppSettings, ListItem, Medicine, Patient, UserProfile, Visit, VisitChargeLine } from "@/lib/data/contract";
+import type { AppSettings, ListItem, Medicine, Patient, StoredVisit, UserProfile, VisitChargeLine } from "@/lib/data/contract";
 import { normalizePkPhone } from "@/lib/phone";
 
 /**
@@ -122,6 +122,9 @@ export function buildDemoSettings(): AppSettings {
     clinicPhone: "051-2158025",
     defaultConsultationFee: 0,
     receiptFooter: "Thank you for visiting Shaheen Medical Center. Get well soon!",
+    // Defaults OFF (Addendum 12, A1) — admin enables it only after Twilio is configured.
+    whatsappRemindersEnabled: false,
+    maxDiscountPercent: 100,
   };
 }
 
@@ -130,12 +133,12 @@ export function buildDemoSettings(): AppSettings {
  * - one with charges already finalized, so the pharmacy queue is never empty;
  * - one with charges NOT yet finalized, so reception's "Charges pending" tab is never empty.
  */
-export function buildDemoVisits(patients: Patient[], medicines: Medicine[]): { visits: Visit[]; charges: VisitChargeLine[] } {
+export function buildDemoVisits(patients: Patient[], medicines: Medicine[]): { visits: StoredVisit[]; charges: VisitChargeLine[] } {
   const finalizedPatient = patients[4]; // Sana Tariq
   const pendingPatient = patients[6]; // Mariam Siddiqui
   const med = medicines[0]; // Panadol 500mg
 
-  const finalizedVisit: Visit = {
+  const finalizedVisit: StoredVisit = {
     id: "v-demo-prescribed-1",
     patientId: finalizedPatient.id,
     doctorId: "u-doctor1",
@@ -165,7 +168,7 @@ export function buildDemoVisits(patients: Patient[], medicines: Medicine[]): { v
     receiptRevision: 1,
   };
 
-  const pendingVisit: Visit = {
+  const pendingVisit: StoredVisit = {
     id: "v-demo-prescribed-pending",
     patientId: pendingPatient.id,
     doctorId: "u-doctor2",

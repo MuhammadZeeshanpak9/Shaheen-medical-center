@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Result } from "@/lib/data/contract";
-import { subscribeToVisitEvents } from "./realtime";
+import { subscribeToVisitEvents as subscribeToMockVisitEvents } from "./realtime";
+import { subscribeToVisitEvents as subscribeToSupabaseVisitEvents } from "../supabase/realtime";
+import { DATA_MODE } from "../index";
+
+const subscribeToVisitEvents = DATA_MODE === "supabase" ? subscribeToSupabaseVisitEvents : subscribeToMockVisitEvents;
 
 const POLL_INTERVAL_MS = 10_000;
 
@@ -15,9 +19,12 @@ export interface QueryState<T> {
 
 /**
  * Generic client-side data hook with refetch-on-realtime-event and a
- * polling fallback — the same shape the Supabase adapter will use once
- * Step 7 swaps in real Realtime subscriptions, so no portal page changes
- * shape when that happens.
+ * polling fallback. Despite living under data/mock, this hook is adapter-
+ * agnostic: it picks the mock's BroadcastChannel subscription or the real
+ * Supabase Realtime subscription (postgres_changes for doctor/reception/
+ * admin, private Broadcast for pharmacy — see ../supabase/realtime.ts and
+ * Addendum 13, item 2) based on NEXT_PUBLIC_DATA_MODE, so no portal page
+ * changes shape between the two.
  */
 export function useContractQuery<T>(
   fetcher: () => Promise<Result<T>>,

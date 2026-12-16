@@ -19,6 +19,7 @@ export default function ChargesPendingList({ onSelect }: { onSelect: (visitId: s
       <thead>
         <tr className="border-b border-line text-navy/60">
           <th className="py-2">Prescribed at</th>
+          <th className="py-2">Patient</th>
           <th className="py-2">Doctor</th>
           <th className="py-2">Actions</th>
         </tr>
@@ -27,6 +28,9 @@ export default function ChargesPendingList({ onSelect }: { onSelect: (visitId: s
         {result.items.map((v) => (
           <tr key={v.id} className="border-b border-line/60">
             <td className="py-2">{v.prescribedAt ? new Date(v.prescribedAt).toLocaleTimeString() : "—"}</td>
+            <td className="py-2">
+              {v.patientName} <span className="text-navy/50">({v.patientCode})</span>
+            </td>
             <td className="py-2">{doctorName(v.doctorId)}</td>
             <td className="py-2">
               <button onClick={() => onSelect(v.id)} className="text-blue underline">

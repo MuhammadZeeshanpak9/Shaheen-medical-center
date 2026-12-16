@@ -17,6 +17,7 @@
  */
 import { readFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
+import ws from "ws";
 
 function parseCsv(text: string): string[][] {
   return text
@@ -38,7 +39,9 @@ async function main() {
     console.error("import-medicines: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set.");
     process.exit(1);
   }
-  const supabase = createClient(url, serviceKey);
+  // Node 20 has no native WebSocket global; supabase-js's realtime client needs
+  // one even for a script that never subscribes, so provide `ws` explicitly.
+  const supabase = createClient(url, serviceKey, { realtime: { transport: ws as never } });
 
   const { data: actor, error: actorError } = await supabase.from("profiles").select("id").eq("username", adminUsername.toLowerCase()).maybeSingle();
   if (actorError || !actor) {

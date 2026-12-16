@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import { data } from "@/lib/data";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
@@ -32,8 +32,12 @@ export default function ReceptionReceiptPrintPage() {
 
   const { data: result, loading, error } = useContractQuery(fetchData, undefined);
 
+  // Auto-print exactly once per page load — see the prescription print page
+  // for why a ref guard is needed against useContractQuery's ~10s polling.
+  const hasAutoPrinted = useRef(false);
   useEffect(() => {
-    if (result) {
+    if (result && !hasAutoPrinted.current) {
+      hasAutoPrinted.current = true;
       const t = setTimeout(() => window.print(), 300);
       return () => clearTimeout(t);
     }

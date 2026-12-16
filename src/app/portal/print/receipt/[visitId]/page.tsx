@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import { data } from "@/lib/data";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
@@ -26,8 +26,12 @@ export default function ReceiptPrintPage() {
 
   const { data: result, loading, error } = useContractQuery(fetchData, undefined);
 
+  // Auto-print exactly once per page load — see the prescription print page
+  // for why a ref guard is needed against useContractQuery's ~10s polling.
+  const hasAutoPrinted = useRef(false);
   useEffect(() => {
-    if (result) {
+    if (result && !hasAutoPrinted.current) {
+      hasAutoPrinted.current = true;
       const t = setTimeout(() => window.print(), 300);
       return () => clearTimeout(t);
     }
@@ -73,8 +77,14 @@ export default function ReceiptPrintPage() {
         </div>
         <div className="flex justify-between">
           <span>Medicines</span>
-          <span>{bill.medicineTotal}</span>
+          <span>{bill.medicineSubtotal}</span>
         </div>
+        {bill.discountPercent > 0 && (
+          <div className="flex justify-between">
+            <span>Discount ({bill.discountPercent}%)</span>
+            <span>-{bill.discountAmount}</span>
+          </div>
+        )}
         <div className="flex justify-between font-bold">
           <span>Total</span>
           <span>{bill.grandTotal}</span>

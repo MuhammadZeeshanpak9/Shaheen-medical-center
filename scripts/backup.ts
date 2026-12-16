@@ -9,6 +9,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
+import ws from "ws";
 
 const TABLES = [
   "profiles",
@@ -38,7 +39,9 @@ async function main() {
     console.error("backup: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set.");
     process.exit(1);
   }
-  const supabase = createClient(url, serviceKey);
+  // Node 20 has no native WebSocket global; supabase-js's realtime client needs
+  // one even for a script that never subscribes, so provide `ws` explicitly.
+  const supabase = createClient(url, serviceKey, { realtime: { transport: ws as never } });
 
   const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
   const outDir = join(process.cwd(), "backups", timestamp);

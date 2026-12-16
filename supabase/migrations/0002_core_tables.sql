@@ -155,7 +155,8 @@ create table bill_items (
   medicine_id uuid not null references medicines(id) on delete restrict,
   quantity_base_units numeric not null check (quantity_base_units > 0),
   price_per_unit numeric not null,
-  line_total numeric not null
+  line_total numeric not null,
+  source bill_item_source not null default 'prescribed'
 );
 
 create table app_settings (

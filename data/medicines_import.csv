@@ -1,0 +1,126 @@
+code,name,company,units_per_pack,price_per_unit,opening_stock_base_units
+INJ-001,Adcyna B-12 2 ml,,1,5,21
+INJ-002,Amcyno 3 ml,,1,12,19
+INJ-003,B-Complex 2 ml,,1,13,19
+INJ-004,C-Vill 2 ml,,1,8,74
+INJ-005,Ceftriaxone 1 g,,1,484,5
+INJ-006,Ceftro 1 g,,1,484,5
+INJ-007,Dexamethasone 4 mg,,1,20,37
+INJ-008,Dextrose 25% 20 ml,,1,25,8
+INJ-009,Diclofenac Sodium 75 mg,,1,23,40
+INJ-010,Furosemide 2 ml,,1,20,50
+INJ-011,Gravinate 1 ml,,1,30,11
+INJ-012,Hydrocortisone 100 mg,,1,135,4
+INJ-013,Hydrocortisone 250 mg,,1,251,5
+INJ-014,Kamenate 1 ml,,1,12,6
+INJ-015,Ketorolac Tromethamine 30 mg,,1,190,9
+INJ-016,Lignocaine 2 ml,,1,4,94
+INJ-017,Lincomycin 2 ml,,1,60,74
+INJ-018,Metronidazole 100 ml,,1,164,10
+INJ-019,Neurobion,,1,60,16
+INJ-020,No-Spa 2 ml,,1,100,21
+INJ-021,Spastop 40 mg,,1,20,18
+INJ-022,Tramadol 2 ml,,1,50,9
+INJ-023,Trancid 250 mg / 5 ml,,1,124,6
+INJ-024,zaprole 40 mg,,1,553,5
+INJ-025,zopra 40 mg,,1,450,3
+TAB-001,Amoxicillin 250 mg,,1,10,120
+TAB-002,Amoxicillin 500 mg,,1,20,130
+TAB-003,Arinac 200 mg,,1,8,110
+TAB-004,Arinac Forte 400 mg,,1,15,205
+TAB-005,Augmentin 1000 mg,,1,61,72
+TAB-006,Augmentin 625 mg,,1,50,36
+TAB-007,Azithromycin 250 mg,,1,97,60
+TAB-008,Brufen 200 mg,,1,43,70
+TAB-009,Calden-D,,1,32,20
+TAB-010,Calvitan-D,,1,39,80
+TAB-011,Capoten 25 mg,,1,23,23
+TAB-012,Cefixime 400 mg,,1,102,25
+TAB-013,Ciprofloxacin 250 mg,,1,23,70
+TAB-014,Ciprofloxacin 500 mg,,1,38,155
+TAB-015,Cixim 400 mg,,1,88,10
+TAB-016,Danzen DS 10 mg,,1,24,80
+TAB-017,Diclofenac Potassium 75 mg,,1,10,220
+TAB-018,Diclofenac Potassium 75 mg,,1,6,80
+TAB-019,Disprin 300 mg,,1,31,200
+TAB-020,Domperidone 10 mg,,1,6,130
+TAB-021,Doxycycline 100 mg,,1,7,30
+TAB-022,Famotidine 40 mg,,1,20,20
+TAB-023,Flagyl 400 mg,,1,5,400
+TAB-024,Irofolic,,1,11,60
+TAB-025,Leflox 250 mg,,1,34,120
+TAB-026,Leflox 500 mg,,1,54,100
+TAB-027,Livopexx 250 mg,,1,37,30
+TAB-028,Lorgy 10 mg,,1,16,80
+TAB-029,Mecobalamin 500 mcg,,1,6,350
+TAB-030,Medidol,,1,5,70
+TAB-031,Montelukast 10 mg,,1,30,84
+TAB-032,Motilium 10 mg,,1,10,180
+TAB-033,Movax 2 mg,,1,27,60
+TAB-034,Moxifloxacin 400 mg,,1,98,30
+TAB-035,Neocobal 0.5 mg,,1,12,30
+TAB-036,Nimesulide 100 mg,,1,9,40
+TAB-037,Nimesulide 100 mg,,1,18,30
+TAB-038,No-Spa 40 mg,,1,14,20
+TAB-039,Nuberol Forte,,1,13,90
+TAB-040,Omeprazole 20 mg,,1,16,50
+TAB-041,Omeprazole 40 mg,,1,22,28
+TAB-042,Panadol 500 mg,,1,38,710
+TAB-043,Ponstan 250 mg,,1,3,670
+TAB-044,Rex 10 mg,,1,7,170
+TAB-045,Synflex 550 mg,,1,29,6
+TAB-046,Vermox 100 mg,,1,9,180
+TAB-047,Voveran SR 100 mg,,1,9,270
+TAB-048,Zentel,,1,25,4
+SAC-001,Calvis-C,,1,18,30
+SAC-002,Montelukast Sodium 4 mg,,1,40,17
+SYP-001,Acefyl 120 ml,,1,219,6
+SYP-003,Bismol 88 mg / 120 ml,,1,163,5
+SYP-004,Bon-Med 120 ml,,1,270,4
+SYP-005,Britanyl 60 ml,,1,100,4
+SYP-006,Brufen 100 mg,,1,129,7
+SYP-007,Brufen DS 200 mg,,1,123,5
+SYP-008,Calamox 457 mg,,1,333,4
+SYP-009,Calden-D 120 ml,,1,200,1
+SYP-010,Cefaclor 250 mg / 60 ml,,1,825,1
+SYP-011,Cefixime 100 mg,,1,245,8
+SYP-012,Cefixime DS 200 mg,,1,409,8
+SYP-013,Ciprofloxacin 125 mg,,1,211,5
+SYP-014,Ciprofloxacin 250 mg,,1,314,4
+SYP-015,Citralka 150 ml,,1,174,4
+SYP-016,Cremaffin 120 ml,,1,180,8
+SYP-017,Dijex MP 120 ml,,1,190,1
+SYP-018,Domel 60 ml,,1,100,2
+SYP-019,Duphalac 66 (as written),,1,316,4
+SYP-020,Febrol 60 ml,,1,66,6
+SYP-021,Fenmol 60 ml,,1,57,3
+SYP-022,Irofolic 120 ml,,1,192,5
+SYP-023,Kanazym 120 ml,,1,140,4
+SYP-024,Lorgy 60 ml,,1,129,7
+SYP-025,Metronidazole Benzoate 200 mg,,1,80,10
+SYP-026,Molimax 120 ml,,1,180,6
+SYP-027,Panadol 90 ml,,1,147,7
+SYP-028,Panadol (6+) 90 ml,,1,135,3
+SYP-029,Polyworm 10 ml,,1,50,1
+SYP-030,Pulmonol 120 ml,,1,240,1
+SYP-031,Rex 60 ml,,1,77,7
+SYP-032,Rultus DM 120 ml,,1,180,2
+SYP-033,Zinc M 120 ml,,1,220,5
+DRP-001,BFL 5 ml,,1,119,2
+DRP-002,Children Panadol Drops 30 ml,,1,96,2
+DRP-003,Cipotic-D 5 ml,,1,230,3
+DRP-004,Colic Drops 20 ml,,1,215,4
+TOP-001,Cyclofen Gel 20 g,,1,117,5
+TOP-002,Daktarin 20 g,,1,249,3
+TOP-003,Fuscidic H 15 g,,1,350,4
+TOP-004,Fusidic Acid 15 g,,1,360,1
+TOP-005,Heal It 10 g,,1,146,2
+TOP-006,Lignocaine Gel 15 g,,1,120,2
+TOP-007,Polyfax 20 g,,1,223,2
+TOP-008,Poultis 100 g,,1,200,1
+TOP-009,Ruscain 15 g,,1,60,1
+TOP-010,Scabfree Lotion 60 ml,,1,160,3
+TOP-011,Somogel 20 g,,1,195,1
+TOP-012,Ucid-HC 15 g,,1,415,1
+SUR-005,Pregnancy Strips,,1,50,5
+OTH-001,Labetalol 50 mg,,1,100,3

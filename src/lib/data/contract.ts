@@ -95,7 +95,8 @@ export interface VisitMedicineLine {
   instructions?: string;
 }
 
-export interface Visit {
+/** Stored visit shape — no patient name/code here; those are denormalized onto `Visit` at read time so they're always fresh. */
+export interface StoredVisit {
   id: string;
   patientId: string;
   doctorId: string | null;
@@ -117,6 +118,12 @@ export interface Visit {
   chargesFinalizedBy?: string;
   receiptNumber?: string;
   receiptRevision?: number;
+}
+
+/** Public visit shape returned by the contract — adds the patient's name/code, denormalized at read time. */
+export interface Visit extends StoredVisit {
+  patientName: string;
+  patientCode: string;
 }
 
 export type ChargeLineType = "consultation" | "test" | "other";
@@ -152,9 +159,34 @@ export interface Bill {
   billNumber: number;
   visitId: string;
   consultationFee: number;
+  /** Sum of bill_items line totals before any discount is applied. */
+  medicineSubtotal: number;
+  /** 0-100. Applied to medicineSubtotal only — never to reception's consultation/test charges. */
+  discountPercent: number;
+  discountAmount: number;
+  /** medicineSubtotal - discountAmount. */
   medicineTotal: number;
   grandTotal: number;
   createdAt: string;
+}
+
+export type SalesReportGroupBy = "day" | "week" | "month";
+
+/** One row per period (Asia/Karachi calendar), counting only dispensed visits dispensed within that period. */
+export interface SalesReportRow {
+  /** "YYYY-MM-DD" for day, the Monday of the week for week, "YYYY-MM-01" for month. */
+  periodStart: string;
+  periodLabel: string;
+  visitCount: number;
+  receptionTotal: number;
+  medicineTotal: number;
+  grandTotal: number;
+}
+
+export interface SalesReport {
+  groupBy: SalesReportGroupBy;
+  rows: SalesReportRow[];
+  totals: { visitCount: number; receptionTotal: number; medicineTotal: number; grandTotal: number };
 }
 
 /**
@@ -181,6 +213,36 @@ export interface AppSettings {
   clinicPhone: string;
   defaultConsultationFee: number;
   receiptFooter: string;
+  /**
+   * Master switch — defaults OFF (Addendum 12, A1). Admin turns it on only
+   * after Twilio is actually configured. The actual wording sent is NOT
+   * stored here and is NOT admin-editable: it's whichever Meta-approved
+   * Twilio Content template TWILIO_CONTENT_SID_1H/_24H identifies. Changing
+   * wording requires a newly approved template.
+   */
+  whatsappRemindersEnabled: boolean;
+  /** 0-100. Ceiling on the pharmacy discount field (contract + mock + SQL all enforce it). Defaults to 100 (no extra ceiling) until the client decides a real limit. */
+  maxDiscountPercent: number;
+}
+
+export type WhatsappReminderKind = "1h" | "24h";
+/** "sending" = claimed by an in-flight run, not yet confirmed sent (Addendum 12, A2c). */
+export type WhatsappReminderStatus = "pending" | "sending" | "sent" | "failed" | "cancelled";
+
+export interface WhatsappReminder {
+  id: string;
+  visitId: string;
+  patientId: string;
+  kind: WhatsappReminderKind;
+  status: WhatsappReminderStatus;
+  scheduledFor: string;
+  claimedAt?: string;
+  sentAt?: string;
+  errorMessage?: string;
+  /** Twilio's message sid, recorded on a successful send (Addendum 13, 4c). Twilio accepting the
+   * message for sending, not a delivery confirmation — status "sent" should be shown to staff as
+   * "Accepted by Twilio". */
+  twilioMessageSid?: string;
 }
 
 export interface AuditLogRow {
@@ -266,6 +328,7 @@ export interface DataContract {
     visitId: string,
     lines: Array<{ visitMedicineId: string; quantity: number; isPack: boolean }>,
     addedLines?: Array<{ medicineId: string; quantity: number; isPack: boolean }>,
+    discountPercent?: number,
   ): Promise<Result<{ visit: Visit; bill: Bill; billItems: BillItem[] }>>;
   getBillItems(billId: string): Promise<Result<BillItem[]>>;
   searchMedicines(query: string, pagination?: PaginationParams): Promise<Result<Paginated<Medicine>>>;
@@ -302,4 +365,10 @@ export interface DataContract {
 
   // Bills
   getBill(visitId: string): Promise<Result<Bill | null>>;
+
+  // Admin: sales report
+  getSalesReport(filters: { fromDate: string; toDate: string; groupBy: SalesReportGroupBy }): Promise<Result<SalesReport>>;
+
+  // Admin: WhatsApp follow-up reminders
+  getWhatsappReminders(filters: { fromDate?: string; toDate?: string }, pagination?: PaginationParams): Promise<Result<Paginated<WhatsappReminder>>>;
 }

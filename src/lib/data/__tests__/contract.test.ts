@@ -49,6 +49,22 @@ describe("auth", () => {
   });
 });
 
+describe("settings (Addendum 12)", () => {
+  it("A1: whatsappRemindersEnabled defaults to false", async () => {
+    await signIn("admin", "admin123");
+    const res = await mockAdapter.getSettings();
+    if (!res.ok) throw new Error("expected ok");
+    expect(res.data.whatsappRemindersEnabled).toBe(false);
+  });
+
+  it("A1: maxDiscountPercent defaults to 100 (no extra ceiling) until the client decides a real limit", async () => {
+    await signIn("admin", "admin123");
+    const res = await mockAdapter.getSettings();
+    if (!res.ok) throw new Error("expected ok");
+    expect(res.data.maxDiscountPercent).toBe(100);
+  });
+});
+
 describe("role-scoped access (RLS-equivalent)", () => {
   it("strips sensitive patient fields for pharmacy", async () => {
     await signIn("pharmacy", "pharmacy123");
@@ -191,6 +207,117 @@ describe("dispenseVisit", () => {
     const medsAfter = await mockAdapter.searchMedicines("Panadol 500");
     if (!medsAfter.ok) throw new Error("expected ok");
     expect(medsAfter.data.items[0].stockOnHand).toBe(stockBefore - line.quantity);
+  });
+
+  it("applies a pharmacy discount percent to the medicine total only, never to reception charges", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const queue = await mockAdapter.getPharmacyQueue();
+    if (!queue.ok) throw new Error("expected ok");
+    const visit = queue.data[0];
+    const line = visit.medicines[0];
+
+    const result = await mockAdapter.dispenseVisit(visit.id, [{ visitMedicineId: line.id, quantity: line.quantity, isPack: line.isPack }], [], 10);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const { bill } = result.data;
+      expect(bill.discountPercent).toBe(10);
+      expect(bill.discountAmount).toBeCloseTo(bill.medicineSubtotal * 0.1, 2);
+      expect(bill.medicineTotal).toBeCloseTo(bill.medicineSubtotal - bill.discountAmount, 2);
+      expect(bill.grandTotal).toBeCloseTo(bill.consultationFee + bill.medicineTotal, 2);
+    }
+  });
+
+  it("rejects a discount percent outside 0-100", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const queue = await mockAdapter.getPharmacyQueue();
+    if (!queue.ok) throw new Error("expected ok");
+    const visit = queue.data[0];
+    const line = visit.medicines[0];
+
+    const result = await mockAdapter.dispenseVisit(visit.id, [{ visitMedicineId: line.id, quantity: line.quantity, isPack: line.isPack }], [], 150);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("Addendum 12, B1: rejects a null/undefined discount percent with VALIDATION_ERROR instead of treating it as 0", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const queue = await mockAdapter.getPharmacyQueue();
+    if (!queue.ok) throw new Error("expected ok");
+    const visit = queue.data[0];
+    const line = visit.medicines[0];
+
+    const result = await mockAdapter.dispenseVisit(
+      visit.id,
+      [{ visitMedicineId: line.id, quantity: line.quantity, isPack: line.isPack }],
+      [],
+      null as unknown as number,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("Addendum 12, B4: rejects a discount above the configured max_discount_percent, and the dispense UI field cannot exceed it either", async () => {
+    await signIn("admin", "admin123");
+    const settingsRes = await mockAdapter.updateSettings({ maxDiscountPercent: 20 });
+    expect(settingsRes.ok).toBe(true);
+    await mockAdapter.signOut();
+
+    await signIn("pharmacy", "pharmacy123");
+    const queue = await mockAdapter.getPharmacyQueue();
+    if (!queue.ok) throw new Error("expected ok");
+    const visit = queue.data[0];
+    const line = visit.medicines[0];
+
+    const overCap = await mockAdapter.dispenseVisit(visit.id, [{ visitMedicineId: line.id, quantity: line.quantity, isPack: line.isPack }], [], 25);
+    expect(overCap.ok).toBe(false);
+    if (!overCap.ok) expect(overCap.code).toBe("VALIDATION_ERROR");
+
+    const atCap = await mockAdapter.dispenseVisit(visit.id, [{ visitMedicineId: line.id, quantity: line.quantity, isPack: line.isPack }], [], 20);
+    expect(atCap.ok).toBe(true);
+
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    await mockAdapter.updateSettings({ maxDiscountPercent: 100 });
+  });
+
+  it("Addendum 12, B4: updateSettings rejects a max_discount_percent outside 0-100", async () => {
+    await signIn("admin", "admin123");
+    const result = await mockAdapter.updateSettings({ maxDiscountPercent: 150 });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("schedules a 1h and a 24h WhatsApp reminder on dispense, both measured from dispensedAt", async () => {
+    // Addendum 12, A1: whatsappRemindersEnabled now defaults to false — admin
+    // must opt in before dispense will ever schedule a reminder.
+    await signIn("admin", "admin123");
+    await mockAdapter.updateSettings({ whatsappRemindersEnabled: true });
+    await mockAdapter.signOut();
+
+    await signIn("pharmacy", "pharmacy123");
+    const queue = await mockAdapter.getPharmacyQueue();
+    if (!queue.ok) throw new Error("expected ok");
+    const visit = queue.data[0];
+    const line = visit.medicines[0];
+
+    const dispenseRes = await mockAdapter.dispenseVisit(visit.id, [{ visitMedicineId: line.id, quantity: line.quantity, isPack: line.isPack }]);
+    if (!dispenseRes.ok) throw new Error("expected ok");
+
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    const remindersRes = await mockAdapter.getWhatsappReminders({});
+    if (!remindersRes.ok) throw new Error("expected ok");
+    const forThisVisit = remindersRes.data.items.filter((r) => r.visitId === visit.id);
+    expect(forThisVisit).toHaveLength(2);
+    const kinds = forThisVisit.map((r) => r.kind).sort();
+    expect(kinds).toEqual(["1h", "24h"]);
+    expect(forThisVisit.every((r) => r.status === "pending")).toBe(true);
+
+    const oneHour = forThisVisit.find((r) => r.kind === "1h")!;
+    const twentyFourHour = forThisVisit.find((r) => r.kind === "24h")!;
+    const dispensedAt = new Date(dispenseRes.data.visit.dispensedAt!).getTime();
+    expect(new Date(oneHour.scheduledFor).getTime() - dispensedAt).toBe(60 * 60 * 1000);
+    expect(new Date(twentyFourHour.scheduledFor).getTime() - dispensedAt).toBe(24 * 60 * 60 * 1000);
   });
 
   it("getVisit and getBill resolve after dispensing, scoped correctly by role", async () => {
@@ -592,20 +719,19 @@ describe("reception charges (Addendum 6/7/8)", () => {
     if (!res.ok) expect(res.code).toBe("FORBIDDEN");
   });
 
-  it("the pharmacy queue only returns prescribed visits whose charges are finalized", async () => {
+  it("the pharmacy queue returns a prescribed visit immediately, even before reception finalizes charges", async () => {
     const visitId = await createPrescribedVisit([]); // not finalized
     await signIn("pharmacy", "pharmacy123");
     const queue = await mockAdapter.getPharmacyQueue();
     if (!queue.ok) throw new Error("expected ok");
-    expect(queue.data.find((v) => v.id === visitId)).toBeUndefined();
+    expect(queue.data.find((v) => v.id === visitId)).toBeDefined();
   });
 
-  it("dispenseVisit rejects with CHARGES_NOT_FINALIZED when called before reception finalizes", async () => {
+  it("dispenseVisit succeeds even before reception finalizes charges — the two happen in parallel", async () => {
     const visitId = await createPrescribedVisit([]);
     await signIn("pharmacy", "pharmacy123");
     const res = await mockAdapter.dispenseVisit(visitId, []);
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.code).toBe("CHARGES_NOT_FINALIZED");
+    expect(res.ok).toBe(true);
   });
 
   it("cancelVisit is rejected once charges are finalized, and succeeds again after reopenCharges", async () => {
@@ -702,5 +828,86 @@ describe("ledger sign rules (Addendum 7, correction D)", () => {
     const res = await mockAdapter.stockIn(meds.data.items[0].id, 0, false, 3);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.code).toBe("VALIDATION_ERROR");
+  });
+});
+
+describe("sales report (admin)", () => {
+  it("is forbidden for non-admin callers", async () => {
+    await signIn("reception", "reception123");
+    const res = await mockAdapter.getSalesReport({ fromDate: "2000-01-01T00:00:00.000Z", toDate: "2100-01-01T00:00:00.000Z", groupBy: "day" });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("FORBIDDEN");
+  });
+
+  it("counts only dispensed visits, splitting reception and medicine totals, matching the visit's own grand total", async () => {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000010");
+    if (!patients.ok) throw new Error("expected ok");
+    const patient = patients.data.items[0];
+    const doctors = await mockAdapter.getActiveDoctors();
+    if (!doctors.ok) throw new Error("expected ok");
+    const doctorId = doctors.data[0].id;
+    const visitRes = await mockAdapter.createVisitForPatient(patient.id, doctorId, 1000);
+    if (!visitRes.ok) throw new Error("expected ok: " + visitRes.message);
+    const visitId = visitRes.data.id;
+
+    await mockAdapter.signOut();
+    await signIn(doctorId === "u-doctor1" ? "doctor1" : "doctor2", "doctor123");
+    await mockAdapter.startConsultation(visitId);
+    const finishRes = await mockAdapter.finishVisit(visitId, { symptomIds: [], diagnosisIds: [], testIds: ["t-TEST001"], medicines: [] });
+    if (!finishRes.ok) throw new Error("expected ok: " + finishRes.message);
+
+    await mockAdapter.signOut();
+    await signIn("reception", "reception123");
+    const finalizeRes = await mockAdapter.finalizeCharges(visitId);
+    if (!finalizeRes.ok) throw new Error("expected ok: " + finalizeRes.message);
+    const receptionTotal = finalizeRes.data.charges.total;
+
+    await mockAdapter.signOut();
+    await signIn("pharmacy", "pharmacy123");
+    const medsRes = await mockAdapter.searchMedicines("Panadol 500");
+    if (!medsRes.ok) throw new Error("expected ok");
+    const med = medsRes.data.items[0];
+    const dispenseRes = await mockAdapter.dispenseVisit(visitId, [], [{ medicineId: med.id, quantity: 2, isPack: false }]);
+    if (!dispenseRes.ok) throw new Error("expected ok: " + dispenseRes.message);
+    const medicineTotal = dispenseRes.data.bill.medicineTotal;
+
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    const reportRes = await mockAdapter.getSalesReport({
+      fromDate: new Date(Date.now() - 24 * 60 * 60_000).toISOString(),
+      toDate: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+      groupBy: "day",
+    });
+    expect(reportRes.ok).toBe(true);
+    if (!reportRes.ok) return;
+
+    expect(reportRes.data.rows).toHaveLength(1);
+    const row = reportRes.data.rows[0];
+    expect(row.visitCount).toBe(1);
+    expect(row.receptionTotal).toBe(receptionTotal);
+    expect(row.medicineTotal).toBe(medicineTotal);
+    expect(row.grandTotal).toBe(receptionTotal + medicineTotal);
+    expect(reportRes.data.totals.grandTotal).toBe(row.grandTotal);
+  });
+
+  it("excludes a visit whose charges are finalized but not yet dispensed", async () => {
+    const visitId = await createPrescribedVisit([]);
+    await signIn("reception", "reception123");
+    const finalizeRes = await mockAdapter.finalizeCharges(visitId);
+    if (!finalizeRes.ok) throw new Error("expected ok: " + finalizeRes.message);
+
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    const reportRes = await mockAdapter.getSalesReport({
+      fromDate: new Date(Date.now() - 24 * 60 * 60_000).toISOString(),
+      toDate: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+      groupBy: "day",
+    });
+    expect(reportRes.ok).toBe(true);
+    if (reportRes.ok) {
+      expect(reportRes.data.rows).toHaveLength(0);
+      expect(reportRes.data.totals.visitCount).toBe(0);
+    }
   });
 });

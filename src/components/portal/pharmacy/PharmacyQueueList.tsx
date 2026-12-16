@@ -27,7 +27,11 @@ export default function PharmacyQueueList({
               v.id === activeVisitId ? "border-blue bg-sky/40" : "border-line bg-white hover:bg-sky/20"
             }`}
           >
-            {new Date(v.prescribedAt ?? v.createdAt).toLocaleTimeString()}
+            <span className="font-medium text-navy">
+              {v.patientName} ({v.patientCode})
+            </span>
+            <br />
+            <span className="text-navy/60">{new Date(v.prescribedAt ?? v.createdAt).toLocaleTimeString()}</span>
           </button>
         </li>
       ))}
