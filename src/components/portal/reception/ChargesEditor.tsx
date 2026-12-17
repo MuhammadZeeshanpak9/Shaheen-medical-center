@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { data } from "@/lib/data";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
 import { sumTotals } from "@/lib/money";
 import type { ChargeLineType } from "@/lib/data/contract";
+import { friendlyErrorMessage } from "@/lib/friendly-error";
 
 interface EditableLine {
   id?: string;
@@ -17,25 +18,57 @@ interface EditableLine {
 
 export default function ChargesEditor({ visitId, onFinalized }: { visitId: string; onFinalized: () => void }) {
   const fetchCharges = useCallback(() => data.getVisitCharges(visitId), [visitId]);
-  const { data: charges, loading, refetch } = useContractQuery(fetchCharges);
+  const { data: charges, loading, refetch } = useContractQuery(fetchCharges, { queryKey: visitId });
+  const fetchVisit = useCallback(() => data.getVisit(visitId), [visitId]);
+  const { data: visit, refetch: refetchVisit } = useContractQuery(fetchVisit, { queryKey: visitId });
 
   const [lines, setLines] = useState<EditableLine[]>([]);
   const [saving, setSaving] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [amountReceived, setAmountReceived] = useState("");
+  const [staleNotice, setStaleNotice] = useState(false);
 
+  function seedLinesFrom(source: NonNullable<typeof charges>) {
+    setLines(
+      source.lines.map((l) => ({
+        id: l.id,
+        lineType: l.lineType,
+        description: l.description,
+        amount: l.amount !== undefined ? String(l.amount) : "",
+        testId: l.testId,
+        customText: l.customText,
+      })),
+    );
+  }
+
+  // Addendum 22, item 1 + 1c: seed `lines` once per visitId (never again
+  // merely because `charges` got a new identity from a background poll —
+  // that would silently clobber the reception user's unsaved typing, which
+  // was the actual root cause of the "typed data disappears" bug). A
+  // queryKey switch on the hook already resets `charges` to null when
+  // visitId changes, so re-seeding on `[visitId]` plus a late-arriving
+  // charges object that actually belongs to this visitId is safe.
+  const seededForVisitIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (charges) {
-      setLines(
-        charges.lines.map((l) => ({
-          id: l.id,
-          lineType: l.lineType,
-          description: l.description,
-          amount: l.amount !== undefined ? String(l.amount) : "",
-          testId: l.testId,
-          customText: l.customText,
-        })),
-      );
+    if (!charges || charges.visitId !== visitId) return;
+    if (seededForVisitIdRef.current === visitId) return;
+    seededForVisitIdRef.current = visitId;
+    seedLinesFrom(charges);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visitId, charges]);
+
+  // If the server's charges changed under the user for a reason they didn't
+  // cause (e.g. another tab/device finalized or edited it), never silently
+  // overwrite — just flag it with a small non-blocking notice.
+  useEffect(() => {
+    if (!charges || charges.visitId !== visitId) return;
+    if (seededForVisitIdRef.current !== visitId) return;
+    const currentTotal = sumTotals(lines.map((l) => Number(l.amount) || 0));
+    if (charges.total !== currentTotal && charges.finalized) {
+      setStaleNotice(true);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [charges]);
 
   if (loading) return <p className="text-navy/60">Loading…</p>;
@@ -78,6 +111,7 @@ export default function ChargesEditor({ visitId, onFinalized }: { visitId: strin
       setMessage(res.message);
       return;
     }
+    setStaleNotice(false);
     refetch();
   }
 
@@ -97,13 +131,14 @@ export default function ChargesEditor({ visitId, onFinalized }: { visitId: strin
     );
     if (!saveRes.ok) {
       setSaving(false);
-      setMessage(saveRes.message);
+      setMessage(friendlyErrorMessage(saveRes));
       return;
     }
-    const res = await data.finalizeCharges(visitId);
+    const received = isReduction || amountReceived.trim() === "" ? undefined : Number(amountReceived);
+    const res = await data.finalizeCharges(visitId, received);
     setSaving(false);
     if (!res.ok) {
-      setMessage(res.message);
+      setMessage(friendlyErrorMessage(res));
       return;
     }
     window.open(`/portal/print/receipt-reception/${visitId}`, "_blank");
@@ -111,19 +146,43 @@ export default function ChargesEditor({ visitId, onFinalized }: { visitId: strin
   }
 
   async function handleReopen() {
+    if (reopening) return;
     const reason = prompt("Reason for reopening charges:");
     if (!reason) return;
-    const res = await data.reopenCharges(visitId, reason);
-    if (!res.ok) {
-      setMessage(res.message);
-      return;
+    setReopening(true);
+    try {
+      const res = await data.reopenCharges(visitId, reason);
+      if (!res.ok) {
+        setMessage(friendlyErrorMessage(res));
+        return;
+      }
+      setAmountReceived("");
+      setStaleNotice(false);
+      // Charges after a reopen are a genuinely new editable draft (possibly
+      // with different lines than what was last finalized) — re-seed from
+      // the server's post-reopen state rather than keeping stale local lines.
+      seededForVisitIdRef.current = null;
+      refetch();
+      refetchVisit();
+    } finally {
+      setReopening(false);
     }
-    refetch();
   }
+
+  // Step 2b: first finalize (no receiptNumber yet) vs. a re-finalize (already
+  // has one). A re-finalize with a higher revised total only asks for the
+  // ADDITIONAL amount received now; a reduction has nothing new to collect.
+  const isRefinalize = !!visit?.receiptNumber;
+  const isReduction = isRefinalize && runningTotal < (charges.total ?? 0);
 
   return (
     <div className="rounded-md border border-line bg-white p-4">
       <h3 className="mb-3 font-semibold text-navy">Charges</h3>
+      {staleNotice && (
+        <p className="mb-3 rounded-md bg-amber-50 p-2 text-sm text-amber-800">
+          These charges changed elsewhere since you opened this screen. Your unsaved edits here are kept — reopen or refresh if you want to see the latest.
+        </p>
+      )}
       {message && <p className="mb-3 rounded-md bg-red-50 p-2 text-sm text-red-700">{message}</p>}
 
       <table className="w-full text-left text-sm">
@@ -178,6 +237,27 @@ export default function ChargesEditor({ visitId, onFinalized }: { visitId: strin
         <span>{runningTotal}</span>
       </div>
 
+      {!charges.finalized && !isReduction && (
+        <div className="mt-3 flex items-center justify-end gap-2 text-sm">
+          <label htmlFor="chargesAmountReceived" className="text-navy/70">
+            {isRefinalize ? "Additional received now (leave blank for the full outstanding amount)" : "Amount received (leave blank for full amount)"}
+          </label>
+          <input
+            id="chargesAmountReceived"
+            type="number"
+            min="0"
+            step="0.01"
+            value={amountReceived}
+            onChange={(e) => setAmountReceived(e.target.value)}
+            placeholder="Full amount"
+            className="w-28 rounded border border-line px-2 py-1 text-right"
+          />
+        </div>
+      )}
+      {!charges.finalized && isReduction && (
+        <p className="mt-3 text-right text-xs text-navy/60">The revised total is lower than before — nothing new will be collected on this finalize.</p>
+      )}
+
       <div className="mt-4 flex gap-3">
         {!charges.finalized ? (
           <>
@@ -198,8 +278,8 @@ export default function ChargesEditor({ visitId, onFinalized }: { visitId: strin
             >
               Reprint receipt
             </a>
-            <button onClick={handleReopen} className="rounded-md border border-red-300 px-4 py-2 text-sm font-semibold text-red-700">
-              Reopen charges
+            <button onClick={handleReopen} disabled={reopening} className="rounded-md border border-red-300 px-4 py-2 text-sm font-semibold text-red-700 disabled:cursor-wait disabled:opacity-60">
+              {reopening ? "Reopening…" : "Reopen charges"}
             </button>
           </>
         )}

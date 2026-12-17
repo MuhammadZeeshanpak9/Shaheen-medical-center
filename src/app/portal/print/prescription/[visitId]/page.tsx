@@ -2,9 +2,11 @@
 
 import { useCallback, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
-import Image from "next/image";
 import { data } from "@/lib/data";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
+import { useSettings } from "@/lib/data/hooks";
+import { A4Letterhead } from "@/components/portal/print/A4Letterhead";
+import { formatKarachiDate } from "@/lib/datetime";
 import type { Result } from "@/lib/data/contract";
 
 export default function PrescriptionPrintPage() {
@@ -35,6 +37,7 @@ export default function PrescriptionPrintPage() {
   }, [visitId]);
 
   const { data: result, loading, error } = useContractQuery(fetchData, undefined);
+  const { data: settings } = useSettings();
 
   // Auto-print exactly once per page load. useContractQuery polls every ~10s
   // and hands back a fresh object reference each time even when nothing
@@ -59,38 +62,7 @@ export default function PrescriptionPrintPage() {
   const treatingDoctor = doctors.find((d) => d.id === visit.doctorId);
 
   return (
-    <div className="mx-auto max-w-[210mm] bg-white p-10 text-black print:p-6">
-      {/* Clinic letterhead — matches the printed letterhead stationery exactly */}
-      <div className="mb-4 flex items-center justify-between border-b-4 border-black pb-3">
-        <div className="w-24 flex-shrink-0">
-          <Image src="/images/logo-square.png" alt="Shaheen Medical Center" width={96} height={96} className="h-20 w-20 object-contain" />
-        </div>
-        <div className="flex-1 text-center">
-          <h1 className="font-display text-3xl font-bold tracking-wide">SHAHEEN MEDICAL CENTER</h1>
-        </div>
-        <div className="w-24 flex-shrink-0" />
-      </div>
-
-      <div className="mb-4 flex items-start justify-between border-b border-black pb-3 text-xs leading-snug">
-        <div>
-          <p className="font-bold">DR UMER BIN KHATAB ABBASI</p>
-          <p>M.B.B.S (Gold Medalist), R.M.P, FCPS</p>
-          <p>Med. Registrar Holy Family Hospital</p>
-          <p>Rawalpindi</p>
-        </div>
-        <div className="text-center">
-          <p className="font-semibold">For Appointment</p>
-          <p>051-2158025</p>
-          <p>0333-9814850</p>
-        </div>
-        <div className="text-right">
-          <p className="font-bold">DR MADIHA UMER ABBASI</p>
-          <p>M.B.B.S (Gold Medalist), R.M.P, Family</p>
-          <p>Physician, Ex. General Physician</p>
-          <p>Holy Family Hospital Rawalpindi</p>
-        </div>
-      </div>
-
+    <A4Letterhead showLetterhead={settings?.printLetterheadOnA4 ?? true} footerAddress={settings?.clinicAddress}>
       <div className="mb-4 flex justify-between text-sm">
         <p>
           <strong>Name:</strong> {patient.fullName} ({patient.patientCode})
@@ -102,7 +74,7 @@ export default function PrescriptionPrintPage() {
           <strong>Age:</strong> {"age" in patient && patient.age !== undefined ? patient.age : "—"}
         </p>
         <p>
-          <strong>Date:</strong> {new Date(visit.createdAt).toLocaleDateString()}
+          <strong>Date:</strong> {formatKarachiDate(new Date(visit.createdAt))}
         </p>
       </div>
       {treatingDoctor && (
@@ -163,14 +135,9 @@ export default function PrescriptionPrintPage() {
         </div>
       </div>
 
-      <div className="mt-10 border-t border-black pt-2 text-center text-[11px]">
-        <p className="mb-1 text-left font-semibold">NOT VALID FOR COURT</p>
-        <p className="italic">Main VIP Road Near Jamia Masjid Inayat Ullah Ghouri Town VIP Phase Islamabad</p>
-      </div>
-
       <button onClick={() => window.print()} className="mt-8 rounded-md bg-blue px-4 py-2 text-sm font-semibold text-white print:hidden">
         Print prescription
       </button>
-    </div>
+    </A4Letterhead>
   );
 }

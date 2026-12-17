@@ -4,6 +4,13 @@
 -- the change only touches those not-yet-applied files' own Edge Function/cron
 -- setup notes (0015 is edited directly below, since it has not been applied
 -- anywhere and is not yet a "past" migration in any real deployment).
+--
+-- Addendum 16, item 2: NOT SAFE TO RE-RUN. `alter table ... add column`
+-- (max_discount_percent, claimed_at, twilio_message_sid) and `create table`
+-- (none new here, but see below) will raise "already exists" on a second
+-- paste; the `create or replace function` bodies and `grant`/`revoke`
+-- statements ARE individually safe to repeat, but the column adds are not —
+-- treat the whole file as apply-once.
 
 -- ---------------------------------------------------------------------------
 -- A1: whatsapp_reminders_enabled must default to FALSE, not TRUE. Admin turns
@@ -19,6 +26,16 @@ update app_settings set whatsapp_reminders_enabled = false where id = 1;
 -- Twilio is ever called, and a run that dies mid-flight doesn't leave it
 -- claimable by two runs at once.
 -- ---------------------------------------------------------------------------
+-- Addendum 16, item 1: the new 'sending' value IS referenced later in this
+-- same file (claim_whatsapp_reminders' "set status = 'sending'"), but that
+-- reference is safe to paste as one query: it's a string literal inside a
+-- function BODY, cast to the enum only when the function is later CALLED,
+-- not when CREATE FUNCTION itself runs. Postgres only restricts using a
+-- just-added enum value within the SAME transaction for an immediate
+-- cast/comparison evaluated at DDL time (e.g. a literal INSERT ... VALUES
+-- ('sending'::whatsapp_reminder_status) right here) — a deferred reference
+-- inside a plpgsql function body doesn't hit that restriction on any
+-- supported Postgres version. Nothing in this file casts 'sending' directly.
 alter type whatsapp_reminder_status add value if not exists 'sending';
 alter table whatsapp_reminders add column claimed_at timestamptz;
 
@@ -419,3 +436,17 @@ drop function if exists update_settings(text, text, text, numeric, text, boolean
 -- ---------------------------------------------------------------------------
 alter table bills add constraint bills_medicine_total_matches_subtotal_minus_discount
   check (round(medicine_subtotal - discount_amount, 2) = medicine_total);
+
+-- ---------------------------------------------------------------------------
+-- Addendum 16, item 2: verification. Expect exactly 3 rows: column_name
+-- values 'claimed_at', 'max_discount_percent' (on app_settings, checked
+-- separately below), and 'twilio_message_sid' are the new additions from
+-- this file. First query: expect 2 rows (claimed_at, twilio_message_sid) on
+-- whatsapp_reminders. Second query: expect 1 row (max_discount_percent) on
+-- app_settings. Third query: expect 3 rows, one per function
+-- (claim_whatsapp_reminders, expire_stale_whatsapp_reminders,
+-- fail_stuck_whatsapp_reminders) confirming they exist.
+-- ---------------------------------------------------------------------------
+select column_name from information_schema.columns where table_name = 'whatsapp_reminders' and column_name in ('claimed_at', 'twilio_message_sid') order by column_name;
+select column_name from information_schema.columns where table_name = 'app_settings' and column_name = 'max_discount_percent';
+select proname from pg_proc where proname in ('claim_whatsapp_reminders', 'expire_stale_whatsapp_reminders', 'fail_stuck_whatsapp_reminders') order by proname;

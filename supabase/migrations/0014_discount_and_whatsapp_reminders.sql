@@ -2,6 +2,13 @@
 -- reminder system (reminder 1 at dispensed_at + 1h, reminder 2 at
 -- dispensed_at + 24h — both measured from the same anchor, dispense time),
 -- scheduled via Supabase pg_cron + an Edge Function that sends through Twilio.
+--
+-- Addendum 16, item 2: NOT SAFE TO RE-RUN. The `alter table bills add
+-- column medicine_subtotal numeric;` / `add column discount_percent ...` /
+-- `add column discount_amount ...` statements, the `create type
+-- whatsapp_reminder_kind`/`whatsapp_reminder_status` (Postgres has no
+-- `CREATE TYPE IF NOT EXISTS`), and `create table whatsapp_reminders` will
+-- all raise "already exists" on a second paste. Apply this file exactly once.
 
 -- ---------------------------------------------------------------------------
 -- Bills: discount columns
@@ -264,3 +271,13 @@ revoke execute on function update_settings(text, text, text, numeric, text, bool
 grant execute on function update_settings(text, text, text, numeric, text, boolean) to authenticated;
 
 drop function if exists update_settings(text, text, text, numeric, text);
+
+-- ---------------------------------------------------------------------------
+-- Addendum 16, item 2: verification. Expect the first query to return
+-- exactly 9 rows (id, visit_id, patient_id, kind, status, scheduled_for,
+-- sent_at, error_message, created_at — migration 0016 adds two more columns
+-- later, so 9 is correct only right after THIS file). Expect the second
+-- query to return exactly one row (column_name = 'medicine_subtotal').
+-- ---------------------------------------------------------------------------
+select column_name from information_schema.columns where table_name = 'whatsapp_reminders' order by column_name;
+select column_name from information_schema.columns where table_name = 'bills' and column_name = 'medicine_subtotal';

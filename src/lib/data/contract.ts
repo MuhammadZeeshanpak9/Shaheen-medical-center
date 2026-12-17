@@ -16,6 +16,7 @@ export type ErrorCode =
   | "UNAUTHENTICATED"
   | "CHARGES_NOT_FINALIZED"
   | "CHARGES_LOCKED"
+  | "BILL_ALREADY_VOIDED"
   | "UNKNOWN_ERROR";
 
 export type Role = "admin" | "receptionist" | "doctor" | "pharmacy";
@@ -146,6 +147,9 @@ export interface ChargesSummary {
   lines: VisitChargeLine[];
   total: number;
   finalized: boolean;
+  /** Set once finalized (Addendum 17, A2a). Receipts show Total/Received/Pending only when pending > 0. */
+  amountReceived?: number;
+  pending?: number;
 }
 
 /** Visit shape returned to a pharmacy-role caller — strips money, vitals, and receipt fields (Addendum 8/9). */
@@ -168,6 +172,27 @@ export interface Bill {
   medicineTotal: number;
   grandTotal: number;
   createdAt: string;
+  /**
+   * Set at dispense time (Addendum 17, A2b); readable afterward via getBill
+   * for pharmacy/admin only (undefined for every other role — reception
+   * must never trigger get_visit_ledger_summary's own FORBIDDEN, so it
+   * simply doesn't get these fields). Thermal receipt shows Total/
+   * Received/Pending only when pending > 0 — must still never show
+   * consultationFee/charges (Addendum 12/13).
+   *
+   * IMPORTANT (Addendum 22, item 5): these reflect THIS visit's own
+   * receivable_entries rows as of billing time — a snapshot, NOT the
+   * patient's current live outstanding balance. Once a medicine payment is
+   * received via receiveMedicinePaymentForVisit/receivePendingPayment, that
+   * payment settles the patient's whole medicine balance and is recorded
+   * with no visit_id, so it will never retroactively change an existing
+   * bill's `pending`/`amountReceived` here, even though it does reduce the
+   * patient's live balance shown by getBalance/PendingBalanceBadge. Never
+   * describe these fields as "current state" anywhere — label them
+   * something like "pending at billing" in any UI that shows them.
+   */
+  amountReceived?: number;
+  pending?: number;
 }
 
 export type SalesReportGroupBy = "day" | "week" | "month";
@@ -181,12 +206,14 @@ export interface SalesReportRow {
   receptionTotal: number;
   medicineTotal: number;
   grandTotal: number;
+  /** Walk-in bill revenue in this period — ALWAYS reported as a separate line from visit revenue (Addendum 11), never folded into grandTotal above. Active (non-voided) bills only. */
+  walkinTotal: number;
 }
 
 export interface SalesReport {
   groupBy: SalesReportGroupBy;
   rows: SalesReportRow[];
-  totals: { visitCount: number; receptionTotal: number; medicineTotal: number; grandTotal: number };
+  totals: { visitCount: number; receptionTotal: number; medicineTotal: number; grandTotal: number; walkinTotal: number };
 }
 
 /**
@@ -223,6 +250,148 @@ export interface AppSettings {
   whatsappRemindersEnabled: boolean;
   /** 0-100. Ceiling on the pharmacy discount field (contract + mock + SQL all enforce it). Defaults to 100 (no extra ceiling) until the client decides a real limit. */
   maxDiscountPercent: number;
+  /** Which print layout a walk-in bill's primary "Save & Print" button opens (Addendum 11/14B). The other layout stays available as a secondary action. */
+  walkinBillDefaultPrintFormat: "thermal" | "a4";
+  /** Defaults ON (Addendum 15, item 6). When off, A4 print pages (prescription, reception receipt, walk-in bill) render the body only, with no clinic header/footer chrome. Thermal layouts are never affected either way. */
+  printLetterheadOnA4: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Walk-in bills (Addendum 11) + walk-in services catalog (Addendum 14A)
+// ---------------------------------------------------------------------------
+
+export type WalkinBillLineKind = "stock" | "test" | "service";
+
+/** Admin-managed catalog a walk-in "Service" line can be drawn from (Addendum 14A). */
+export interface WalkinServiceCatalogItem {
+  id: string;
+  name: string;
+  defaultPrice: number;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One line of a walk-in bill, as read back (distinct from the input shape used to create a bill — see WalkinBillLineInput). */
+export interface WalkinBillLine {
+  id: string;
+  kind: WalkinBillLineKind;
+  medicineId: string | null;
+  testId: string | null;
+  serviceId: string | null;
+  lineName: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+/** Input shape for one line when creating a walk-in bill. Price trust model: stock/test line
+ * prices are always resolved server-side from medicines/tests (any client-sent price for those
+ * kinds is ignored); a service line's unitPrice is always the price actually charged, whether it
+ * started as a catalog service's prefilled default_price or was typed in for a custom line. */
+export type WalkinBillLineInput =
+  | { kind: "stock"; medicineId: string; quantity: number; isPack: boolean }
+  /** unitPrice is optional (Addendum 15, item 3): omit to bill the test's master price
+   * (tests.pricePerTest); send it to override. The server rejects the call with
+   * VALIDATION_ERROR if the master price is null AND no override is sent — it never
+   * silently bills Rs 0. Always send the price actually shown on screen when overriding,
+   * so the displayed/saved/printed totals never diverge. */
+  | { kind: "test"; testId: string; quantity: number; unitPrice?: number }
+  | { kind: "service"; serviceId: string | null; lineName?: string; unitPrice: number; quantity: number };
+
+export type WalkinBillStatus = "active" | "voided";
+
+export interface WalkinBill {
+  id: string;
+  walkinBillCode: string;
+  customerName: string;
+  customerPhone?: string;
+  customerPhoneDisplay?: string;
+  discountPercent: number;
+  discountAmount: number;
+  subtotal: number;
+  grandTotal: number;
+  status: WalkinBillStatus;
+  /** Who created the bill — derived from the walkin_bill_created audit_log row at read time (no dedicated served_by column; the audit trail already carries actor_id, see Override 2's reasoning). */
+  servedByUsername?: string;
+  createdAt: string;
+  voidedAt?: string;
+  voidReason?: string;
+  /** Set at creation time (Addendum 17, A2c). Defaults to the full grandTotal unless a lesser amount was received; a pending walk-in balance requires a valid customerPhone (enforced server-side). */
+  amountReceived?: number;
+  pending?: number;
+}
+
+// ---------------------------------------------------------------------------
+// Pending (partial) payments ledger (Addendum 17, Part A)
+// ---------------------------------------------------------------------------
+
+export type ReceivableScope = "charges" | "medicine" | "walkin";
+
+export interface ReceivableBalance {
+  scope: ReceivableScope;
+  balance: number;
+}
+
+// Addendum 21: ledger summaries + admin receivables list, all derived
+// server-side — the UI must never re-derive these figures from bill/visit
+// fields.
+export interface LedgerSummary {
+  totalDue: number;
+  totalPaid: number;
+  totalWrittenOff: number;
+  pending: number;
+}
+
+export interface ReceivableListRow {
+  scope: ReceivableScope;
+  displayName: string;
+  balance: number;
+  lastActivityAt: string;
+  patientId?: string;
+  customerPhone?: string;
+}
+
+export interface ReceivableEntryRow {
+  createdAt: string;
+  entryType: "due" | "payment" | "writeoff";
+  amount: number;
+  note?: string;
+  createdByName: string;
+}
+
+// Patient history for doctors (Addendum 17, Part B). Never carries fees,
+// charges, bills, receipt numbers, or any payment field — by construction,
+// not by a later filter (see get_patient_history's own comment).
+export interface PatientHistoryMedicineLine {
+  name: string;
+  quantity: number;
+  isPack: boolean;
+  instructions?: string;
+}
+
+export interface PatientHistoryVisit {
+  visitId: string;
+  visitDate: string;
+  doctorName: string;
+  vitals: Record<string, unknown> | null;
+  symptoms: string[];
+  diagnoses: string[];
+  medicines: PatientHistoryMedicineLine[];
+  tests: string[];
+}
+
+// Doctor statistics (Addendum 17, Part C). A visit counts once FINISHED
+// (status prescribed/dispensed), bucketed by prescribedAt in Asia/Karachi;
+// weeks start Monday, months are calendar months.
+export type DoctorVisitStatsPeriod = "day" | "week" | "month";
+
+export interface DoctorVisitStats {
+  doctorId: string | null;
+  periodVisits: number;
+  periodUniquePatients: number;
+  previousPeriodVisits: number;
+  previousPeriodUniquePatients: number;
 }
 
 export type WhatsappReminderKind = "1h" | "24h";
@@ -286,6 +455,11 @@ export interface DataContract {
   getVisit(visitId: string): Promise<Result<Visit>>;
   getTodayVisits(pagination?: PaginationParams): Promise<Result<Paginated<Visit>>>;
   getDoctorQueue(doctorId: string): Promise<Result<Visit[]>>;
+  /** Moves a 'waiting' visit to 'in_consultation'. A repeat call on a visit already
+   * 'in_consultation' for the SAME calling doctor is a successful no-op (Addendum 19) —
+   * it returns the visit unchanged rather than INVALID_TRANSITION, since that status is
+   * only reachable by having already called this function once. Any other status, or a
+   * different doctor's visit, still fails as before (INVALID_TRANSITION / FORBIDDEN). */
   startConsultation(visitId: string): Promise<Result<Visit>>;
   finishVisit(
     visitId: string,
@@ -319,16 +493,19 @@ export interface DataContract {
     visitId: string,
     lines: Array<{ id?: string; lineType: ChargeLineType; description: string; amount?: number; testId?: string | null; customText?: string | null }>,
   ): Promise<Result<ChargesSummary>>;
-  finalizeCharges(visitId: string): Promise<Result<{ visit: Visit; charges: ChargesSummary }>>;
+  /** amountReceived defaults to the full charges total when omitted (Addendum 17, A2a). */
+  finalizeCharges(visitId: string, amountReceived?: number): Promise<Result<{ visit: Visit; charges: ChargesSummary }>>;
   reopenCharges(visitId: string, reason: string): Promise<Result<{ visit: Visit; charges: ChargesSummary }>>;
 
   // Pharmacy / inventory
   getPharmacyQueue(): Promise<Result<Visit[]>>;
+  /** amountReceived defaults to the full medicineTotal (after discount) when omitted (Addendum 17, A2b). */
   dispenseVisit(
     visitId: string,
     lines: Array<{ visitMedicineId: string; quantity: number; isPack: boolean }>,
     addedLines?: Array<{ medicineId: string; quantity: number; isPack: boolean }>,
     discountPercent?: number,
+    amountReceived?: number,
   ): Promise<Result<{ visit: Visit; bill: Bill; billItems: BillItem[] }>>;
   getBillItems(billId: string): Promise<Result<BillItem[]>>;
   searchMedicines(query: string, pagination?: PaginationParams): Promise<Result<Paginated<Medicine>>>;
@@ -371,4 +548,78 @@ export interface DataContract {
 
   // Admin: WhatsApp follow-up reminders
   getWhatsappReminders(filters: { fromDate?: string; toDate?: string }, pagination?: PaginationParams): Promise<Result<Paginated<WhatsappReminder>>>;
+
+  // Walk-in bills (Addendum 11) — pharmacy/admin only, no visit/patient/doctor involved.
+  /** amountReceived defaults to the full total (after discount) when omitted (Addendum 17, A2c). A pending balance (received < total) requires a valid customerPhone. */
+  createWalkinBill(input: {
+    customerName: string;
+    customerPhone?: string;
+    discountPercent: number;
+    idempotencyKey: string;
+    lines: WalkinBillLineInput[];
+    amountReceived?: number;
+  }): Promise<Result<{ bill: WalkinBill; items: WalkinBillLine[] }>>;
+  listWalkinBills(filters: { fromDate?: string; toDate?: string; search?: string }, pagination?: PaginationParams): Promise<Result<Paginated<WalkinBill>>>;
+  getWalkinBill(billId: string): Promise<Result<{ bill: WalkinBill; items: WalkinBillLine[] }>>;
+  voidWalkinBill(billId: string, reason: string): Promise<Result<WalkinBill>>;
+
+  // Pending (partial) payments ledger (Addendum 17, Part A) — role-scoped per
+  // Part A3: reception reads charges+medicine (receives charges only);
+  // pharmacy reads+receives medicine (by patientId) + walkin (by customerPhone);
+  // admin all scopes; doctor FORBIDDEN entirely.
+  getBalance(identity: { patientId: string } | { customerPhone: string }): Promise<Result<ReceivableBalance[]>>;
+  receivePendingPayment(input: {
+    scope: ReceivableScope;
+    amount: number;
+    idempotencyKey: string;
+    identity: { patientId: string } | { customerPhone: string };
+    note?: string;
+  }): Promise<Result<{ entryId: string; newBalance: number }>>;
+  /** Admin only. reason must be >= 5 characters trimmed. */
+  writeOffPending(input: {
+    scope: ReceivableScope;
+    amount: number;
+    reason: string;
+    identity: { patientId: string } | { customerPhone: string };
+  }): Promise<Result<{ entryId: string; newBalance: number }>>;
+
+  // Addendum 21: pharmacy-safe medicine-scope balance/payment for a specific
+  // visit — never takes or returns a patientId/phone, so the pharmacy
+  // browser never needs to hold one. Pharmacy/admin only.
+  getVisitMedicineBalance(visitId: string): Promise<Result<number>>;
+  receiveMedicinePaymentForVisit(input: { visitId: string; amount: number; idempotencyKey: string; note?: string }): Promise<Result<{ entryId: string; newBalance: number }>>;
+
+  // Addendum 21: ledger summaries for receipts/print pages — never re-derive
+  // these figures client-side from bill/visit fields.
+  getVisitLedgerSummary(visitId: string, scope: "charges" | "medicine"): Promise<Result<LedgerSummary>>;
+  getWalkinLedgerSummary(billId: string): Promise<Result<LedgerSummary>>;
+
+  // Addendum 21: admin-only receivables list + per-identity entry history.
+  // No table grant/RLS policy exists on receivable_entries itself — these
+  // two functions are the only read path.
+  listReceivables(): Promise<Result<ReceivableListRow[]>>;
+  listReceivableEntries(scope: ReceivableScope, identity: { patientId: string } | { customerPhone: string }): Promise<Result<ReceivableEntryRow[]>>;
+
+  // Patient history for doctors (Addendum 17, Part B) — doctor (any doctor,
+  // cross-doctor) and admin only; FORBIDDEN for reception/pharmacy. Finished
+  // visits only (prescribed/dispensed); never fees, charges, bills, receipt
+  // numbers, or any payment field.
+  getPatientHistory(patientId: string, limit?: number, before?: string): Promise<Result<PatientHistoryVisit[]>>;
+
+  // Writes exactly one audit_log 'patient_history_viewed' row — the caller
+  // (UI) must call this once per panel OPEN, never per pagination/"show
+  // more" step (those only call getPatientHistory above).
+  markPatientHistoryViewed(patientId: string): Promise<Result<void>>;
+
+  // Doctor statistics (Addendum 17, Part C) — doctor sees own numbers only;
+  // admin may pass any doctorId (or omit it for a clinic-wide total).
+  getDoctorVisitStats(period: DoctorVisitStatsPeriod, doctorId?: string): Promise<Result<DoctorVisitStats>>;
+
+  // Walk-in services catalog (Addendum 14A) — admin writes, pharmacy+admin read active.
+  getWalkinServices(includeInactive?: boolean): Promise<Result<WalkinServiceCatalogItem[]>>;
+  createWalkinService(name: string, defaultPrice: number): Promise<Result<WalkinServiceCatalogItem>>;
+  renameWalkinService(id: string, name: string): Promise<Result<WalkinServiceCatalogItem>>;
+  repriceWalkinService(id: string, newPrice: number): Promise<Result<WalkinServiceCatalogItem>>;
+  deactivateWalkinService(id: string): Promise<Result<void>>;
+  reactivateWalkinService(id: string): Promise<Result<void>>;
 }

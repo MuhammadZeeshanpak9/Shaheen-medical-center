@@ -69,7 +69,7 @@ export default function AdminSalesPage() {
 
       {report && (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
             <div className="rounded-md border border-line bg-white p-3">
               <p className="text-xs text-navy/50">Visits</p>
               <p className="text-lg font-semibold text-navy">{report.totals.visitCount}</p>
@@ -83,10 +83,15 @@ export default function AdminSalesPage() {
               <p className="text-lg font-semibold text-navy">{currency.format(report.totals.medicineTotal)}</p>
             </div>
             <div className="rounded-md border border-blue bg-sky/20 p-3">
-              <p className="text-xs text-navy/50">Grand total</p>
+              <p className="text-xs text-navy/50">Grand total (visits)</p>
               <p className="text-lg font-semibold text-navy">{currency.format(report.totals.grandTotal)}</p>
             </div>
+            <div className="rounded-md border border-teal bg-teal/10 p-3">
+              <p className="text-xs text-navy/50">Walk-in bills total</p>
+              <p className="text-lg font-semibold text-navy">{currency.format(report.totals.walkinTotal)}</p>
+            </div>
           </div>
+          <p className="mb-4 text-xs text-navy/50">Walk-in bill revenue is reported separately — it is never included in the visit grand total above.</p>
 
           {report.rows.length === 0 ? (
             <p className="text-navy/60">No dispensed visits in this range.</p>
@@ -98,7 +103,8 @@ export default function AdminSalesPage() {
                   <th className="py-2">Visits</th>
                   <th className="py-2">Reception total</th>
                   <th className="py-2">Medicine total</th>
-                  <th className="py-2">Grand total</th>
+                  <th className="py-2">Grand total (visits)</th>
+                  <th className="py-2">Walk-in bills total</th>
                 </tr>
               </thead>
               <tbody>
@@ -109,6 +115,7 @@ export default function AdminSalesPage() {
                     <td className="py-2">{currency.format(r.receptionTotal)}</td>
                     <td className="py-2">{currency.format(r.medicineTotal)}</td>
                     <td className="py-2 font-semibold">{currency.format(r.grandTotal)}</td>
+                    <td className="py-2 font-semibold text-teal">{currency.format(r.walkinTotal)}</td>
                   </tr>
                 ))}
               </tbody>

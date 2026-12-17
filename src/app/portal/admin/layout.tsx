@@ -6,9 +6,12 @@ import { usePathname } from "next/navigation";
 const tabs = [
   { href: "/portal/admin/users", label: "Users" },
   { href: "/portal/admin/lists", label: "Lists" },
+  { href: "/portal/admin/walkin-services", label: "Walk-in services" },
   { href: "/portal/admin/settings", label: "Settings" },
   { href: "/portal/admin/visits", label: "Visits" },
   { href: "/portal/admin/sales", label: "Sales report" },
+  { href: "/portal/admin/doctor-stats", label: "Doctor stats" },
+  { href: "/portal/admin/receivables", label: "Receivables" },
   { href: "/portal/admin/audit", label: "Audit" },
 ];
 

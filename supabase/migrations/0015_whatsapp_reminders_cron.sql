@@ -2,6 +2,35 @@
 -- via pg_cron + pg_net. Both extensions are available on all Supabase plans
 -- (pg_cron runs in the "postgres" database by default).
 --
+-- Addendum 16, item 2: SAFE TO RE-RUN. Every statement in this file's SQL
+-- body is `create extension if not exists`, inside a guard that only runs it
+-- when the extension is actually available — pasting this file twice is a
+-- no-op the second time.
+--
+-- Addendum 16, item 3: can this whole file be skipped while WhatsApp
+-- reminders stay off (app_settings.whatsapp_reminders_enabled = false,
+-- the default since migration 0016)? YES — confirmed by reading every later
+-- migration (0016-0022): dispense_visit (0016/0018) and create_walkin_bill
+-- (0019/0020) both insert into whatsapp_reminders ONLY inside an
+-- `if (select whatsapp_reminders_enabled from app_settings where id = 1)
+-- then ... end if;` guard — with the setting off, that insert never runs.
+-- claim_whatsapp_reminders / expire_stale_whatsapp_reminders /
+-- fail_stuck_whatsapp_reminders (0016) are service_role-only RPCs that
+-- nothing else in this schema calls — they only ever run if something
+-- invokes them, and the only thing that does is the Edge Function, which
+-- this file's cron job is the only thing that triggers on a schedule. No
+-- later migration's CREATE OR REPLACE, view, or FK references pg_cron,
+-- pg_net, vault, or anything this file creates. Skipping 0015 entirely
+-- leaves every other migration and RPC fully functional; WhatsApp reminders
+-- simply never get scheduled or sent, which is the intended behavior while
+-- the feature is off.
+--
+-- Everything below this point is either (a) fully automatic extension setup
+-- that's safe to paste and a no-op if the extensions aren't available
+-- (local PGlite), or (b) a clearly marked DASHBOARD-ONLY block further down
+-- that is NOT valid to paste as SQL at all — it is commented out for a
+-- reason, see that block's own delimiters.
+--
 -- SECURITY (Addendum 13, item 4d — supersedes Addendum 10, point 3's
 -- service-role-key design): the cron job never carries the service-role key
 -- at all, not even via Vault. It sends a random CRON_SECRET (also Vault-
@@ -17,6 +46,15 @@
 -- begin with. The commented-out activation block below contains no real
 -- values, only secret NAMES — safe to read, review, and commit.
 --
+-- ======== DASHBOARD-ONLY / OPTIONAL WHILE WHATSAPP IS OFF — SKIP OR RETRY THIS SECTION INDEPENDENTLY ======== --
+-- Everything from here down to the matching "======== END DASHBOARD-ONLY" --
+-- marker is either (a) a manual step with no SQL equivalent (deploying the
+-- Edge Function, setting dashboard secrets) or (b) SQL that is commented OUT
+-- on purpose and must be run separately, by hand, after the manual steps are
+-- done — never by uncommenting it inside this same paste. None of it is
+-- required for the rest of the schema to work (see the item 3 note above).
+-- If any single step in here fails or needs redoing, redo only that step;
+-- it does not affect anything else in this file or in later migrations.
 -- ---------------------------------------------------------------------------
 -- ONE-TIME SETUP — do this by hand in the Supabase SQL editor, NOT here:
 -- ---------------------------------------------------------------------------
@@ -77,6 +115,11 @@
 -- To see recent run results: select * from cron.job_run_details order by start_time desc limit 20;
 -- To stop it:                select cron.unschedule('send-whatsapp-reminders');
 -- ---------------------------------------------------------------------------
+-- ======== END DASHBOARD-ONLY / OPTIONAL WHILE WHATSAPP IS OFF ======== --
+-- Everything from here to the end of the file IS real, executable SQL that
+-- runs as part of this same paste — it just happens to be a no-op on any
+-- plan/project where these three extensions aren't installable (including
+-- local PGlite), per the guard pattern below.
 
 -- pg_cron/pg_net/supabase_vault are available on every real Supabase project
 -- but not on local PGlite (used by scripts/verify-step7 for pre-deploy
@@ -117,3 +160,11 @@ begin
   end if;
 end;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Addendum 16, item 2: verification. On a real Supabase project, expect THREE
+-- rows (pg_cron, pg_net, supabase_vault all installed). On a project where
+-- this file was correctly SKIPPED per item 3, or on local PGlite, expect
+-- ZERO rows — that is also a correct, expected result, not a failure.
+-- ---------------------------------------------------------------------------
+select extname from pg_extension where extname in ('pg_cron', 'pg_net', 'supabase_vault') order by extname;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { data } from "@/lib/data";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
 import type { UserProfile } from "@/lib/data/contract";
@@ -48,4 +48,19 @@ export function useSettings() {
 
 export function useCurrentUser() {
   return useContractQuery(() => data.getCurrentUser(), undefined);
+}
+
+/**
+ * Addendum 17, Part A. identity is nullable so callers can defer the lookup
+ * until a patientId/customerPhone is actually known (e.g. the walk-in form
+ * only has a phone once the user has typed a valid one).
+ */
+export function useBalance(identity: { patientId: string } | { customerPhone: string } | null) {
+  const identityKey = identity ? ("patientId" in identity ? `p:${identity.patientId}` : `c:${identity.customerPhone}`) : null;
+  const fetcher = useCallback(() => {
+    if (!identity) return Promise.resolve({ ok: true as const, data: [] });
+    return data.getBalance(identity);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identityKey]);
+  return useContractQuery(fetcher, undefined);
 }

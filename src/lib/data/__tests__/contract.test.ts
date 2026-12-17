@@ -138,6 +138,60 @@ describe("visit lifecycle", () => {
     expect(dispenseRes.ok).toBe(false);
     if (!dispenseRes.ok) expect(dispenseRes.code).toBe("INVALID_TRANSITION");
   });
+
+  it("Addendum 19: a repeat startConsultation call on an already-started visit is a no-op, not INVALID_TRANSITION", async () => {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000003");
+    if (!patients.ok) throw new Error("expected ok");
+    const patient = patients.data.items[0];
+    const doctors = await mockAdapter.getActiveDoctors();
+    if (!doctors.ok) throw new Error("expected ok");
+    const doctorId = doctors.data[0].id;
+    const visitRes = await mockAdapter.createVisitForPatient(patient.id, doctorId, 1000);
+    if (!visitRes.ok) throw new Error("expected ok");
+
+    await mockAdapter.signOut();
+    await signIn(doctorId === "u-doctor1" ? "doctor1" : "doctor2", "doctor123");
+
+    const first = await mockAdapter.startConsultation(visitRes.data.id);
+    expect(first.ok).toBe(true);
+    if (!first.ok) throw new Error("expected ok");
+    expect(first.data.status).toBe("in_consultation");
+
+    const second = await mockAdapter.startConsultation(visitRes.data.id);
+    expect(second.ok).toBe(true);
+    if (!second.ok) throw new Error("expected ok");
+    expect(second.data.status).toBe("in_consultation");
+
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    const audit = await mockAdapter.getAuditLog({});
+    if (!audit.ok) throw new Error("expected ok");
+    const startedEntries = audit.data.items.filter((a) => a.action === "visit_started" && a.entityId === visitRes.data.id);
+    expect(startedEntries.length).toBe(1);
+  });
+
+  it("Addendum 19: a different doctor still gets FORBIDDEN on an already-in_consultation visit (no cross-doctor no-op)", async () => {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000002");
+    if (!patients.ok) throw new Error("expected ok");
+    const patient = patients.data.items[0];
+    const doctors = await mockAdapter.getActiveDoctors();
+    if (!doctors.ok) throw new Error("expected ok");
+    const [doctorA, doctorB] = doctors.data;
+    const visitRes = await mockAdapter.createVisitForPatient(patient.id, doctorA.id, 1000);
+    if (!visitRes.ok) throw new Error("expected ok");
+
+    await mockAdapter.signOut();
+    await signIn(doctorA.id === "u-doctor1" ? "doctor1" : "doctor2", "doctor123");
+    await mockAdapter.startConsultation(visitRes.data.id);
+
+    await mockAdapter.signOut();
+    await signIn(doctorB.id === "u-doctor1" ? "doctor1" : "doctor2", "doctor123");
+    const res = await mockAdapter.startConsultation(visitRes.data.id);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("FORBIDDEN");
+  });
 });
 
 describe("dispenseVisit", () => {
@@ -285,6 +339,21 @@ describe("dispenseVisit", () => {
     const result = await mockAdapter.updateSettings({ maxDiscountPercent: 150 });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("Addendum 15, item 6: printLetterheadOnA4 defaults to true and can be toggled off and back on", async () => {
+    await signIn("admin", "admin123");
+    const before = await mockAdapter.getSettings();
+    if (!before.ok) throw new Error("expected ok");
+    expect(before.data.printLetterheadOnA4).toBe(true);
+
+    const off = await mockAdapter.updateSettings({ printLetterheadOnA4: false });
+    if (!off.ok) throw new Error("expected ok");
+    expect(off.data.printLetterheadOnA4).toBe(false);
+
+    const on = await mockAdapter.updateSettings({ printLetterheadOnA4: true });
+    if (!on.ok) throw new Error("expected ok");
+    expect(on.data.printLetterheadOnA4).toBe(true);
   });
 
   it("schedules a 1h and a 24h WhatsApp reminder on dispense, both measured from dispensedAt", async () => {
@@ -909,5 +978,1206 @@ describe("sales report (admin)", () => {
       expect(reportRes.data.rows).toHaveLength(0);
       expect(reportRes.data.totals.visitCount).toBe(0);
     }
+  });
+});
+
+// ===========================================================================
+// Addendum 14A: walk-in services catalog — admin-only writes, deactivate not
+// delete, reprice audits old/new price only when they actually differ.
+// ===========================================================================
+describe("walkin services", () => {
+  it("admin can create, rename, reprice, deactivate and reactivate a service", async () => {
+    await signIn("admin", "admin123");
+    const created = await mockAdapter.createWalkinService("Nebulization", 250);
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+    expect(created.data.defaultPrice).toBe(250);
+    expect(created.data.isActive).toBe(true);
+
+    const renamed = await mockAdapter.renameWalkinService(created.data.id, "Nebulization Therapy");
+    expect(renamed.ok).toBe(true);
+    if (renamed.ok) expect(renamed.data.name).toBe("Nebulization Therapy");
+
+    const repriced = await mockAdapter.repriceWalkinService(created.data.id, 300);
+    expect(repriced.ok).toBe(true);
+    if (repriced.ok) expect(repriced.data.defaultPrice).toBe(300);
+
+    const deactivated = await mockAdapter.deactivateWalkinService(created.data.id);
+    expect(deactivated.ok).toBe(true);
+    const afterDeactivate = await mockAdapter.getWalkinServices(true);
+    if (afterDeactivate.ok) {
+      const row = afterDeactivate.data.find((s) => s.id === created.data.id);
+      expect(row?.isActive).toBe(false);
+    }
+
+    const reactivated = await mockAdapter.reactivateWalkinService(created.data.id);
+    expect(reactivated.ok).toBe(true);
+    const afterReactivate = await mockAdapter.getWalkinServices();
+    if (afterReactivate.ok) {
+      expect(afterReactivate.data.some((s) => s.id === created.data.id)).toBe(true);
+    }
+  });
+
+  it("rejects every write for doctor, receptionist and pharmacy callers (FORBIDDEN)", async () => {
+    for (const [username, password] of [
+      ["doctor1", "doctor123"],
+      ["reception", "reception123"],
+      ["pharmacy", "pharmacy123"],
+    ] as const) {
+      await signIn(username, password);
+      const res = await mockAdapter.createWalkinService("Unauthorized Service", 100);
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.code).toBe("FORBIDDEN");
+      await mockAdapter.signOut();
+    }
+  });
+
+  it("audits a reprice only when the price actually changes", async () => {
+    await signIn("admin", "admin123");
+    const created = await mockAdapter.createWalkinService("Suturing", 500);
+    if (!created.ok) throw new Error("expected ok");
+
+    await mockAdapter.repriceWalkinService(created.data.id, 500); // no-op, same price
+    await mockAdapter.repriceWalkinService(created.data.id, 650); // real change
+
+    const auditRes = await mockAdapter.getAuditLog({}, { pageSize: 50 });
+    if (!auditRes.ok) throw new Error("expected ok");
+    const repriceEntries = auditRes.data.items.filter((r) => r.action === "walkin_service_repriced" && r.entityId === created.data.id);
+    expect(repriceEntries).toHaveLength(1);
+    expect(repriceEntries[0].details).toMatchObject({ oldPrice: 500, newPrice: 650 });
+  });
+
+  it("excludes deactivated services from the default (active-only) read, pharmacy never sees inactive ones", async () => {
+    await signIn("admin", "admin123");
+    const created = await mockAdapter.createWalkinService("Ear Syringing", 200);
+    if (!created.ok) throw new Error("expected ok");
+    await mockAdapter.deactivateWalkinService(created.data.id);
+
+    const activeOnly = await mockAdapter.getWalkinServices();
+    if (activeOnly.ok) expect(activeOnly.data.some((s) => s.id === created.data.id)).toBe(false);
+
+    await mockAdapter.signOut();
+    await signIn("pharmacy", "pharmacy123");
+    const pharmacyIncludeInactive = await mockAdapter.getWalkinServices(true);
+    // Pharmacy requesting includeInactive=true still only sees active rows — that flag is admin-only in effect.
+    if (pharmacyIncludeInactive.ok) expect(pharmacyIncludeInactive.data.some((s) => s.id === created.data.id)).toBe(false);
+  });
+});
+
+// ===========================================================================
+// Addendum 11: walk-in bills — pharmacy/admin only, no visit/patient created,
+// all-or-nothing stock, idempotent retry, void reversal.
+// ===========================================================================
+describe("walkin bills", () => {
+  it("creates a bill mixing stock, test and service lines and computes the total correctly", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const res = await mockAdapter.createWalkinBill({
+      customerName: "Walk-in Customer",
+      customerPhone: "0300-1234567",
+      discountPercent: 10,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [
+        { kind: "stock", medicineId: "m-MED001", quantity: 2, isPack: false }, // 2 * 2.5 = 5
+        { kind: "test", testId: "t-TEST001", quantity: 1 }, // 800
+        { kind: "service", serviceId: null, lineName: "Wound dressing (custom)", unitPrice: 300, quantity: 1 },
+      ],
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.data.bill.walkinBillCode).toMatch(/^W-\d{6}$/);
+    expect(res.data.bill.subtotal).toBe(5 + 800 + 300);
+    expect(res.data.bill.discountAmount).toBe((5 + 800 + 300) * 0.1);
+    expect(res.data.bill.grandTotal).toBeCloseTo((5 + 800 + 300) * 0.9, 2);
+    expect(res.data.items).toHaveLength(3);
+  });
+
+  it("rejects doctor and receptionist callers with FORBIDDEN", async () => {
+    for (const [username, password] of [
+      ["doctor1", "doctor123"],
+      ["reception", "reception123"],
+    ] as const) {
+      await signIn(username, password);
+      const res = await mockAdapter.createWalkinBill({
+        customerName: "Nope",
+        discountPercent: 0,
+        idempotencyKey: crypto.randomUUID(),
+        lines: [{ kind: "test", testId: "t-TEST001", quantity: 1 }],
+      });
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.code).toBe("FORBIDDEN");
+      await mockAdapter.signOut();
+    }
+  });
+
+  it("rejects the whole bill with INSUFFICIENT_STOCK and deducts nothing (all-or-nothing)", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const res = await mockAdapter.createWalkinBill({
+      customerName: "Stock Test",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [
+        { kind: "stock", medicineId: "m-MED001", quantity: 1, isPack: false }, // plenty of stock
+        { kind: "stock", medicineId: "m-MED015", quantity: 5, isPack: false }, // only 1 on hand
+      ],
+    });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("INSUFFICIENT_STOCK");
+
+    const medsRes = await mockAdapter.getMedicinesList({ pageSize: 50 });
+    if (medsRes.ok) {
+      const panadol = medsRes.data.items.find((m) => m.id === "m-MED001");
+      const surbex = medsRes.data.items.find((m) => m.id === "m-MED015");
+      expect(panadol?.stockOnHand).toBe(500); // unchanged — no partial deduction
+      expect(surbex?.stockOnHand).toBe(1); // unchanged
+    }
+  });
+
+  it("a retry with the same idempotency key returns the original bill and never double-deducts stock", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const key = crypto.randomUUID();
+    const first = await mockAdapter.createWalkinBill({
+      customerName: "Retry Customer",
+      discountPercent: 0,
+      idempotencyKey: key,
+      lines: [{ kind: "stock", medicineId: "m-MED001", quantity: 2, isPack: false }],
+    });
+    expect(first.ok).toBe(true);
+    const second = await mockAdapter.createWalkinBill({
+      customerName: "Retry Customer",
+      discountPercent: 0,
+      idempotencyKey: key,
+      lines: [{ kind: "stock", medicineId: "m-MED001", quantity: 2, isPack: false }],
+    });
+    expect(second.ok).toBe(true);
+    if (first.ok && second.ok) {
+      expect(second.data.bill.id).toBe(first.data.bill.id);
+      expect(second.data.bill.walkinBillCode).toBe(first.data.bill.walkinBillCode);
+    }
+    const medsRes = await mockAdapter.getMedicinesList({ pageSize: 50 });
+    if (medsRes.ok) {
+      const panadol = medsRes.data.items.find((m) => m.id === "m-MED001");
+      expect(panadol?.stockOnHand).toBe(498); // deducted exactly once (500 - 2)
+    }
+  });
+
+  it("never schedules a WhatsApp reminder for a walk-in bill", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    await mockAdapter.createWalkinBill({
+      customerName: "No Reminder Customer",
+      customerPhone: "0300-9998888",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "test", testId: "t-TEST001", quantity: 1 }],
+    });
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    const remindersRes = await mockAdapter.getWhatsappReminders({}, { pageSize: 50 });
+    if (remindersRes.ok) expect(remindersRes.data.items).toHaveLength(0);
+  });
+
+  it("void (admin-only): reverses stock, marks voided, rejects a second void, excludes from revenue, pharmacy cannot void", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const created = await mockAdapter.createWalkinBill({
+      customerName: "Void Test Customer",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "stock", medicineId: "m-MED002", quantity: 3, isPack: false }],
+    });
+    if (!created.ok) throw new Error("expected ok");
+    const billId = created.data.bill.id;
+
+    const pharmacyVoidAttempt = await mockAdapter.voidWalkinBill(billId, "trying as pharmacy");
+    expect(pharmacyVoidAttempt.ok).toBe(false);
+    if (!pharmacyVoidAttempt.ok) expect(pharmacyVoidAttempt.code).toBe("FORBIDDEN");
+
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+
+    const shortReason = await mockAdapter.voidWalkinBill(billId, "bad");
+    expect(shortReason.ok).toBe(false);
+    if (!shortReason.ok) expect(shortReason.code).toBe("VALIDATION_ERROR");
+
+    const voided = await mockAdapter.voidWalkinBill(billId, "customer returned the medicine");
+    expect(voided.ok).toBe(true);
+    if (voided.ok) expect(voided.data.status).toBe("voided");
+
+    const medsRes = await mockAdapter.getMedicinesList({ pageSize: 50 });
+    if (medsRes.ok) {
+      const med = medsRes.data.items.find((m) => m.id === "m-MED002");
+      expect(med?.stockOnHand).toBe(200); // restored to original (200 - 3 + 3)
+    }
+
+    const secondVoid = await mockAdapter.voidWalkinBill(billId, "trying again");
+    expect(secondVoid.ok).toBe(false);
+    if (!secondVoid.ok) expect(secondVoid.code).toBe("BILL_ALREADY_VOIDED");
+  });
+
+  it("listWalkinBills search matches by W-code and by customer name, case-insensitively", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const created = await mockAdapter.createWalkinBill({
+      customerName: "Searchable Customer Name",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "test", testId: "t-TEST001", quantity: 1 }],
+    });
+    if (!created.ok) throw new Error("expected ok");
+
+    const byCode = await mockAdapter.listWalkinBills({ search: created.data.bill.walkinBillCode.toLowerCase() }, { pageSize: 10 });
+    if (byCode.ok) expect(byCode.data.items.some((b) => b.id === created.data.bill.id)).toBe(true);
+
+    const byName = await mockAdapter.listWalkinBills({ search: "searchable customer" }, { pageSize: 10 });
+    if (byName.ok) expect(byName.data.items.some((b) => b.id === created.data.bill.id)).toBe(true);
+  });
+
+  // Addendum 15, item 3: test-line pricing — master price, override, null
+  // master price rejected without an override, null master price accepted
+  // WITH an override.
+  it("test line with no override uses the test's master price", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const res = await mockAdapter.createWalkinBill({
+      customerName: "Master Price Customer",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "test", testId: "t-TEST001", quantity: 1 }], // CBC, master price 800
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.data.items[0].unitPrice).toBe(800);
+  });
+
+  it("test line with an override uses the override, not the master price", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const res = await mockAdapter.createWalkinBill({
+      customerName: "Override Price Customer",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "test", testId: "t-TEST001", quantity: 1, unitPrice: 700 }],
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.data.items[0].unitPrice).toBe(700);
+  });
+
+  it("a test with a NULL master price and no override is rejected with the exact message", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const res = await mockAdapter.createWalkinBill({
+      customerName: "No Price Customer",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "test", testId: "t-TEST015", quantity: 1 }], // COVID-19 PCR, pricePerTest: null
+    });
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.code).toBe("VALIDATION_ERROR");
+      expect(res.message).toContain("This test has no price set. Ask the admin to set it, or enter a price.");
+    }
+  });
+
+  it("a test with a NULL master price IS accepted when an override is sent", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const res = await mockAdapter.createWalkinBill({
+      customerName: "No Price But Override Customer",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "test", testId: "t-TEST015", quantity: 1, unitPrice: 1200 }],
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.data.items[0].unitPrice).toBe(1200);
+  });
+
+  // Addendum 15, item 4: idempotency key NULL rejection + full audit shape.
+  it("rejects an empty idempotency key", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const res = await mockAdapter.createWalkinBill({
+      customerName: "Empty Key Customer",
+      discountPercent: 0,
+      idempotencyKey: "",
+      lines: [{ kind: "test", testId: "t-TEST001", quantity: 1 }],
+    });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("audit_log entry for walkin_bill_created carries the full required key set", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const res = await mockAdapter.createWalkinBill({
+      customerName: "Audit Check Customer",
+      discountPercent: 10,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [
+        { kind: "service", serviceId: null, lineName: "Audit Line 1", unitPrice: 100, quantity: 2 },
+        { kind: "service", serviceId: null, lineName: "Audit Line 2", unitPrice: 50, quantity: 1 },
+      ],
+    });
+    expect(res.ok).toBe(true);
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    const auditRes = await mockAdapter.getAuditLog({}, { pageSize: 50 });
+    if (auditRes.ok && res.ok) {
+      const entry = auditRes.data.items.find((a) => a.action === "walkin_bill_created" && a.entityId === res.data.bill.id);
+      expect(entry).toBeTruthy();
+      const details = entry?.details as Record<string, unknown>;
+      expect(details.walkinBillCode).toBe(res.data.bill.walkinBillCode);
+      expect(details.customerName).toBe("Audit Check Customer");
+      expect(details.lineCount).toBe(2);
+      expect(details.walkinSubtotal).toBe(250);
+      expect(details.discountPercent).toBe(10);
+      expect(details.discountAmount).toBe(25);
+      expect(details.total).toBe(225);
+    }
+  });
+
+  // Addendum 15, item 5: revenue separation — creating/voiding a walk-in bill
+  // never touches visit revenue/counts; voiding removes it from the walk-in
+  // total specifically while it remains listed as VOIDED.
+  it("creating a walk-in bill does not change visit revenue or visit counts in the sales report", async () => {
+    await signIn("admin", "admin123");
+    const before = await mockAdapter.getSalesReport({ fromDate: "2000-01-01", toDate: "2100-01-01", groupBy: "day" });
+    await mockAdapter.signOut();
+    await signIn("pharmacy", "pharmacy123");
+    await mockAdapter.createWalkinBill({
+      customerName: "Revenue Isolation Customer",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "service", serviceId: null, lineName: "Revenue Isolation Line", unitPrice: 777, quantity: 1 }],
+    });
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    const after = await mockAdapter.getSalesReport({ fromDate: "2000-01-01", toDate: "2100-01-01", groupBy: "day" });
+    if (before.ok && after.ok) {
+      expect(after.data.totals.visitCount).toBe(before.data.totals.visitCount);
+      expect(after.data.totals.medicineTotal).toBe(before.data.totals.medicineTotal);
+      expect(after.data.totals.receptionTotal).toBe(before.data.totals.receptionTotal);
+      expect(after.data.totals.grandTotal).toBe(before.data.totals.grandTotal);
+      expect(after.data.totals.walkinTotal).toBe(before.data.totals.walkinTotal + 777);
+    }
+  });
+
+  it("voiding a walk-in bill removes it from the walk-in total specifically while it stays listed as VOIDED", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const created = await mockAdapter.createWalkinBill({
+      customerName: "Void Revenue Customer",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "service", serviceId: null, lineName: "Void Revenue Line", unitPrice: 555, quantity: 1 }],
+    });
+    if (!created.ok) throw new Error("expected ok");
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+
+    const beforeVoid = await mockAdapter.getSalesReport({ fromDate: "2000-01-01", toDate: "2100-01-01", groupBy: "day" });
+    await mockAdapter.voidWalkinBill(created.data.bill.id, "revenue isolation test void");
+    const afterVoid = await mockAdapter.getSalesReport({ fromDate: "2000-01-01", toDate: "2100-01-01", groupBy: "day" });
+    if (beforeVoid.ok && afterVoid.ok) {
+      expect(afterVoid.data.totals.walkinTotal).toBe(beforeVoid.data.totals.walkinTotal - 555);
+    }
+
+    const list = await mockAdapter.listWalkinBills({ search: created.data.bill.walkinBillCode }, { pageSize: 10 });
+    if (list.ok) {
+      const found = list.data.items.find((b) => b.id === created.data.bill.id);
+      expect(found?.status).toBe("voided");
+    }
+  });
+});
+
+describe("pending (partial) payments ledger (Addendum 17, Part A)", () => {
+  it("finalizeCharges: default (full) payment leaves pending 0, a partial amount leaves the remainder pending", async () => {
+    const visitId = await createPrescribedVisit(["t-TEST001"]); // consultation 1200 + CBC 800 = 2000
+    await signIn("reception", "reception123");
+
+    const partial = await mockAdapter.finalizeCharges(visitId, 1500);
+    expect(partial.ok).toBe(true);
+    if (partial.ok) {
+      expect(partial.data.charges.total).toBe(2000);
+      expect(partial.data.charges.amountReceived).toBe(1500);
+      expect(partial.data.charges.pending).toBe(500);
+    }
+
+    const visitRes = await mockAdapter.getVisit(visitId);
+    if (!visitRes.ok) throw new Error("expected ok");
+    const balanceRes = await mockAdapter.getBalance({ patientId: visitRes.data.patientId });
+    expect(balanceRes.ok).toBe(true);
+    if (balanceRes.ok) {
+      const chargesRow = balanceRes.data.find((r) => r.scope === "charges");
+      expect(chargesRow?.balance).toBe(500);
+    }
+  });
+
+  it("finalizeCharges: omitting amountReceived defaults to full payment, pending 0", async () => {
+    const visitId = await createPrescribedVisit([]); // consultation only, 1200
+    await signIn("reception", "reception123");
+    const res = await mockAdapter.finalizeCharges(visitId);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.charges.amountReceived).toBe(1200);
+      expect(res.data.charges.pending).toBe(0);
+    }
+  });
+
+  it("finalizeCharges rejects a received amount greater than the total", async () => {
+    const visitId = await createPrescribedVisit([]);
+    await signIn("reception", "reception123");
+    const res = await mockAdapter.finalizeCharges(visitId, 99999);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("doctor is FORBIDDEN from getBalance/receivePendingPayment/writeOffPending", async () => {
+    const visitId = await createPrescribedVisit([]);
+    await signIn("reception", "reception123");
+    await mockAdapter.finalizeCharges(visitId, 0);
+    const visitRes = await mockAdapter.getVisit(visitId);
+    if (!visitRes.ok) throw new Error("expected ok");
+    const patientId = visitRes.data.patientId;
+    await mockAdapter.signOut();
+
+    await signIn("doctor1", "doctor123");
+    const balanceRes = await mockAdapter.getBalance({ patientId });
+    expect(balanceRes.ok).toBe(false);
+    if (!balanceRes.ok) expect(balanceRes.code).toBe("FORBIDDEN");
+
+    const receiveRes = await mockAdapter.receivePendingPayment({ scope: "charges", amount: 10, idempotencyKey: crypto.randomUUID(), identity: { patientId } });
+    expect(receiveRes.ok).toBe(false);
+    if (!receiveRes.ok) expect(receiveRes.code).toBe("FORBIDDEN");
+
+    const writeOffRes = await mockAdapter.writeOffPending({ scope: "charges", amount: 10, reason: "test write-off", identity: { patientId } });
+    expect(writeOffRes.ok).toBe(false);
+    if (!writeOffRes.ok) expect(writeOffRes.code).toBe("FORBIDDEN");
+  });
+
+  it("pharmacy's getBalance never surfaces the charges scope; reception cannot receive against medicine", async () => {
+    const visitId = await createPrescribedVisit([]);
+    await signIn("reception", "reception123");
+    await mockAdapter.finalizeCharges(visitId, 0); // leaves 1200 pending on charges
+    const visitRes = await mockAdapter.getVisit(visitId);
+    if (!visitRes.ok) throw new Error("expected ok");
+    const patientId = visitRes.data.patientId;
+
+    const receiveMedicine = await mockAdapter.receivePendingPayment({ scope: "medicine", amount: 10, idempotencyKey: crypto.randomUUID(), identity: { patientId } });
+    expect(receiveMedicine.ok).toBe(false);
+    if (!receiveMedicine.ok) expect(receiveMedicine.code).toBe("FORBIDDEN");
+    await mockAdapter.signOut();
+
+    await signIn("pharmacy", "pharmacy123");
+    const pharmacyBalance = await mockAdapter.getBalance({ patientId });
+    expect(pharmacyBalance.ok).toBe(true);
+    if (pharmacyBalance.ok) {
+      expect(pharmacyBalance.data.find((r) => r.scope === "charges")).toBeUndefined();
+    }
+  });
+
+  it("receivePendingPayment settles a balance, is idempotent on retry, and rejects overpay", async () => {
+    const visitId = await createPrescribedVisit([]); // 1200 consultation
+    await signIn("reception", "reception123");
+    await mockAdapter.finalizeCharges(visitId, 700); // 500 pending
+    const visitRes = await mockAdapter.getVisit(visitId);
+    if (!visitRes.ok) throw new Error("expected ok");
+    const patientId = visitRes.data.patientId;
+
+    const key = crypto.randomUUID();
+    const receive1 = await mockAdapter.receivePendingPayment({ scope: "charges", amount: 500, idempotencyKey: key, identity: { patientId } });
+    expect(receive1.ok).toBe(true);
+    if (receive1.ok) expect(receive1.data.newBalance).toBe(0);
+
+    const retry = await mockAdapter.receivePendingPayment({ scope: "charges", amount: 500, idempotencyKey: key, identity: { patientId } });
+    expect(retry.ok).toBe(true);
+    if (retry.ok && receive1.ok) expect(retry.data.entryId).toBe(receive1.data.entryId);
+
+    const overpay = await mockAdapter.receivePendingPayment({ scope: "charges", amount: 1, idempotencyKey: crypto.randomUUID(), identity: { patientId } });
+    expect(overpay.ok).toBe(false);
+    if (!overpay.ok) expect(overpay.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("writeOffPending is admin-only and brings the balance to 0 without re-adding it", async () => {
+    const visitId = await createPrescribedVisit([]);
+    await signIn("reception", "reception123");
+    await mockAdapter.finalizeCharges(visitId, 0); // full 1200 pending
+    const visitRes = await mockAdapter.getVisit(visitId);
+    if (!visitRes.ok) throw new Error("expected ok");
+    const patientId = visitRes.data.patientId;
+
+    const forbidden = await mockAdapter.writeOffPending({ scope: "charges", amount: 1200, reason: "disputed", identity: { patientId } });
+    expect(forbidden.ok).toBe(false);
+    if (!forbidden.ok) expect(forbidden.code).toBe("FORBIDDEN");
+    await mockAdapter.signOut();
+
+    await signIn("admin", "admin123");
+    const tooShort = await mockAdapter.writeOffPending({ scope: "charges", amount: 1200, reason: "bad", identity: { patientId } });
+    expect(tooShort.ok).toBe(false);
+    if (!tooShort.ok) expect(tooShort.code).toBe("VALIDATION_ERROR");
+
+    const writeOff = await mockAdapter.writeOffPending({ scope: "charges", amount: 1200, reason: "patient disputed, written off", identity: { patientId } });
+    expect(writeOff.ok).toBe(true);
+    if (writeOff.ok) expect(writeOff.data.newBalance).toBe(0);
+
+    const balanceRes = await mockAdapter.getBalance({ patientId });
+    if (balanceRes.ok) {
+      const chargesRow = balanceRes.data.find((r) => r.scope === "charges");
+      expect(chargesRow?.balance ?? 0).toBe(0);
+    }
+  });
+
+  it("walk-in: a pending balance without a phone is rejected; with a phone it's tracked and settleable", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const noPhone = await mockAdapter.createWalkinBill({
+      customerName: "No Phone Partial",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "service", serviceId: null, lineName: "Dressing", unitPrice: 500, quantity: 1 }],
+      amountReceived: 200,
+    });
+    expect(noPhone.ok).toBe(false);
+    if (!noPhone.ok) expect(noPhone.code).toBe("VALIDATION_ERROR");
+
+    const key = crypto.randomUUID();
+    const withPhone = await mockAdapter.createWalkinBill({
+      customerName: "Phone Partial Customer",
+      customerPhone: "0309-7654321",
+      discountPercent: 0,
+      idempotencyKey: key,
+      lines: [{ kind: "service", serviceId: null, lineName: "Dressing", unitPrice: 500, quantity: 1 }],
+      amountReceived: 200,
+    });
+    expect(withPhone.ok).toBe(true);
+    if (withPhone.ok) {
+      expect(withPhone.data.bill.amountReceived).toBe(200);
+      expect(withPhone.data.bill.pending).toBe(300);
+    }
+
+    const balanceRes = await mockAdapter.getBalance({ customerPhone: "0309-7654321" });
+    expect(balanceRes.ok).toBe(true);
+    if (balanceRes.ok) {
+      const walkinRow = balanceRes.data.find((r) => r.scope === "walkin");
+      expect(walkinRow?.balance).toBe(300);
+    }
+
+    const settle = await mockAdapter.receivePendingPayment({ scope: "walkin", amount: 300, idempotencyKey: crypto.randomUUID(), identity: { customerPhone: "0309-7654321" } });
+    expect(settle.ok).toBe(true);
+    if (settle.ok) expect(settle.data.newBalance).toBe(0);
+  });
+
+  it("voiding a walk-in bill with an outstanding balance auto-writes-off the remainder", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const created = await mockAdapter.createWalkinBill({
+      customerName: "Void Phone Customer",
+      customerPhone: "0333-1112222",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "service", serviceId: null, lineName: "Dressing", unitPrice: 800, quantity: 1 }],
+      amountReceived: 200,
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const beforeVoid = await mockAdapter.getBalance({ customerPhone: "0333-1112222" });
+    if (beforeVoid.ok) expect(beforeVoid.data.find((r) => r.scope === "walkin")?.balance).toBe(600);
+
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    await mockAdapter.voidWalkinBill(created.data.bill.id, "customer disputed charge");
+
+    const afterVoid = await mockAdapter.getBalance({ customerPhone: "0333-1112222" });
+    if (afterVoid.ok) {
+      const walkinRow = afterVoid.data.find((r) => r.scope === "walkin");
+      expect(walkinRow?.balance ?? 0).toBe(0);
+    }
+  });
+
+  it("dispenseVisit: a partial payment leaves the medicine balance pending and settling it brings it to 0", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const queue = await mockAdapter.getPharmacyQueue();
+    if (!queue.ok) throw new Error("expected ok");
+    const visit = queue.data.find((v) => v.medicines.length > 0)!;
+    const line = visit.medicines[0];
+
+    const result = await mockAdapter.dispenseVisit(visit.id, [{ visitMedicineId: line.id, quantity: line.quantity, isPack: line.isPack }], [], 0, 0);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.bill.amountReceived).toBe(0);
+    expect(result.data.bill.pending).toBe(result.data.bill.medicineTotal);
+
+    const balanceRes = await mockAdapter.getBalance({ patientId: visit.patientId });
+    if (balanceRes.ok) {
+      const medicineRow = balanceRes.data.find((r) => r.scope === "medicine");
+      expect(medicineRow?.balance).toBe(result.data.bill.medicineTotal);
+    }
+
+    const settle = await mockAdapter.receivePendingPayment({
+      scope: "medicine",
+      amount: result.data.bill.medicineTotal,
+      idempotencyKey: crypto.randomUUID(),
+      identity: { patientId: visit.patientId },
+    });
+    expect(settle.ok).toBe(true);
+    if (settle.ok) expect(settle.data.newBalance).toBe(0);
+  });
+
+  it("Addendum 22, item 5: getBill's pending/amountReceived reflect this visit's own ledger rows at billing time, not the patient's current live balance; reception gets undefined, not FORBIDDEN", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const queue = await mockAdapter.getPharmacyQueue();
+    if (!queue.ok) throw new Error("expected ok");
+    const olderVisit = queue.data.find((v) => v.medicines.length > 0)!;
+    const olderLine = olderVisit.medicines[0];
+    const olderDispense = await mockAdapter.dispenseVisit(
+      olderVisit.id,
+      [{ visitMedicineId: olderLine.id, quantity: olderLine.quantity, isPack: olderLine.isPack }],
+      [],
+      0,
+      20, // partial payment — leaves this older visit's own pending at (medicineTotal - 20)
+    );
+    expect(olderDispense.ok).toBe(true);
+    if (!olderDispense.ok) return;
+    const olderExpectedPending = olderDispense.data.bill.medicineTotal - 20;
+
+    // A newer visit for the same patient settles the OLDER visit's pending
+    // medicine balance via the patient-id-free, visit-scoped RPC — this
+    // payment carries no visitId on its ledger row (Addendum 22 Fix A).
+    await signIn("reception", "reception123");
+    expect(olderVisit.doctorId).not.toBeNull();
+    const newVisitRes = await mockAdapter.createVisitForPatient(olderVisit.patientId, olderVisit.doctorId!, 100);
+    expect(newVisitRes.ok).toBe(true);
+    if (!newVisitRes.ok) return;
+    const newVisitId = newVisitRes.data.id;
+
+    await signIn(olderVisit.doctorId === "u-doctor1" ? "doctor1" : "doctor2", "doctor123");
+    await mockAdapter.startConsultation(newVisitId);
+    await mockAdapter.finishVisit(newVisitId, { vitals: {}, symptomIds: [], diagnosisIds: [], testIds: [], medicines: [] });
+
+    await signIn("pharmacy", "pharmacy123");
+    const payOld = await mockAdapter.receiveMedicinePaymentForVisit({ visitId: newVisitId, amount: olderExpectedPending, idempotencyKey: crypto.randomUUID() });
+    expect(payOld.ok).toBe(true);
+
+    // The OLDER visit's own getBill figures are UNCHANGED by that payment —
+    // they're a billing-time snapshot of its own ledger rows, never
+    // negative, never retroactively updated by a visit_id-NULL payment.
+    const olderBillAfter = await mockAdapter.getBill(olderVisit.id);
+    expect(olderBillAfter.ok).toBe(true);
+    if (olderBillAfter.ok && olderBillAfter.data) {
+      expect(olderBillAfter.data.pending).toBe(olderExpectedPending);
+      expect(olderBillAfter.data.amountReceived).toBe(20);
+      expect(olderBillAfter.data.pending).toBeGreaterThanOrEqual(0);
+    }
+
+    // The patient's live overall medicine balance DOES reflect the payment.
+    const liveBalance = await mockAdapter.getBalance({ patientId: olderVisit.patientId });
+    expect(liveBalance.ok).toBe(true);
+    if (liveBalance.ok) {
+      const medicineRow = liveBalance.data.find((r) => r.scope === "medicine");
+      expect(medicineRow?.balance).toBe(0);
+    }
+
+    // Reception reading the same bill gets amountReceived/pending as
+    // undefined, not a FORBIDDEN failure — get_visit_ledger_summary's
+    // medicine scope is pharmacy/admin only.
+    await signIn("reception", "reception123");
+    const asReception = await mockAdapter.getBill(olderVisit.id);
+    expect(asReception.ok).toBe(true);
+    if (asReception.ok && asReception.data) {
+      expect(asReception.data.amountReceived).toBeUndefined();
+      expect(asReception.data.pending).toBeUndefined();
+    }
+  });
+});
+
+describe("Addendum 20, item 1: fractional (2-decimal) amounts", () => {
+  it("finalizeCharges accepts a fractional total with default (null) received", async () => {
+    const visitId = await createPrescribedVisit([]); // consultation only, 1200 — override with a fractional amount via saveVisitCharges
+    await signIn("reception", "reception123");
+    const charges = await mockAdapter.getVisitCharges(visitId);
+    if (!charges.ok) throw new Error("expected ok");
+    const consultationLine = charges.data.lines.find((l) => l.lineType === "consultation")!;
+    await mockAdapter.saveVisitCharges(visitId, [{ id: consultationLine.id, lineType: "consultation", description: "Consultation", amount: 139.5, testId: null, customText: null }]);
+
+    const res = await mockAdapter.finalizeCharges(visitId);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.charges.total).toBe(139.5);
+      expect(res.data.charges.amountReceived).toBe(139.5);
+      expect(res.data.charges.pending).toBe(0);
+    }
+  });
+
+  it("finalizeCharges accepts a partial fractional received amount (paise)", async () => {
+    const visitId = await createPrescribedVisit([]);
+    await signIn("reception", "reception123");
+    const charges = await mockAdapter.getVisitCharges(visitId);
+    if (!charges.ok) throw new Error("expected ok");
+    const consultationLine = charges.data.lines.find((l) => l.lineType === "consultation")!;
+    await mockAdapter.saveVisitCharges(visitId, [{ id: consultationLine.id, lineType: "consultation", description: "Consultation", amount: 139.5, testId: null, customText: null }]);
+
+    const res = await mockAdapter.finalizeCharges(visitId, 100.25);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.charges.amountReceived).toBe(100.25);
+      expect(res.data.charges.pending).toBe(39.25);
+    }
+  });
+
+  it("dispenseVisit: 3 x 2.5 with a 10% discount produces a fractional medicine total, accepted without rejection", async () => {
+    const visitId = await createPrescribedVisit([]);
+    await signIn("reception", "reception123");
+    await mockAdapter.finalizeCharges(visitId, 0);
+    await mockAdapter.signOut();
+
+    await signIn("pharmacy", "pharmacy123");
+    const medicines = await mockAdapter.getMedicinesList();
+    if (!medicines.ok) throw new Error("expected ok");
+    const addedMed = medicines.data.items.find((m) => m.pricePerUnit === 2.5) ?? medicines.data.items[0];
+    const res = await mockAdapter.dispenseVisit(visitId, [], [{ medicineId: addedMed.id, quantity: 3, isPack: false }], 10);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      // 3 x pricePerUnit, less 10% — a genuinely fractional total, rounded to 2dp.
+      const expected = Math.round(3 * addedMed.pricePerUnit * 0.9 * 100) / 100;
+      expect(res.data.bill.medicineTotal).toBe(expected);
+    }
+  });
+
+  it("createWalkinBill accepts a fractional pack-price-derived unit price and a fractional partial received amount", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const res = await mockAdapter.createWalkinBill({
+      customerName: "Fractional Walkin",
+      customerPhone: "0345-1234567",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "service", serviceId: null, lineName: "Dressing", unitPrice: 100.75, quantity: 1 }],
+      amountReceived: 50.25,
+    });
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.bill.grandTotal).toBe(100.75);
+      expect(res.data.bill.pending).toBe(50.5);
+    }
+  });
+
+  it("receivePendingPayment and writeOffPending accept paise amounts", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const bill = await mockAdapter.createWalkinBill({
+      customerName: "Paise Settle Customer",
+      customerPhone: "0346-1234567",
+      discountPercent: 0,
+      idempotencyKey: crypto.randomUUID(),
+      lines: [{ kind: "service", serviceId: null, lineName: "Dressing", unitPrice: 100.75, quantity: 1 }],
+      amountReceived: 50.25,
+    });
+    if (!bill.ok) throw new Error("expected ok");
+
+    const settle = await mockAdapter.receivePendingPayment({ scope: "walkin", amount: 30.25, idempotencyKey: crypto.randomUUID(), identity: { customerPhone: "0346-1234567" } });
+    expect(settle.ok).toBe(true);
+    if (settle.ok) expect(settle.data.newBalance).toBe(20.25);
+    await mockAdapter.signOut();
+
+    await signIn("admin", "admin123");
+    const writeOff = await mockAdapter.writeOffPending({ scope: "walkin", amount: 20.25, reason: "paise write-off test", identity: { customerPhone: "0346-1234567" } });
+    expect(writeOff.ok).toBe(true);
+    if (writeOff.ok) expect(writeOff.data.newBalance).toBe(0);
+  });
+});
+
+describe("Addendum 20, item 2: finalize_charges re-finalize does not double-count", () => {
+  async function newChargesVisitAt(consultationFee: number) {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000008");
+    if (!patients.ok) throw new Error("expected ok");
+    const patient = patients.data.items[0];
+    const doctors = await mockAdapter.getActiveDoctors();
+    if (!doctors.ok) throw new Error("expected ok");
+    const doctorId = doctors.data[0].id;
+    const visitRes = await mockAdapter.createVisitForPatient(patient.id, doctorId, consultationFee);
+    if (!visitRes.ok) throw new Error("expected ok: " + visitRes.message);
+    const visitId = visitRes.data.id;
+    await mockAdapter.signOut();
+    await signIn(doctorId === "u-doctor1" ? "doctor1" : "doctor2", "doctor123");
+    await mockAdapter.startConsultation(visitId);
+    await mockAdapter.finishVisit(visitId, { symptomIds: [], diagnosisIds: [], testIds: [], medicines: [] });
+    await mockAdapter.signOut();
+    await signIn("reception", "reception123");
+    return { visitId, patientId: patient.id };
+  }
+  async function chargesBalance(patientId: string) {
+    const res = await mockAdapter.getBalance({ patientId });
+    if (!res.ok) throw new Error("expected ok");
+    return res.data.find((r) => r.scope === "charges")?.balance ?? 0;
+  }
+  async function revise(visitId: string, reason: string, newAmount: number) {
+    await mockAdapter.reopenCharges(visitId, reason);
+    const charges = await mockAdapter.getVisitCharges(visitId);
+    if (!charges.ok) throw new Error("expected ok");
+    const consultationLine = charges.data.lines.find((l) => l.lineType === "consultation")!;
+    await mockAdapter.saveVisitCharges(visitId, [{ id: consultationLine.id, lineType: "consultation", description: "Consultation", amount: newAmount, testId: null, customText: null }]);
+  }
+
+  it("(a) 500, received 300, reopen, re-finalize at the SAME total with 0 additional: balance stays 200", async () => {
+    const { visitId, patientId } = await newChargesVisitAt(500);
+    await mockAdapter.finalizeCharges(visitId, 300);
+    expect(await chargesBalance(patientId)).toBe(200);
+    await mockAdapter.reopenCharges(visitId, "revisit");
+    await mockAdapter.finalizeCharges(visitId, 0);
+    expect(await chargesBalance(patientId)).toBe(200);
+  });
+
+  it("(b) 500 paid in full, revised to 600: balance 100 unless received", async () => {
+    const { visitId, patientId } = await newChargesVisitAt(500);
+    await mockAdapter.finalizeCharges(visitId);
+    expect(await chargesBalance(patientId)).toBe(0);
+    await revise(visitId, "price revision", 600);
+    await mockAdapter.finalizeCharges(visitId, 0);
+    expect(await chargesBalance(patientId)).toBe(100);
+  });
+
+  it("(b) 500 paid in full, revised to 600, the full 100 delta received: balance 0", async () => {
+    const { visitId, patientId } = await newChargesVisitAt(500);
+    await mockAdapter.finalizeCharges(visitId);
+    await revise(visitId, "price revision", 600);
+    await mockAdapter.finalizeCharges(visitId, 100);
+    expect(await chargesBalance(patientId)).toBe(0);
+  });
+
+  it("(c) 500 paid in full, revised to 400: rejected, nothing changes", async () => {
+    const { visitId, patientId } = await newChargesVisitAt(500);
+    await mockAdapter.finalizeCharges(visitId);
+    await revise(visitId, "price revision down", 400);
+    const res = await mockAdapter.finalizeCharges(visitId);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("VALIDATION_ERROR");
+    expect(await chargesBalance(patientId)).toBe(0);
+  });
+
+  it("(d) 500 with 300 paid, revised to 450: balance 150", async () => {
+    const { visitId, patientId } = await newChargesVisitAt(500);
+    await mockAdapter.finalizeCharges(visitId, 300);
+    expect(await chargesBalance(patientId)).toBe(200);
+    await revise(visitId, "reduce slightly", 450);
+    await mockAdapter.finalizeCharges(visitId, 0);
+    expect(await chargesBalance(patientId)).toBe(150);
+  });
+
+  it("(e) calling finalize twice without a reopen is still a no-op", async () => {
+    const { visitId, patientId } = await newChargesVisitAt(500);
+    await mockAdapter.finalizeCharges(visitId, 300);
+    expect(await chargesBalance(patientId)).toBe(200);
+    await mockAdapter.finalizeCharges(visitId);
+    expect(await chargesBalance(patientId)).toBe(200);
+  });
+});
+
+describe("Addendum 20b: finalize_charges double-write-off and cross-visit reduction bugs", () => {
+  async function newChargesVisitAt(consultationFee: number) {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000008");
+    if (!patients.ok) throw new Error("expected ok");
+    const patient = patients.data.items[0];
+    const doctors = await mockAdapter.getActiveDoctors();
+    if (!doctors.ok) throw new Error("expected ok");
+    const doctorId = doctors.data[0].id;
+    const visitRes = await mockAdapter.createVisitForPatient(patient.id, doctorId, consultationFee);
+    if (!visitRes.ok) throw new Error("expected ok: " + visitRes.message);
+    const visitId = visitRes.data.id;
+    await mockAdapter.signOut();
+    await signIn(doctorId === "u-doctor1" ? "doctor1" : "doctor2", "doctor123");
+    await mockAdapter.startConsultation(visitId);
+    await mockAdapter.finishVisit(visitId, { symptomIds: [], diagnosisIds: [], testIds: [], medicines: [] });
+    await mockAdapter.signOut();
+    await signIn("reception", "reception123");
+    return { visitId, patientId: patient.id };
+  }
+  async function chargesBalance(patientId: string) {
+    const res = await mockAdapter.getBalance({ patientId });
+    if (!res.ok) throw new Error("expected ok");
+    return res.data.find((r) => r.scope === "charges")?.balance ?? 0;
+  }
+  async function revise(visitId: string, reason: string, newAmount: number) {
+    await mockAdapter.reopenCharges(visitId, reason);
+    const charges = await mockAdapter.getVisitCharges(visitId);
+    if (!charges.ok) throw new Error("expected ok");
+    const consultationLine = charges.data.lines.find((l) => l.lineType === "consultation")!;
+    await mockAdapter.saveVisitCharges(visitId, [{ id: consultationLine.id, lineType: "consultation", description: "Consultation", amount: newAmount, testId: null, customText: null }]);
+  }
+
+  it("(a) bug 1: re-finalizing again at the same reduced total does not write a second write-off", async () => {
+    const { visitId, patientId } = await newChargesVisitAt(500);
+    await mockAdapter.finalizeCharges(visitId, 300);
+    await revise(visitId, "reduce to 450", 450);
+    await mockAdapter.finalizeCharges(visitId, 0);
+    expect(await chargesBalance(patientId)).toBe(150);
+
+    // Re-finalize again with no reopen and no change: must stay a no-op at 150,
+    // not recompute the same negative delta and write a second write-off.
+    await mockAdapter.finalizeCharges(visitId);
+    expect(await chargesBalance(patientId)).toBe(150);
+
+    // Even after an explicit reopen with no actual amount change, re-finalizing
+    // at the SAME (already-reduced) total must still leave balance at 150.
+    await mockAdapter.reopenCharges(visitId, "reopen with no change");
+    await mockAdapter.finalizeCharges(visitId);
+    expect(await chargesBalance(patientId)).toBe(150);
+  });
+
+  it("(c) bug 2: a reduction is rejected using THIS visit's own unpaid amount, not the patient's balance from an unrelated visit", async () => {
+    // The OTHER visit (vId2) must be created, finalized, and dispensed FIRST —
+    // the system allows at most one open (non-dispensed/non-cancelled) visit
+    // per patient, and vId2's own reopenability is never needed again.
+    const { visitId: vId2, patientId } = await newChargesVisitAt(500);
+    await mockAdapter.finalizeCharges(vId2, 300); // 500 due, 300 paid -> 200 pending on vId2
+    expect(await chargesBalance(patientId)).toBe(200);
+    await mockAdapter.signOut();
+    await signIn("pharmacy", "pharmacy123");
+    const dispenseRes = await mockAdapter.dispenseVisit(vId2, []);
+    if (!dispenseRes.ok) throw new Error("expected ok: " + dispenseRes.message);
+    await mockAdapter.signOut();
+    await signIn("reception", "reception123");
+
+    // Now a second visit (vId) for the SAME patient, paid in full — its own
+    // unpaid amount is 0, even though the patient's overall balance is still
+    // 200 (entirely from the unrelated, already-dispensed vId2).
+    const doctors = await mockAdapter.getActiveDoctors();
+    if (!doctors.ok) throw new Error("expected ok");
+    const visitRes = await mockAdapter.createVisitForPatient(patientId, doctors.data[0].id, 500);
+    if (!visitRes.ok) throw new Error("expected ok: " + visitRes.message);
+    const vId = visitRes.data.id;
+    await mockAdapter.signOut();
+    await signIn(doctors.data[0].id === "u-doctor1" ? "doctor1" : "doctor2", "doctor123");
+    await mockAdapter.startConsultation(vId);
+    await mockAdapter.finishVisit(vId, { symptomIds: [], diagnosisIds: [], testIds: [], medicines: [] });
+    await mockAdapter.signOut();
+    await signIn("reception", "reception123");
+    await mockAdapter.finalizeCharges(vId);
+    expect(await chargesBalance(patientId)).toBe(200); // unchanged: only vId2's own pending
+
+    await revise(vId, "attempted reduction using the other visit's balance", 400);
+    const res = await mockAdapter.finalizeCharges(vId);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("VALIDATION_ERROR");
+    expect(await chargesBalance(patientId)).toBe(200); // unchanged by the rejected attempt
+  });
+});
+
+describe("patient history for doctors (Addendum 17, Part B)", () => {
+  it("any doctor can read another doctor's finished visit; an in-progress visit never appears; no money fields leak; reception/pharmacy are FORBIDDEN", async () => {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000009");
+    if (!patients.ok) throw new Error("expected ok");
+    const patient = patients.data.items[0];
+    const visitRes = await mockAdapter.createVisitForPatient(patient.id, "u-doctor1", 1200);
+    if (!visitRes.ok) throw new Error("expected ok: " + visitRes.message);
+    const visitId = visitRes.data.id;
+    await mockAdapter.signOut();
+
+    await signIn("doctor1", "doctor123");
+    await mockAdapter.startConsultation(visitId);
+    const finishRes = await mockAdapter.finishVisit(visitId, { symptomIds: [], diagnosisIds: [], testIds: [], medicines: [] });
+    if (!finishRes.ok) throw new Error("expected ok: " + finishRes.message);
+    await mockAdapter.signOut();
+
+    // A second, still-open visit for the same patient — must never appear in history.
+    await signIn("reception", "reception123");
+    const openVisitRes = await mockAdapter.createVisitForPatient(patient.id, "u-doctor1", 500);
+    await mockAdapter.signOut();
+
+    // doctor2 never treated this patient — cross-doctor read.
+    await signIn("doctor2", "doctor123");
+    const historyRes = await mockAdapter.getPatientHistory(patient.id);
+    expect(historyRes.ok).toBe(true);
+    if (historyRes.ok) {
+      const ids = historyRes.data.map((v) => v.visitId);
+      expect(ids).toContain(visitId);
+      if (openVisitRes.ok) expect(ids).not.toContain(openVisitRes.data.id);
+      const row = historyRes.data.find((v) => v.visitId === visitId);
+      expect(row && Object.keys(row)).not.toContain("consultationFee");
+      expect(row && Object.keys(row)).not.toContain("receiptNumber");
+    }
+    await mockAdapter.signOut();
+
+    await signIn("reception", "reception123");
+    const forReception = await mockAdapter.getPatientHistory(patient.id);
+    expect(forReception.ok).toBe(false);
+    if (!forReception.ok) expect(forReception.code).toBe("FORBIDDEN");
+    await mockAdapter.signOut();
+
+    await signIn("pharmacy", "pharmacy123");
+    const forPharmacy = await mockAdapter.getPatientHistory(patient.id);
+    expect(forPharmacy.ok).toBe(false);
+    if (!forPharmacy.ok) expect(forPharmacy.code).toBe("FORBIDDEN");
+  });
+
+  it("markPatientHistoryViewed writes exactly one audit_log row per call, and is FORBIDDEN for reception", async () => {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000009");
+    if (!patients.ok) throw new Error("expected ok");
+    const patient = patients.data.items[0];
+    await mockAdapter.signOut();
+
+    await signIn("admin", "admin123");
+    const before = await mockAdapter.getAuditLog({});
+    const beforeCount = before.ok ? before.data.items.filter((a) => a.action === "patient_history_viewed" && a.entityId === patient.id).length : 0;
+    await mockAdapter.signOut();
+
+    await signIn("doctor1", "doctor123");
+    const markRes = await mockAdapter.markPatientHistoryViewed(patient.id);
+    expect(markRes.ok).toBe(true);
+    await mockAdapter.signOut();
+
+    await signIn("admin", "admin123");
+    const after = await mockAdapter.getAuditLog({});
+    const afterCount = after.ok ? after.data.items.filter((a) => a.action === "patient_history_viewed" && a.entityId === patient.id).length : 0;
+    expect(afterCount).toBe(beforeCount + 1);
+    await mockAdapter.signOut();
+
+    await signIn("reception", "reception123");
+    const forbiddenRes = await mockAdapter.markPatientHistoryViewed(patient.id);
+    expect(forbiddenRes.ok).toBe(false);
+    if (!forbiddenRes.ok) expect(forbiddenRes.code).toBe("FORBIDDEN");
+  });
+
+  it("Addendum 20, item 4b: getPatientHistory clamps an out-of-range limit instead of rejecting it", async () => {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000009");
+    if (!patients.ok) throw new Error("expected ok");
+    const patient = patients.data.items[0];
+    await mockAdapter.signOut();
+
+    await signIn("doctor1", "doctor123");
+    const zero = await mockAdapter.getPatientHistory(patient.id, 0);
+    expect(zero.ok).toBe(true);
+    if (zero.ok) expect(zero.data.length).toBeLessThanOrEqual(1);
+
+    const negative = await mockAdapter.getPatientHistory(patient.id, -5);
+    expect(negative.ok).toBe(true);
+    if (negative.ok) expect(negative.data.length).toBeLessThanOrEqual(1);
+
+    const huge = await mockAdapter.getPatientHistory(patient.id, 999);
+    expect(huge.ok).toBe(true);
+  });
+});
+
+describe("doctor visit statistics (Addendum 17, Part C)", () => {
+  // Register a patient, finish+dispense the visit (frees the patient for a
+  // new visit — create_visit_for_patient/createVisitForPatient's
+  // OPEN_VISIT_EXISTS rule treats anything but dispensed/cancelled as open),
+  // and return the visit id. Keeps every visit in the real "now", which is
+  // always inside the current day/week/month bucket — no PGlite-style
+  // timezone issue applies here since this runs against the mock adapter in
+  // real Node/V8, which has full Intl/timezone support, but it's still
+  // simplest to avoid asserting exact bucket placement by clock time and
+  // instead assert the RELATIONSHIPS the addendum actually cares about
+  // (visits vs. unique patients, exclusion of cancelled/in-progress).
+  async function finishAndDispense(doctorUsername: string, patientId: string, doctorId: string) {
+    await signIn("reception", "reception123");
+    const visitRes = await mockAdapter.createVisitForPatient(patientId, doctorId, 500);
+    if (!visitRes.ok) throw new Error("expected ok: " + visitRes.message);
+    const visitId = visitRes.data.id;
+    await mockAdapter.signOut();
+
+    await signIn(doctorUsername, doctorUsername === "doctor1" ? "doctor123" : "doctor123");
+    await mockAdapter.startConsultation(visitId);
+    const finishRes = await mockAdapter.finishVisit(visitId, { symptomIds: [], diagnosisIds: [], testIds: [], medicines: [] });
+    if (!finishRes.ok) throw new Error("expected ok: " + finishRes.message);
+    await mockAdapter.signOut();
+
+    await signIn("reception", "reception123");
+    const finalizeRes = await mockAdapter.finalizeCharges(visitId);
+    if (!finalizeRes.ok) throw new Error("expected ok: " + finalizeRes.message);
+    await mockAdapter.signOut();
+
+    await signIn("pharmacy", "pharmacy123");
+    const dispenseRes = await mockAdapter.dispenseVisit(visitId, []);
+    if (!dispenseRes.ok) throw new Error("expected ok: " + dispenseRes.message);
+    await mockAdapter.signOut();
+
+    return visitId;
+  }
+
+  it("a patient seen 3 times counts as 3 visits but only 1 unique patient", async () => {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000009");
+    if (!patients.ok) throw new Error("expected ok");
+    const patientId = patients.data.items[0].id;
+    await mockAdapter.signOut();
+
+    await signIn("doctor1", "doctor123");
+    const before = await mockAdapter.getDoctorVisitStats("day");
+    if (!before.ok) throw new Error("expected ok");
+    const beforeTotal = before.data.periodVisits + before.data.previousPeriodVisits;
+    const beforeUnique = before.data.periodUniquePatients + before.data.previousPeriodUniquePatients;
+    await mockAdapter.signOut();
+
+    await finishAndDispense("doctor1", patientId, "u-doctor1");
+    await finishAndDispense("doctor1", patientId, "u-doctor1");
+    // Third visit left at prescribed (not dispensed) — still counts.
+    await signIn("reception", "reception123");
+    const thirdVisitRes = await mockAdapter.createVisitForPatient(patientId, "u-doctor1", 500);
+    if (!thirdVisitRes.ok) throw new Error("expected ok: " + thirdVisitRes.message);
+    await mockAdapter.signOut();
+    await signIn("doctor1", "doctor123");
+    await mockAdapter.startConsultation(thirdVisitRes.data.id);
+    await mockAdapter.finishVisit(thirdVisitRes.data.id, { symptomIds: [], diagnosisIds: [], testIds: [], medicines: [] });
+
+    const after = await mockAdapter.getDoctorVisitStats("day");
+    if (!after.ok) throw new Error("expected ok");
+    const afterTotal = after.data.periodVisits + after.data.previousPeriodVisits;
+    const afterUnique = after.data.periodUniquePatients + after.data.previousPeriodUniquePatients;
+
+    expect(afterTotal - beforeTotal).toBe(3);
+    expect(afterUnique - beforeUnique).toBe(1);
+  });
+
+  it("cancelled and in_consultation visits are excluded from the count", async () => {
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000010");
+    if (!patients.ok) throw new Error("expected ok");
+    const patientId = patients.data.items[0].id;
+
+    await signIn("doctor2", "doctor123");
+    const before = await mockAdapter.getDoctorVisitStats("day");
+    if (!before.ok) throw new Error("expected ok");
+    const beforeTotal = before.data.periodVisits + before.data.previousPeriodVisits;
+    await mockAdapter.signOut();
+
+    await signIn("reception", "reception123");
+    const cancelledRes = await mockAdapter.createVisitForPatient(patientId, "u-doctor2", 500);
+    if (!cancelledRes.ok) throw new Error("expected ok: " + cancelledRes.message);
+    await mockAdapter.cancelVisit(cancelledRes.data.id, "test exclusion");
+
+    const inProgressRes = await mockAdapter.createVisitForPatient(patientId, "u-doctor2", 500);
+    if (!inProgressRes.ok) throw new Error("expected ok: " + inProgressRes.message);
+    await mockAdapter.signOut();
+    await signIn("doctor2", "doctor123");
+    await mockAdapter.startConsultation(inProgressRes.data.id);
+    // Left in_consultation deliberately — never finished.
+
+    const after = await mockAdapter.getDoctorVisitStats("day");
+    if (!after.ok) throw new Error("expected ok");
+    const afterTotal = after.data.periodVisits + after.data.previousPeriodVisits;
+
+    expect(afterTotal).toBe(beforeTotal);
+  });
+
+  it("a doctor always gets only their own numbers, even when passing another doctor's id", async () => {
+    await signIn("doctor1", "doctor123");
+    const own = await mockAdapter.getDoctorVisitStats("day");
+    const spoofed = await mockAdapter.getDoctorVisitStats("day", "u-doctor2");
+    expect(own.ok).toBe(true);
+    expect(spoofed.ok).toBe(true);
+    if (own.ok && spoofed.ok) {
+      expect(spoofed.data.doctorId).toBe("u-doctor1");
+      expect(spoofed.data.periodVisits).toBe(own.data.periodVisits);
+    }
+  });
+
+  it("admin can read a specific doctor's numbers via doctorId", async () => {
+    await signIn("admin", "admin123");
+    const res = await mockAdapter.getDoctorVisitStats("day", "u-doctor1");
+    expect(res.ok).toBe(true);
+    if (res.ok) expect(res.data.doctorId).toBe("u-doctor1");
+  });
+
+  it("reception and pharmacy are FORBIDDEN from doctor visit stats", async () => {
+    await signIn("reception", "reception123");
+    const forReception = await mockAdapter.getDoctorVisitStats("day");
+    expect(forReception.ok).toBe(false);
+    if (!forReception.ok) expect(forReception.code).toBe("FORBIDDEN");
+    await mockAdapter.signOut();
+
+    await signIn("pharmacy", "pharmacy123");
+    const forPharmacy = await mockAdapter.getDoctorVisitStats("day");
+    expect(forPharmacy.ok).toBe(false);
+    if (!forPharmacy.ok) expect(forPharmacy.code).toBe("FORBIDDEN");
   });
 });

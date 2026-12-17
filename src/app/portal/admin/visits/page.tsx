@@ -6,6 +6,7 @@ import { useContractQuery } from "@/lib/data/mock/useContractQuery";
 import { useActiveDoctors } from "@/lib/data/hooks";
 import { sumTotals } from "@/lib/money";
 import type { Visit } from "@/lib/data/contract";
+import AdminWalkinBillsSection from "@/components/portal/admin/AdminWalkinBillsSection";
 
 /** Reception charges total + medicine total + grand total per visit (Addendum 6/7/8). */
 function VisitTotalsCells({ visit }: { visit: Visit }) {
@@ -99,6 +100,8 @@ export default function AdminVisitsPage() {
           </tbody>
         </table>
       )}
+
+      <AdminWalkinBillsSection />
     </div>
   );
 }

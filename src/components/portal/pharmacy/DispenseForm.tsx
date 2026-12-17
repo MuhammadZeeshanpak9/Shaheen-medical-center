@@ -1,11 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { data } from "@/lib/data";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
 import type { Visit } from "@/lib/data/contract";
 import PortalButton from "@/components/portal/PortalButton";
-import { packToBaseUnits, lineTotal, sumTotals } from "@/lib/money";
+import PendingBalanceBadge from "@/components/portal/PendingBalanceBadge";
+import ReceivePaymentAction from "@/components/portal/ReceivePaymentAction";
+import { packToBaseUnits, lineTotal, sumTotals, formatMoney } from "@/lib/money";
+import { friendlyErrorMessage } from "@/lib/friendly-error";
 
 interface LineState {
   visitMedicineId: string;
@@ -42,8 +45,13 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
   const [addedLines, setAddedLines] = useState<AddedLineState[]>([]);
   const [addQuery, setAddQuery] = useState("");
   const [discountPercent, setDiscountPercent] = useState(0);
+  const [amountReceived, setAmountReceived] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const [balanceRefreshToken, setBalanceRefreshToken] = useState(0);
+
+  const fetchVisitMedicineBalance = useCallback(() => data.getVisitMedicineBalance(visit.id), [visit.id]);
 
   function updateLine(index: number, patch: Partial<LineState>) {
     setLines((prev) => prev.map((l, i) => (i === index ? { ...l, ...patch } : l)));
@@ -89,27 +97,38 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
   }, [lines, addedLines, medicinesList]);
 
   async function handleDispense() {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
     setError(null);
-    const dispenseLines = lines.filter((l) => l.include).map((l) => ({ visitMedicineId: l.visitMedicineId, quantity: l.quantity, isPack: l.isPack }));
-    const dispenseAddedLines = addedLines.map((l) => ({ medicineId: l.medicineId, quantity: l.quantity, isPack: l.isPack }));
-    const res = await data.dispenseVisit(visit.id, dispenseLines, dispenseAddedLines, discountPercent);
-    setSubmitting(false);
-    if (!res.ok) {
-      if (res.code === "INSUFFICIENT_STOCK") {
-        const details = res.details as { medicineName: string; available: number; requested: number };
-        setError(`Insufficient stock for ${details.medicineName}: ${details.available} available, ${details.requested} requested.`);
-      } else {
-        setError(res.message);
+    try {
+      const dispenseLines = lines.filter((l) => l.include).map((l) => ({ visitMedicineId: l.visitMedicineId, quantity: l.quantity, isPack: l.isPack }));
+      const dispenseAddedLines = addedLines.map((l) => ({ medicineId: l.medicineId, quantity: l.quantity, isPack: l.isPack }));
+      const received = amountReceived.trim() === "" ? undefined : Number(amountReceived);
+      const res = await data.dispenseVisit(visit.id, dispenseLines, dispenseAddedLines, discountPercent, received);
+      if (!res.ok) {
+        if (res.code === "INSUFFICIENT_STOCK") {
+          const details = res.details as { medicineName: string; available: number; requested: number };
+          setError(`Insufficient stock for ${details.medicineName}: ${details.available} available, ${details.requested} requested.`);
+        } else {
+          setError(friendlyErrorMessage(res));
+        }
+        return;
       }
-      return;
+      setBalanceRefreshToken((t) => t + 1);
+      onDispensed(res.data.bill.id);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
-    onDispensed(res.data.bill.id);
   }
 
   return (
     <div className="rounded-md border border-line bg-white p-4">
-      <h3 className="mb-3 font-semibold text-navy">Dispense</h3>
+      <div className="mb-3 flex items-center gap-2">
+        <h3 className="font-semibold text-navy">Dispense</h3>
+        <PendingBalanceBadge fetcher={fetchVisitMedicineBalance} refreshToken={balanceRefreshToken} />
+      </div>
 
       {medicinesList && (
         <table className="w-full text-left text-sm">
@@ -160,7 +179,7 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
                     </select>
                   </td>
                   <td className="py-1">{med ? `${med.stockOnHand} units on hand` : "—"}</td>
-                  <td className="py-1">{lineTotals[i]?.toFixed(2) ?? "0.00"}</td>
+                  <td className="py-1">{lineTotals[i] != null ? formatMoney(lineTotals[i]) : "0"}</td>
                   <td className="py-1"></td>
                 </tr>
               );
@@ -197,7 +216,7 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
                     </select>
                   </td>
                   <td className="py-1">{med ? `${med.stockOnHand} units on hand` : "—"}</td>
-                  <td className="py-1">{addedLineTotals[i]?.toFixed(2) ?? "0.00"}</td>
+                  <td className="py-1">{addedLineTotals[i] != null ? formatMoney(addedLineTotals[i]) : "0"}</td>
                   <td className="py-1">
                     <button onClick={() => removeAddedLine(line.key)} className="text-xs text-red-600 underline">
                       Remove
@@ -247,14 +266,29 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
             className="w-20 rounded border border-line px-2 py-1 text-right"
           />
         </div>
-        <div className="text-navy/70">Medicine subtotal: {medicineTotal.toFixed(2)}</div>
+        <div className="text-navy/70">Medicine subtotal: {formatMoney(medicineTotal)}</div>
         {discountPercent > 0 && (
           <div className="text-navy/70">
-            Discount ({discountPercent}%): -{(medicineTotal * (discountPercent / 100)).toFixed(2)}
+            Discount ({discountPercent}%): -{formatMoney(medicineTotal * (discountPercent / 100))}
           </div>
         )}
-        <div className="font-semibold text-navy">Medicine total after discount: {(medicineTotal - medicineTotal * (discountPercent / 100)).toFixed(2)}</div>
+        <div className="font-semibold text-navy">Medicine total after discount: {formatMoney(medicineTotal - medicineTotal * (discountPercent / 100))}</div>
         <p className="text-xs text-navy/50">Reception charges are not shown here — the full receipt total prints after dispensing.</p>
+        <div className="flex items-center gap-2">
+          <label htmlFor="amountReceived" className="text-navy/70">
+            Amount received (leave blank for full amount)
+          </label>
+          <input
+            id="amountReceived"
+            type="number"
+            min="0"
+            step="0.01"
+            value={amountReceived}
+            onChange={(e) => setAmountReceived(e.target.value)}
+            placeholder="Full amount"
+            className="w-28 rounded border border-line px-2 py-1 text-right"
+          />
+        </div>
       </div>
 
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
@@ -262,6 +296,29 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
       <PortalButton onClick={handleDispense} disabled={submitting} className="mt-3">
         {submitting ? "Dispensing…" : "Confirm & print receipt"}
       </PortalButton>
+
+      <div className="mt-4 border-t border-line pt-3">
+        <h4 className="mb-2 text-sm font-semibold text-navy">Receive a pending medicine payment</h4>
+        <ReceiveMedicinePaymentInline visitId={visit.id} onReceived={() => setBalanceRefreshToken((t) => t + 1)} />
+      </div>
     </div>
+  );
+}
+
+function ReceiveMedicinePaymentInline({ visitId, onReceived }: { visitId: string; onReceived: () => void }) {
+  const fetchBalance = useCallback(() => data.getVisitMedicineBalance(visitId), [visitId]);
+  const { data: balance, refetch } = useContractQuery(fetchBalance, undefined);
+
+  if (!balance || balance <= 0) return <p className="text-sm text-navy/60">No medicine balance is currently pending for this visit.</p>;
+
+  return (
+    <ReceivePaymentAction
+      balance={balance}
+      onReceive={(amount, idempotencyKey) => data.receiveMedicinePaymentForVisit({ visitId, amount, idempotencyKey })}
+      onReceived={() => {
+        refetch();
+        onReceived();
+      }}
+    />
   );
 }

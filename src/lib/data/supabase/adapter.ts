@@ -7,17 +7,25 @@ import type {
   BillItem,
   ChargesSummary,
   DataContract,
+  LedgerSummary,
   ListItem,
   Medicine,
   Paginated,
   PaginationParams,
   Patient,
+  PatientHistoryVisit,
   PharmacyPatientView,
+  ReceivableBalance,
+  ReceivableEntryRow,
+  ReceivableListRow,
   Result,
   SalesReportRow,
   UserProfile,
   Visit,
   VisitChargeLine,
+  WalkinBill,
+  WalkinBillLine,
+  WalkinServiceCatalogItem,
   WhatsappReminder,
 } from "@/lib/data/contract";
 import { createClient } from "@/lib/supabase/client";
@@ -168,6 +176,77 @@ function mapChargeLine(row: Record<string, unknown>): VisitChargeLine {
     customText: (row.custom_text as string) ?? null,
     sortOrder: row.sort_order as number,
   };
+}
+
+function mapWalkinService(row: Record<string, unknown>): WalkinServiceCatalogItem {
+  return {
+    id: row.id as string,
+    name: row.name as string,
+    defaultPrice: Number(row.default_price),
+    isActive: row.is_active as boolean,
+    createdAt: row.created_at as string,
+    updatedAt: row.updated_at as string,
+  };
+}
+
+/** Fills in amountReceived/pending for a walk-in bill by reading its ledger
+ * balance (Addendum 17, Part A) — these aren't columns on `bills`, only
+ * derivable from `receivable_entries` via get_balance, so every read path
+ * (create, get, list, void) must call this, not just the create path. */
+async function withWalkinBalance(bill: WalkinBill): Promise<WalkinBill> {
+  if (!bill.customerPhone) return bill;
+  const { data: balanceRows } = await supabase.rpc("get_balance", { p_patient_id: null, p_customer_phone: bill.customerPhone });
+  const walkinBalance = (balanceRows ?? []).find((r: { scope: string }) => r.scope === "walkin");
+  const pending = walkinBalance ? Number(walkinBalance.balance) : 0;
+  return { ...bill, amountReceived: bill.grandTotal - pending, pending };
+}
+
+function mapWalkinBill(row: Record<string, unknown>): WalkinBill {
+  return {
+    id: row.id as string,
+    walkinBillCode: row.walkin_bill_code as string,
+    customerName: row.customer_name as string,
+    customerPhone: (row.customer_phone as string) ?? undefined,
+    customerPhoneDisplay: (row.customer_phone_display as string) ?? undefined,
+    discountPercent: Number(row.walkin_discount_percent ?? 0),
+    discountAmount: Number(row.walkin_discount_amount ?? 0),
+    subtotal: Number(row.walkin_subtotal ?? 0),
+    grandTotal: Number(row.grand_total ?? row.walkin_total ?? 0),
+    status: row.status as WalkinBill["status"],
+    createdAt: row.created_at as string,
+    voidedAt: (row.voided_at as string) ?? undefined,
+    voidReason: (row.void_reason as string) ?? undefined,
+  };
+}
+
+function mapWalkinBillItem(row: Record<string, unknown>): WalkinBillLine {
+  return {
+    id: row.id as string,
+    kind: row.kind as WalkinBillLine["kind"],
+    medicineId: (row.medicine_id as string) ?? null,
+    testId: (row.test_id as string) ?? null,
+    serviceId: (row.service_id as string) ?? null,
+    lineName: row.line_name as string,
+    quantity: Number(row.quantity_base_units),
+    unitPrice: Number(row.price_per_unit),
+    lineTotal: Number(row.line_total),
+  };
+}
+
+/** Who created a walk-in bill — read from the walkin_bill_created audit row, same as the mock adapter (no dedicated served_by column). */
+async function servedByUsernameFor(billId: string): Promise<string | undefined> {
+  const { data } = await supabase
+    .from("audit_log")
+    .select("actor_id, profiles(username)")
+    .eq("action", "walkin_bill_created")
+    .eq("entity_id", billId)
+    .maybeSingle();
+  if (!data) return undefined;
+  return (data.profiles as unknown as { username: string } | null)?.username;
+}
+
+async function withServedBy(bill: WalkinBill): Promise<WalkinBill> {
+  return { ...bill, servedByUsername: await servedByUsernameFor(bill.id) };
 }
 
 async function chargesSummaryFor(visitId: string): Promise<Result<ChargesSummary>> {
@@ -441,12 +520,20 @@ export const supabaseAdapter: DataContract = {
     return chargesSummaryFor(visitId);
   },
 
-  async finalizeCharges(visitId) {
-    const { error } = await supabase.rpc("finalize_charges", { p_visit_id: visitId });
+  async finalizeCharges(visitId, amountReceived) {
+    const { error } = await supabase.rpc("finalize_charges", { p_visit_id: visitId, p_amount_received: amountReceived ?? null });
     if (error) return mapPostgresError(error);
     const [visitRes, chargesRes] = await Promise.all([supabase.from("visits").select("*").eq("id", visitId).maybeSingle(), chargesSummaryFor(visitId)]);
     if (!visitRes.data || !chargesRes.ok) return { ok: false, code: "UNKNOWN_ERROR", message: "Failed to load finalized charges." };
-    return ok({ visit: await mapVisit(visitRes.data), charges: chargesRes.data });
+    const charges = chargesRes.data;
+    // Addendum 17, A2a: surface the pending amount on the returned summary by
+    // reading it back from the ledger (get_balance), since ChargesSummary has
+    // no own storage for it — receivable_entries has no base-table grant, so
+    // this RPC is the only read path (Part A3).
+    const { data: balanceRows } = await supabase.rpc("get_balance", { p_patient_id: visitRes.data.patient_id, p_customer_phone: null });
+    const chargesBalance = (balanceRows ?? []).find((r: { scope: string }) => r.scope === "charges");
+    const pending = chargesBalance ? Number(chargesBalance.balance) : 0;
+    return ok({ visit: await mapVisit(visitRes.data), charges: { ...charges, amountReceived: charges.total - pending, pending } });
   },
 
   async reopenCharges(visitId, reason) {
@@ -466,12 +553,13 @@ export const supabaseAdapter: DataContract = {
     return ok(await Promise.all((data ?? []).map(mapVisit)));
   },
 
-  async dispenseVisit(visitId, lines, addedLines = [], discountPercent = 0) {
+  async dispenseVisit(visitId, lines, addedLines = [], discountPercent = 0, amountReceived) {
     const { data, error } = await supabase.rpc("dispense_visit", {
       p_visit_id: visitId,
       p_lines: lines.map((l) => ({ visitMedicineId: l.visitMedicineId, quantity: l.quantity, isPack: l.isPack })),
       p_added_lines: addedLines.map((l) => ({ medicineId: l.medicineId, quantity: l.quantity, isPack: l.isPack })),
       p_discount_percent: discountPercent,
+      p_amount_received: amountReceived ?? null,
     });
     if (error) return mapPostgresError(error);
     const row = Array.isArray(data) ? data[0] : data;
@@ -480,6 +568,17 @@ export const supabaseAdapter: DataContract = {
       supabase.from("bills").select("*").eq("id", row.bill_id).maybeSingle(),
     ]);
     if (!visitRes.data || !billRes.data) return { ok: false, code: "UNKNOWN_ERROR", message: "Failed to load dispensed visit." };
+    // Addendum 22, item 5: derive amountReceived/pending from THIS visit's
+    // own ledger rows (get_visit_ledger_summary), not the patient's overall
+    // medicine balance (get_balance) — a patient with an older visit's own
+    // separate pending amount would otherwise bleed into this visit's
+    // figures. dispenseVisit is pharmacy-only, so this call is always
+    // allowed. These fields describe billing-time state, not necessarily
+    // the patient's current live balance — see Bill.pending's doc comment.
+    const { data: ledgerRows } = await supabase.rpc("get_visit_ledger_summary", { p_visit_id: visitId, p_scope: "medicine" });
+    const ledgerRow = Array.isArray(ledgerRows) ? ledgerRows[0] : ledgerRows;
+    const pending = ledgerRow ? Number(ledgerRow.pending) : 0;
+    const amountReceivedFromLedger = ledgerRow ? Number(ledgerRow.total_paid) : 0;
     const bill: Bill = {
       id: billRes.data.id,
       billNumber: Number(billRes.data.bill_number),
@@ -491,6 +590,8 @@ export const supabaseAdapter: DataContract = {
       medicineTotal: Number(billRes.data.medicine_total),
       grandTotal: Number(billRes.data.grand_total),
       createdAt: billRes.data.created_at,
+      amountReceived: amountReceivedFromLedger,
+      pending,
     };
     const billItemsRes = await supabaseAdapter.getBillItems(bill.id);
     return ok({ visit: await mapVisit(visitRes.data), bill, billItems: billItemsRes.ok ? billItemsRes.data : [] });
@@ -624,6 +725,8 @@ export const supabaseAdapter: DataContract = {
       receiptFooter: data.receipt_footer,
       whatsappRemindersEnabled: data.whatsapp_reminders_enabled ?? false,
       maxDiscountPercent: Number(data.max_discount_percent ?? 100),
+      walkinBillDefaultPrintFormat: (data.walkin_bill_default_print_format as AppSettings["walkinBillDefaultPrintFormat"]) ?? "thermal",
+      printLetterheadOnA4: data.print_letterhead_on_a4 ?? true,
     });
   },
 
@@ -636,6 +739,8 @@ export const supabaseAdapter: DataContract = {
       p_receipt_footer: input.receiptFooter ?? null,
       p_whatsapp_reminders_enabled: input.whatsappRemindersEnabled ?? null,
       p_max_discount_percent: input.maxDiscountPercent ?? null,
+      p_walkin_bill_default_print_format: input.walkinBillDefaultPrintFormat ?? null,
+      p_print_letterhead_on_a4: input.printLetterheadOnA4 ?? null,
     });
     if (error) return mapPostgresError(error);
     return this.getSettings();
@@ -740,6 +845,24 @@ export const supabaseAdapter: DataContract = {
     const { data, error } = await supabase.from(table).select("*").eq("visit_id", visitId).maybeSingle();
     if (error) return mapPostgresError(error);
     if (!data) return ok(null);
+    let amountReceived: number | undefined;
+    let pending: number | undefined;
+    // Addendum 22, item 5: get_visit_ledger_summary(..., 'medicine') is only
+    // grantable to pharmacy/admin (0029) — never call it for reception/any
+    // other role, or the whole getBill call would fail with FORBIDDEN for a
+    // role that's otherwise allowed to read bills. Reception simply doesn't
+    // get amountReceived/pending on this path (left undefined, not an
+    // error). Also fixes the Addendum 17 bug where this was derived from
+    // get_balance's patient-WIDE medicine balance — wrong whenever the
+    // patient has an older visit's own separate pending amount.
+    if (current && (current.role === "pharmacy" || current.role === "admin")) {
+      const { data: ledgerRows } = await supabase.rpc("get_visit_ledger_summary", { p_visit_id: visitId, p_scope: "medicine" });
+      const ledgerRow = Array.isArray(ledgerRows) ? ledgerRows[0] : ledgerRows;
+      if (ledgerRow) {
+        pending = Number(ledgerRow.pending);
+        amountReceived = Number(ledgerRow.total_paid);
+      }
+    }
     const bill: Bill = {
       id: data.id,
       billNumber: Number(data.bill_number),
@@ -751,6 +874,8 @@ export const supabaseAdapter: DataContract = {
       medicineTotal: Number(data.medicine_total),
       grandTotal: isPharmacy ? Number(data.medicine_total) : Number(data.grand_total),
       createdAt: data.created_at,
+      amountReceived,
+      pending,
     };
     return ok(bill);
   },
@@ -773,13 +898,23 @@ export const supabaseAdapter: DataContract = {
     if (visitsError) return mapPostgresError(visitsError);
 
     const visitIds = (visitsData ?? []).map((v) => v.id as string);
-    if (visitIds.length === 0) {
-      return ok({ groupBy, rows: [], totals: { visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0 } });
+
+    const walkinRes = await supabase
+      .from("bills")
+      .select("created_at, grand_total")
+      .eq("bill_type", "walkin")
+      .eq("status", "active")
+      .gte("created_at", fromDate)
+      .lte("created_at", toDate);
+    if (walkinRes.error) return mapPostgresError(walkinRes.error);
+
+    if (visitIds.length === 0 && (walkinRes.data ?? []).length === 0) {
+      return ok({ groupBy, rows: [], totals: { visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 } });
     }
 
     const [chargesRes, billsRes] = await Promise.all([
-      supabase.from("visit_charges").select("visit_id, amount").in("visit_id", visitIds),
-      supabase.from("bills").select("visit_id, medicine_total").in("visit_id", visitIds),
+      supabase.from("visit_charges").select("visit_id, amount").in("visit_id", visitIds.length > 0 ? visitIds : [""]),
+      supabase.from("bills").select("visit_id, medicine_total").eq("bill_type", "visit").in("visit_id", visitIds.length > 0 ? visitIds : [""]),
     ]);
     if (chargesRes.error) return mapPostgresError(chargesRes.error);
     if (billsRes.error) return mapPostgresError(billsRes.error);
@@ -800,11 +935,20 @@ export const supabaseAdapter: DataContract = {
       const { key, label } = salesPeriodFor(dispensedAt, groupBy);
       const receptionTotal = receptionByVisit.get(v.id as string) ?? 0;
       const medicineTotal = medicineByVisit.get(v.id as string) ?? 0;
-      const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0 };
+      const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 };
       row.visitCount += 1;
       row.receptionTotal += receptionTotal;
       row.medicineTotal += medicineTotal;
       row.grandTotal = row.receptionTotal + row.medicineTotal;
+      buckets.set(key, row);
+    }
+
+    // Walk-in revenue is bucketed and totalled SEPARATELY from visit revenue
+    // (Addendum 11) — never folded into grandTotal above, which stays visit-only.
+    for (const wb of walkinRes.data ?? []) {
+      const { key, label } = salesPeriodFor(new Date(wb.created_at as string), groupBy);
+      const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 };
+      row.walkinTotal += Number(wb.grand_total ?? 0);
       buckets.set(key, row);
     }
 
@@ -815,8 +959,9 @@ export const supabaseAdapter: DataContract = {
         receptionTotal: acc.receptionTotal + r.receptionTotal,
         medicineTotal: acc.medicineTotal + r.medicineTotal,
         grandTotal: acc.grandTotal + r.grandTotal,
+        walkinTotal: acc.walkinTotal + r.walkinTotal,
       }),
-      { visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0 },
+      { visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 },
     );
 
     return ok({ groupBy, rows, totals });
@@ -847,6 +992,277 @@ export const supabaseAdapter: DataContract = {
       twilioMessageSid: (row.twilio_message_sid as string | null) ?? undefined,
     }));
     return ok(toPaginated(items, count ?? items.length, page, pageSize));
+  },
+
+  // -------------------------------------------------------------------
+  // Walk-in bills (Addendum 11) — pharmacy/admin only, independent of any visit/patient.
+  // -------------------------------------------------------------------
+  async createWalkinBill(input) {
+    const { data, error } = await supabase.rpc("create_walkin_bill", {
+      p_customer_name: input.customerName,
+      p_customer_phone: input.customerPhone ?? null,
+      p_discount_percent: input.discountPercent,
+      p_idempotency_key: input.idempotencyKey,
+      p_lines: input.lines,
+      p_amount_received: input.amountReceived ?? null,
+    });
+    if (error) return mapPostgresError(error);
+    const row = Array.isArray(data) ? data[0] : data;
+    const { data: billRow, error: readError } = await supabase.from("bills").select("*").eq("id", row.bill_id).maybeSingle();
+    if (readError || !billRow) return { ok: false, code: "UNKNOWN_ERROR", message: "Failed to load created walk-in bill." };
+    const { data: itemRows, error: itemsError } = await supabase.from("bill_items").select("*").eq("bill_id", row.bill_id);
+    if (itemsError) return mapPostgresError(itemsError);
+    const bill = await withWalkinBalance(await withServedBy(mapWalkinBill(billRow)));
+    return ok({ bill, items: (itemRows ?? []).map(mapWalkinBillItem) });
+  },
+
+  async listWalkinBills(filters, pagination) {
+    const { from, to, page, pageSize } = paginationRange(pagination);
+    let builder = supabase.from("bills").select("*", { count: "exact" }).eq("bill_type", "walkin");
+    if (filters.fromDate) builder = builder.gte("created_at", filters.fromDate);
+    if (filters.toDate) builder = builder.lte("created_at", filters.toDate);
+    if (filters.search && filters.search.trim()) {
+      const q = filters.search.trim();
+      builder = builder.or(`walkin_bill_code.ilike.%${q}%,customer_name.ilike.%${q}%`);
+    }
+    const { data, error, count } = await builder.order("created_at", { ascending: false }).range(from, to);
+    if (error) return mapPostgresError(error);
+    const items = await Promise.all((data ?? []).map(async (row) => withWalkinBalance(await withServedBy(mapWalkinBill(row)))));
+    return ok(toPaginated(items, count ?? items.length, page, pageSize));
+  },
+
+  async getWalkinBill(billId) {
+    const { data, error } = await supabase.from("bills").select("*").eq("id", billId).eq("bill_type", "walkin").maybeSingle();
+    if (error) return mapPostgresError(error);
+    if (!data) return { ok: false, code: "NOT_FOUND", message: "Walk-in bill not found." };
+    const { data: itemRows, error: itemsError } = await supabase.from("bill_items").select("*").eq("bill_id", billId);
+    if (itemsError) return mapPostgresError(itemsError);
+    const bill = await withWalkinBalance(await withServedBy(mapWalkinBill(data)));
+    return ok({ bill, items: (itemRows ?? []).map(mapWalkinBillItem) });
+  },
+
+  async voidWalkinBill(billId, reason) {
+    const { error } = await supabase.rpc("void_walkin_bill", { p_bill_id: billId, p_reason: reason });
+    if (error) return mapPostgresError(error);
+    const { data, error: readError } = await supabase.from("bills").select("*").eq("id", billId).maybeSingle();
+    if (readError || !data) return { ok: false, code: "UNKNOWN_ERROR", message: "Failed to load voided walk-in bill." };
+    return ok(await withWalkinBalance(await withServedBy(mapWalkinBill(data))));
+  },
+
+  // -------------------------------------------------------------------
+  // Walk-in services catalog (Addendum 14A) — admin writes, pharmacy+admin read active.
+  // -------------------------------------------------------------------
+  async getWalkinServices(includeInactive) {
+    let builder = supabase.from("walkin_services").select("*");
+    if (!includeInactive) builder = builder.eq("is_active", true);
+    const { data, error } = await builder.order("name");
+    if (error) return mapPostgresError(error);
+    return ok((data ?? []).map(mapWalkinService));
+  },
+
+  async createWalkinService(name, defaultPrice) {
+    const { data, error } = await supabase.rpc("create_walkin_service", { p_name: name, p_default_price: defaultPrice });
+    if (error) return mapPostgresError(error);
+    const { data: row } = await supabase.from("walkin_services").select("*").eq("id", data).maybeSingle();
+    return ok(mapWalkinService(row!));
+  },
+
+  async renameWalkinService(id, name) {
+    const { error } = await supabase.rpc("rename_walkin_service", { p_id: id, p_name: name });
+    if (error) return mapPostgresError(error);
+    const { data: row } = await supabase.from("walkin_services").select("*").eq("id", id).maybeSingle();
+    return ok(mapWalkinService(row!));
+  },
+
+  async repriceWalkinService(id, newPrice) {
+    const { error } = await supabase.rpc("reprice_walkin_service", { p_id: id, p_new_price: newPrice });
+    if (error) return mapPostgresError(error);
+    const { data: row } = await supabase.from("walkin_services").select("*").eq("id", id).maybeSingle();
+    return ok(mapWalkinService(row!));
+  },
+
+  async deactivateWalkinService(id) {
+    const { error } = await supabase.rpc("deactivate_walkin_service", { p_id: id });
+    if (error) return mapPostgresError(error);
+    return ok(undefined);
+  },
+
+  async reactivateWalkinService(id) {
+    const { error } = await supabase.rpc("reactivate_walkin_service", { p_id: id });
+    if (error) return mapPostgresError(error);
+    return ok(undefined);
+  },
+
+  // -------------------------------------------------------------------
+  // Pending (partial) payments ledger (Addendum 17, Part A).
+  // -------------------------------------------------------------------
+  async getPatientHistory(patientId, limit = 20, before) {
+    const { data, error } = await supabase.rpc("get_patient_history", {
+      p_patient_id: patientId,
+      p_limit: limit,
+      p_before: before ?? null,
+    });
+    if (error) return mapPostgresError(error);
+    const rows: PatientHistoryVisit[] = (data ?? []).map(
+      (row: {
+        visit_id: string;
+        visit_date: string;
+        doctor_name: string;
+        vitals: Record<string, unknown> | null;
+        symptoms: string[];
+        diagnoses: string[];
+        medicines: Array<{ name: string; quantity: number; isPack: boolean; instructions: string | null }>;
+        tests: string[];
+      }) => ({
+        visitId: row.visit_id,
+        visitDate: row.visit_date,
+        doctorName: row.doctor_name,
+        vitals: row.vitals,
+        symptoms: row.symptoms ?? [],
+        diagnoses: row.diagnoses ?? [],
+        medicines: (row.medicines ?? []).map((m) => ({ name: m.name, quantity: Number(m.quantity), isPack: m.isPack, instructions: m.instructions ?? undefined })),
+        tests: row.tests ?? [],
+      }),
+    );
+    return ok(rows);
+  },
+
+  async markPatientHistoryViewed(patientId) {
+    const { error } = await supabase.rpc("mark_patient_history_viewed", { p_patient_id: patientId });
+    if (error) return mapPostgresError(error);
+    return ok(undefined);
+  },
+
+  async getDoctorVisitStats(period, doctorId) {
+    const { data, error } = await supabase.rpc("doctor_visit_stats", { p_period: period, p_doctor_id: doctorId ?? null });
+    if (error) return mapPostgresError(error);
+    const row = (data ?? [])[0] as
+      | { doctor_id: string | null; period_visits: number; period_unique_patients: number; previous_period_visits: number; previous_period_unique_patients: number }
+      | undefined;
+    return ok({
+      doctorId: row?.doctor_id ?? null,
+      periodVisits: Number(row?.period_visits ?? 0),
+      periodUniquePatients: Number(row?.period_unique_patients ?? 0),
+      previousPeriodVisits: Number(row?.previous_period_visits ?? 0),
+      previousPeriodUniquePatients: Number(row?.previous_period_unique_patients ?? 0),
+    });
+  },
+
+  async getBalance(identity) {
+    const { data, error } = await supabase.rpc("get_balance", {
+      p_patient_id: "patientId" in identity ? identity.patientId : null,
+      p_customer_phone: "customerPhone" in identity ? identity.customerPhone : null,
+    });
+    if (error) return mapPostgresError(error);
+    const rows: ReceivableBalance[] = (data ?? []).map((row: { scope: string; balance: number }) => ({
+      scope: row.scope as ReceivableBalance["scope"],
+      balance: Number(row.balance),
+    }));
+    return ok(rows);
+  },
+
+  async receivePendingPayment(input) {
+    const { data, error } = await supabase.rpc("receive_pending_payment", {
+      p_scope: input.scope,
+      p_amount: input.amount,
+      p_idempotency_key: input.idempotencyKey,
+      p_patient_id: "patientId" in input.identity ? input.identity.patientId : null,
+      p_customer_phone: "customerPhone" in input.identity ? input.identity.customerPhone : null,
+      p_note: input.note ?? null,
+    });
+    if (error) return mapPostgresError(error);
+    const row = Array.isArray(data) ? data[0] : data;
+    return ok({ entryId: row.entry_id as string, newBalance: Number(row.new_balance) });
+  },
+
+  async writeOffPending(input) {
+    const { data, error } = await supabase.rpc("write_off_pending", {
+      p_scope: input.scope,
+      p_amount: input.amount,
+      p_reason: input.reason,
+      p_patient_id: "patientId" in input.identity ? input.identity.patientId : null,
+      p_customer_phone: "customerPhone" in input.identity ? input.identity.customerPhone : null,
+    });
+    if (error) return mapPostgresError(error);
+    const row = Array.isArray(data) ? data[0] : data;
+    return ok({ entryId: row.entry_id as string, newBalance: Number(row.new_balance) });
+  },
+
+  async getVisitMedicineBalance(visitId) {
+    const { data, error } = await supabase.rpc("get_visit_medicine_balance", { p_visit_id: visitId });
+    if (error) return mapPostgresError(error);
+    return ok(Number(data));
+  },
+
+  async receiveMedicinePaymentForVisit(input) {
+    const { data, error } = await supabase.rpc("receive_medicine_payment_for_visit", {
+      p_visit_id: input.visitId,
+      p_amount: input.amount,
+      p_idempotency_key: input.idempotencyKey,
+      p_note: input.note ?? null,
+    });
+    if (error) return mapPostgresError(error);
+    const row = Array.isArray(data) ? data[0] : data;
+    return ok({ entryId: row.entry_id as string, newBalance: Number(row.new_balance) });
+  },
+
+  async getVisitLedgerSummary(visitId, scope) {
+    const { data, error } = await supabase.rpc("get_visit_ledger_summary", { p_visit_id: visitId, p_scope: scope });
+    if (error) return mapPostgresError(error);
+    const row = (Array.isArray(data) ? data[0] : data) as { total_due: number; total_paid: number; total_written_off: number; pending: number } | undefined;
+    const summary: LedgerSummary = {
+      totalDue: Number(row?.total_due ?? 0),
+      totalPaid: Number(row?.total_paid ?? 0),
+      totalWrittenOff: Number(row?.total_written_off ?? 0),
+      pending: Number(row?.pending ?? 0),
+    };
+    return ok(summary);
+  },
+
+  async getWalkinLedgerSummary(billId) {
+    const { data, error } = await supabase.rpc("get_walkin_ledger_summary", { p_bill_id: billId });
+    if (error) return mapPostgresError(error);
+    const row = (Array.isArray(data) ? data[0] : data) as { total_due: number; total_paid: number; total_written_off: number; pending: number } | undefined;
+    const summary: LedgerSummary = {
+      totalDue: Number(row?.total_due ?? 0),
+      totalPaid: Number(row?.total_paid ?? 0),
+      totalWrittenOff: Number(row?.total_written_off ?? 0),
+      pending: Number(row?.pending ?? 0),
+    };
+    return ok(summary);
+  },
+
+  async listReceivables() {
+    const { data, error } = await supabase.rpc("list_receivables");
+    if (error) return mapPostgresError(error);
+    const rows: ReceivableListRow[] = (data ?? []).map(
+      (row: { scope: string; display_name: string; balance: number; last_activity_at: string; patient_id: string | null; customer_phone: string | null }) => ({
+        scope: row.scope as ReceivableListRow["scope"],
+        displayName: row.display_name,
+        balance: Number(row.balance),
+        lastActivityAt: row.last_activity_at,
+        patientId: row.patient_id ?? undefined,
+        customerPhone: row.customer_phone ?? undefined,
+      }),
+    );
+    return ok(rows);
+  },
+
+  async listReceivableEntries(scope, identity) {
+    const { data, error } = await supabase.rpc("list_receivable_entries", {
+      p_scope: scope,
+      p_patient_id: "patientId" in identity ? identity.patientId : null,
+      p_customer_phone: "customerPhone" in identity ? identity.customerPhone : null,
+    });
+    if (error) return mapPostgresError(error);
+    const rows: ReceivableEntryRow[] = (data ?? []).map((row: { created_at: string; entry_type: string; amount: number; note: string | null; created_by_name: string }) => ({
+      createdAt: row.created_at,
+      entryType: row.entry_type as ReceivableEntryRow["entryType"],
+      amount: Number(row.amount),
+      note: row.note ?? undefined,
+      createdByName: row.created_by_name,
+    }));
+    return ok(rows);
   },
 };
 

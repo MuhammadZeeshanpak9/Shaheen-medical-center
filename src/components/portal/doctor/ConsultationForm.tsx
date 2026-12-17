@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { data } from "@/lib/data";
 import type { Visit } from "@/lib/data/contract";
 import TypeaheadMultiSelect, { type SelectedItem } from "@/components/portal/TypeaheadMultiSelect";
@@ -9,7 +9,9 @@ import VitalsForm from "@/components/portal/doctor/VitalsForm";
 import SavedIndicator, { type SaveState } from "@/components/portal/SavedIndicator";
 import PortalButton from "@/components/portal/PortalButton";
 import VisitSummary from "@/components/portal/VisitSummary";
+import PatientHistoryPanel from "@/components/portal/doctor/PatientHistoryPanel";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
+import { friendlyErrorMessage } from "@/lib/friendly-error";
 
 function toSelectedItems(ids: string[], source: Array<{ id: string; name: string }>): SelectedItem[] {
   return ids.map((id) => {
@@ -31,15 +33,41 @@ export default function ConsultationForm({ visit, onFinished, onReopened }: { vi
   const [medicineLines, setMedicineLines] = useState<MedicineLineDraft[]>([]);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [finishing, setFinishing] = useState(false);
+  const [reopening, setReopening] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const fetchHistory = useCallback(() => data.getPatientVisitHistory(visit.patientId, { pageSize: 20 }), [visit.patientId]);
   const { data: history } = useContractQuery(fetchHistory, undefined);
   const previousVisits = history?.items.filter((v) => v.id !== visit.id) ?? [];
 
+  // Addendum 22, item 1 + Addendum 18, item 6: seed the editable form state
+  // from `visit` exactly once per visit.id. `symptoms`/`diagnoses`/`tests`
+  // are separately polled lookup lists (new array identity every ~10s from
+  // useContractQuery) — the effect must wait for them to be available on
+  // first load, but must NOT re-seed every time one of them merely refreshes
+  // with a new identity, since that would silently wipe the doctor's
+  // in-progress selections back to the visit's original values. A ref
+  // latches "seeded for this visit.id" so arrival of the lookup lists can be
+  // awaited without re-triggering.
+  //
+  // Addendum 18 fix: the three TypeaheadMultiSelects used to each gate
+  // independently on their OWN list having loaded (`{symptoms && <.../>}`),
+  // not on the seed having completed — so a real window existed where e.g.
+  // `symptoms` had loaded (rendering Symptoms, editable) while `diagnoses`/
+  // `tests` hadn't, letting a doctor click a symptom that the seed effect
+  // would later silently discard once all three finally arrived and it
+  // seeded unconditionally. `seededVisitId` is a state mirror of the ref
+  // (the ref alone can't drive a render) so the whole editable block below
+  // can gate on "seeded for THIS visit" as a single flag, not on each list's
+  // own independent truthiness.
+  const seededForVisitIdRef = useRef<string | null>(null);
+  const [seededVisitId, setSeededVisitId] = useState<string | null>(null);
   useEffect(() => {
-    if (symptoms) setSelectedSymptoms(toSelectedItems(visit.symptomIds, symptoms));
-    if (diagnoses) setSelectedDiagnoses(toSelectedItems(visit.diagnosisIds, diagnoses));
-    if (tests) setSelectedTests(toSelectedItems(visit.testIds, tests));
+    if (seededForVisitIdRef.current === visit.id) return;
+    if (!symptoms || !diagnoses || !tests) return; // wait for lookups to load once
+    seededForVisitIdRef.current = visit.id;
+    setSelectedSymptoms(toSelectedItems(visit.symptomIds, symptoms));
+    setSelectedDiagnoses(toSelectedItems(visit.diagnosisIds, diagnoses));
+    setSelectedTests(toSelectedItems(visit.testIds, tests));
     setMedicineLines(
       visit.medicines.map((m) => ({
         medicineId: m.medicineId,
@@ -50,8 +78,11 @@ export default function ConsultationForm({ visit, onFinished, onReopened }: { vi
         instructions: m.instructions,
       })),
     );
+    setSeededVisitId(visit.id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visit.id, symptoms, diagnoses, tests]);
+
+  const isSeeded = seededVisitId === visit.id;
 
   async function autosave(partial: Parameters<typeof data.autosaveVisitDraft>[1]) {
     setSaveState("saving");
@@ -105,19 +136,25 @@ export default function ConsultationForm({ visit, onFinished, onReopened }: { vi
     });
     setFinishing(false);
     if (!res.ok) {
-      alert(res.message);
+      alert(friendlyErrorMessage(res));
       return;
     }
     onFinished();
   }
 
   async function handleReopen() {
-    const res = await data.reopenVisit(visit.id);
-    if (!res.ok) {
-      alert(res.message);
-      return;
+    if (reopening) return;
+    setReopening(true);
+    try {
+      const res = await data.reopenVisit(visit.id);
+      if (!res.ok) {
+        alert(friendlyErrorMessage(res));
+        return;
+      }
+      onReopened();
+    } finally {
+      setReopening(false);
     }
-    onReopened();
   }
 
   useEffect(() => {
@@ -142,18 +179,27 @@ export default function ConsultationForm({ visit, onFinished, onReopened }: { vi
         <p className="rounded-md bg-red-50 p-2 text-sm text-red-700">Connection lost — changes are not being saved. Finish is disabled until this resolves.</p>
       )}
 
-      <VitalsForm vitals={vitals} onBlurSave={handleVitalsBlur} />
+      {!isSeeded && <p className="text-sm text-navy/60">Loading…</p>}
 
-      {symptoms && <TypeaheadMultiSelect label="Symptoms" items={symptoms} selected={selectedSymptoms} onChange={handleSymptomsChange} />}
-      {diagnoses && <TypeaheadMultiSelect label="Diagnoses" items={diagnoses} selected={selectedDiagnoses} onChange={handleDiagnosesChange} />}
-      {tests && <TypeaheadMultiSelect label="Tests" items={tests} selected={selectedTests} onChange={handleTestsChange} allowOther={false} />}
-      {medicinesList && <MedicinesTable medicines={medicinesList.items} lines={medicineLines} onChange={handleMedicinesChange} />}
+      {isSeeded && (
+        <>
+          <VitalsForm vitals={vitals} onBlurSave={handleVitalsBlur} />
+          <TypeaheadMultiSelect label="Symptoms" items={symptoms!} selected={selectedSymptoms} onChange={handleSymptomsChange} />
+          <TypeaheadMultiSelect label="Diagnoses" items={diagnoses!} selected={selectedDiagnoses} onChange={handleDiagnosesChange} />
+          <TypeaheadMultiSelect label="Tests" items={tests!} selected={selectedTests} onChange={handleTestsChange} allowOther={false} />
+          {medicinesList && <MedicinesTable medicines={medicinesList.items} lines={medicineLines} onChange={handleMedicinesChange} />}
+        </>
+      )}
 
       <div className="flex items-center gap-3">
-        <PortalButton onClick={handleFinish} disabled={finishing || saveState === "offline" || isLocked}>
+        <PortalButton onClick={handleFinish} disabled={!isSeeded || finishing || saveState === "offline" || isLocked}>
           {finishing ? "Finishing…" : "Finish (Ctrl+Enter)"}
         </PortalButton>
-        {visit.status === "prescribed" && <PortalButton variant="secondary" onClick={handleReopen}>Reopen</PortalButton>}
+        {visit.status === "prescribed" && (
+          <PortalButton variant="secondary" onClick={handleReopen} disabled={reopening}>
+            {reopening ? "Reopening…" : "Reopen"}
+          </PortalButton>
+        )}
       </div>
 
       <button onClick={() => setShowHistory((v) => !v)} className="text-left text-sm text-blue underline">
@@ -174,6 +220,8 @@ export default function ConsultationForm({ visit, onFinished, onReopened }: { vi
           ))}
         </div>
       )}
+
+      <PatientHistoryPanel patientId={visit.patientId} />
     </div>
   );
 }

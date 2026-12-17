@@ -3,7 +3,17 @@
 import { useDoctorQueue } from "@/lib/data/hooks";
 import type { Visit } from "@/lib/data/contract";
 
-export default function DoctorQueue({ doctorId, onSelect, activeVisitId }: { doctorId: string; onSelect: (visit: Visit) => void; activeVisitId?: string }) {
+export default function DoctorQueue({
+  doctorId,
+  onSelect,
+  activeVisitId,
+  pendingVisitId,
+}: {
+  doctorId: string;
+  onSelect: (visit: Visit) => void;
+  activeVisitId?: string;
+  pendingVisitId?: string | null;
+}) {
   const { data: visits, loading } = useDoctorQueue(doctorId);
 
   if (loading) return <p className="text-sm text-navy/60">Loading queue…</p>;
@@ -15,7 +25,8 @@ export default function DoctorQueue({ doctorId, onSelect, activeVisitId }: { doc
         <li key={v.id}>
           <button
             onClick={() => onSelect(v)}
-            className={`w-full rounded-md border px-3 py-2 text-left text-sm ${
+            disabled={v.id === pendingVisitId}
+            className={`w-full rounded-md border px-3 py-2 text-left text-sm disabled:cursor-wait disabled:opacity-60 ${
               v.id === activeVisitId ? "border-blue bg-sky/40" : "border-line bg-white hover:bg-sky/20"
             }`}
           >

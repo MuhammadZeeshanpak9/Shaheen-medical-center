@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { data } from "@/lib/data";
 import { useSettings } from "@/lib/data/hooks";
 import PortalButton from "@/components/portal/PortalButton";
@@ -15,12 +15,22 @@ export default function AdminSettingsPage() {
     receiptFooter: "",
     whatsappRemindersEnabled: false,
     maxDiscountPercent: 100,
+    walkinBillDefaultPrintFormat: "thermal" as "thermal" | "a4",
+    printLetterheadOnA4: true,
   });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
+  // Addendum 22, item 1: seed `form` from the fetched `settings` only the
+  // first time it becomes available — never again merely because
+  // useContractQuery's ~10s poll returns a new object identity, which was
+  // silently clobbering an admin's in-progress, unsaved edits. Re-seed again
+  // only after the admin's own successful save below.
+  const hasSeededRef = useRef(false);
   useEffect(() => {
-    if (settings) setForm(settings);
+    if (hasSeededRef.current || !settings) return;
+    hasSeededRef.current = true;
+    setForm(settings);
   }, [settings]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -31,6 +41,7 @@ export default function AdminSettingsPage() {
     setSaving(false);
     if (res.ok) {
       setSaved(true);
+      hasSeededRef.current = false;
       refetch();
     }
   }
@@ -114,6 +125,50 @@ export default function AdminSettingsPage() {
             />
           </label>
           <p className="mt-1 text-xs text-navy/50">Enforced both in the dispense screen and at the database level — pharmacy cannot exceed this even by editing the request directly.</p>
+        </div>
+
+        <div className="mt-2 border-t border-line pt-3">
+          <h2 className="mb-2 font-semibold text-navy">Walk-in bill default print format</h2>
+          <div className="flex gap-4 text-sm text-navy">
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="walkinBillDefaultPrintFormat"
+                checked={form.walkinBillDefaultPrintFormat === "thermal"}
+                onChange={() => setForm({ ...form, walkinBillDefaultPrintFormat: "thermal" })}
+              />
+              Thermal (80mm)
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="walkinBillDefaultPrintFormat"
+                checked={form.walkinBillDefaultPrintFormat === "a4"}
+                onChange={() => setForm({ ...form, walkinBillDefaultPrintFormat: "a4" })}
+              />
+              A4
+            </label>
+          </div>
+          <p className="mt-1 text-xs text-navy/50">
+            Pharmacy&apos;s primary &quot;Save &amp; Print&quot; button on the walk-in bill form uses this format. The other format stays
+            available as a secondary button, and both remain available for reprint afterward.
+          </p>
+        </div>
+
+        <div className="mt-2 border-t border-line pt-3">
+          <h2 className="mb-2 font-semibold text-navy">A4 print letterhead</h2>
+          <label className="flex items-center gap-2 text-sm text-navy">
+            <input
+              type="checkbox"
+              checked={form.printLetterheadOnA4}
+              onChange={(e) => setForm({ ...form, printLetterheadOnA4: e.target.checked })}
+            />
+            Print letterhead (header/footer) on A4
+          </label>
+          <p className="mt-1 text-xs text-navy/50">
+            Adds the clinic logo, doctors, and footer to the A4 prescription, reception receipt, and walk-in bill printouts. Off
+            prints only the body (no header/footer chrome). Thermal (80mm) printouts never show a letterhead either way.
+          </p>
         </div>
 
         <div className="flex items-center gap-3">

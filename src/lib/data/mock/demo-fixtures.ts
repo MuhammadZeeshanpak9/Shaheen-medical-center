@@ -125,6 +125,8 @@ export function buildDemoSettings(): AppSettings {
     // Defaults OFF (Addendum 12, A1) — admin enables it only after Twilio is configured.
     whatsappRemindersEnabled: false,
     maxDiscountPercent: 100,
+    walkinBillDefaultPrintFormat: "thermal",
+    printLetterheadOnA4: true,
   };
 }
 

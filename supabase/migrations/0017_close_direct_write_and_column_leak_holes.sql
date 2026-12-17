@@ -1,6 +1,16 @@
 -- Addendum 12, section C: closes every remaining direct-table-write path and
 -- column-leak path that depended on application code (the TS adapter) never
 -- choosing to use them, rather than on the database itself refusing them.
+--
+-- Addendum 16, item 2: NOT SAFE TO RE-RUN, but with graceful handling on
+-- most statements. `drop policy if exists`, `create or replace function`,
+-- and `revoke`/`grant` are all idempotent. `create table`/`create view`
+-- (without `or replace`) and the new CHECK constraints are NOT — a second
+-- paste will fail on "relation already exists" / "constraint already
+-- exists". Apply once. Also: run the pre-check query from
+-- docs/APPLY_MIGRATIONS.md BEFORE this file if the database already has
+-- patient rows (the new patients_phone_canonical_format CHECK will reject
+-- the whole migration if any existing row fails it).
 
 -- ---------------------------------------------------------------------------
 -- Addendum 13, item 1: is_pharmacy_visible_visit — a STABLE SECURITY DEFINER
@@ -448,5 +458,14 @@ begin
   end if;
 end;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Addendum 16, item 2: verification. Expect the first query to return
+-- exactly 1 row (is_pharmacy_visible_visit's argument list). Expect the
+-- second to return exactly 1 row with constraint_name
+-- 'patients_phone_canonical_format'.
+-- ---------------------------------------------------------------------------
+select proname, pg_get_function_arguments(oid) from pg_proc where proname = 'is_pharmacy_visible_visit';
+select conname from pg_constraint where conname = 'patients_phone_canonical_format';
 
 

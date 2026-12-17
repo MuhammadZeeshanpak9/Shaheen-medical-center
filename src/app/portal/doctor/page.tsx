@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { data } from "@/lib/data";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
 import { useCurrentUser } from "@/lib/data/hooks";
 import DoctorQueue from "@/components/portal/doctor/DoctorQueue";
 import ConsultationForm from "@/components/portal/doctor/ConsultationForm";
+import DoctorStatsCard from "@/components/portal/doctor/DoctorStatsCard";
 import PortalButton from "@/components/portal/PortalButton";
 import type { Visit } from "@/lib/data/contract";
 
@@ -14,20 +15,46 @@ export default function DoctorPage() {
   const [activeVisit, setActiveVisit] = useState<Visit | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [lastFinishedVisitId, setLastFinishedVisitId] = useState<string | null>(null);
+  const [pendingVisitId, setPendingVisitId] = useState<string | null>(null);
+  // Addendum 19: guards against a double click or a React StrictMode
+  // double-invoke sending startConsultation twice for the same visit while
+  // the first call is still in flight — the ref (not state) check is
+  // synchronous, so it closes the race a state-only guard can't.
+  const startingVisitIdRef = useRef<string | null>(null);
 
   const fetchPatient = useCallback(() => (activeVisit ? data.getPatient(activeVisit.patientId) : Promise.resolve({ ok: true as const, data: null })), [activeVisit]);
   const { data: patient } = useContractQuery(fetchPatient, undefined);
 
   async function handleSelectVisit(visit: Visit) {
-    if (visit.status === "waiting") {
+    if (visit.status !== "waiting") {
+      setActiveVisit(visit);
+      return;
+    }
+    if (startingVisitIdRef.current === visit.id) return;
+    startingVisitIdRef.current = visit.id;
+    setPendingVisitId(visit.id);
+    try {
       const res = await data.startConsultation(visit.id);
       if (!res.ok) {
+        // Defense in depth: a repeat call that still somehow reaches the
+        // server as INVALID_TRANSITION might just mean another request
+        // already started this visit for us (e.g. a prior click's response
+        // was still in flight) — re-read the visit and treat it as "already
+        // started" for this doctor instead of showing a raw error.
+        if (res.code === "INVALID_TRANSITION") {
+          const reread = await data.getVisit(visit.id);
+          if (reread.ok && reread.data.status === "in_consultation" && reread.data.doctorId === visit.doctorId) {
+            setActiveVisit(reread.data);
+            return;
+          }
+        }
         alert(res.message);
         return;
       }
       setActiveVisit(res.data);
-    } else {
-      setActiveVisit(visit);
+    } finally {
+      startingVisitIdRef.current = null;
+      setPendingVisitId(null);
     }
   }
 
@@ -36,8 +63,11 @@ export default function DoctorPage() {
   return (
     <div className="mx-auto flex max-w-6xl gap-6">
       <aside className="w-64 shrink-0">
+        <div className="mb-4">
+          <DoctorStatsCard />
+        </div>
         <h2 className="mb-2 font-semibold text-navy">Queue</h2>
-        <DoctorQueue doctorId={user.id} onSelect={handleSelectVisit} activeVisitId={activeVisit?.id} />
+        <DoctorQueue doctorId={user.id} onSelect={handleSelectVisit} activeVisitId={activeVisit?.id} pendingVisitId={pendingVisitId} />
       </aside>
 
       <section className="flex-1">
@@ -64,6 +94,7 @@ export default function DoctorPage() {
             </div>
 
             <ConsultationForm
+              key={activeVisit.id}
               visit={activeVisit}
               onFinished={() => {
                 setNotice("Visit finished — sent to pharmacy and reception.");

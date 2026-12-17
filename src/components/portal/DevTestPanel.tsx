@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { DATA_MODE } from "@/lib/data";
 import { getDevControls, setDevControls, randomLatency } from "@/lib/data/mock/dev-controls";
-import { resetDemoData } from "@/lib/data/mock/adapter";
 import PortalButton from "./PortalButton";
 import type { UserProfile } from "@/lib/data/contract";
 
@@ -14,6 +13,22 @@ export default function DevTestPanel({ currentUser }: { currentUser: UserProfile
   const [failingSave, setFailingSave] = useState(false);
 
   if (DATA_MODE !== "mock") return null;
+
+  // Addendum 18, item 2 (amendment B): dynamically imported, only from
+  // inside this already-DATA_MODE-gated branch and only on click — a static
+  // top-level `import { resetDemoData } from "@/lib/data/mock/adapter"`
+  // pulled the whole mock adapter module (and its demo-fixtures.ts
+  // dependency, carrying the literal demo password strings) into every
+  // build's client bundle regardless of DATA_MODE, confirmed by a real
+  // build+grep. A dynamic import here lets the bundler split it into its
+  // own chunk that a supabase-mode build never actually loads/ships to a
+  // real user, since this whole branch already returned null above.
+  async function handleResetDemoData() {
+    if (!confirm("Reset all demo data?")) return;
+    const { resetDemoData } = await import("@/lib/data/mock/adapter");
+    resetDemoData();
+    location.reload();
+  }
 
   function toggleLatency(on: boolean) {
     setLatencyOn(on);
@@ -54,12 +69,7 @@ export default function DevTestPanel({ currentUser }: { currentUser: UserProfile
             <PortalButton
               variant="secondary"
               className="w-full"
-              onClick={() => {
-                if (confirm("Reset all demo data?")) {
-                  resetDemoData();
-                  location.reload();
-                }
-              }}
+              onClick={handleResetDemoData}
             >
               Reset demo data
             </PortalButton>

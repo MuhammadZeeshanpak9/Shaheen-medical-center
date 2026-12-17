@@ -19,3 +19,13 @@ export function sumTotals(amounts: number[]): number {
 export function roundMoney(amount: number): number {
   return Math.round((amount + Number.EPSILON) * 100) / 100;
 }
+
+/**
+ * Formats a money amount with 2 decimals only when it isn't a whole number
+ * (Addendum 20, item 1) — "139.50" but "140", not "140.00". Rounds first so
+ * floating-point drift (e.g. 139.49999999999997) can't leak a spurious decimal.
+ */
+export function formatMoney(amount: number): string {
+  const rounded = roundMoney(amount);
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2);
+}

@@ -6,13 +6,21 @@ import type {
   ChargesSummary,
   ChargeLineType,
   DataContract,
+  DoctorVisitStats,
+  DoctorVisitStatsPeriod,
   ErrorCode,
+  LedgerSummary,
   ListItem,
   Medicine,
   Paginated,
   PaginationParams,
   Patient,
+  PatientHistoryVisit,
   PharmacyPatientView,
+  ReceivableBalance,
+  ReceivableEntryRow,
+  ReceivableListRow,
+  ReceivableScope,
   Result,
   Role,
   SalesReport,
@@ -21,18 +29,24 @@ import type {
   UserProfile,
   Visit,
   VisitChargeLine,
+  WalkinBill,
+  WalkinBillLine,
+  WalkinBillLineInput,
+  WalkinServiceCatalogItem,
   WhatsappReminder,
 } from "@/lib/data/contract";
 import { isValidTransition, canCancel, canReopen } from "@/lib/visit-status";
-import { karachiDateKey } from "@/lib/datetime";
+import { karachiDateKey, karachiDayBounds, karachiWeekBounds, karachiMonthBounds } from "@/lib/datetime";
 import { normalizePkPhone } from "@/lib/phone";
 import { packToBaseUnits, lineTotal, sumTotals, roundMoney } from "@/lib/money";
 import { getState, mutateState, resetDemoData } from "./store";
+import type { MockStockMovement, MockReceivableEntry } from "./store";
 import { mockId } from "./ids";
 import { matchesPatientSearch, nextPatientCode, scopePatientForRole, scopeVisitForRole } from "./helpers";
 import { publishVisitEvent } from "./realtime";
 import { applyDevLatencyAndFaults } from "./dev-controls";
 import { readSessionCookieClient, setSessionCookie, clearSessionCookie } from "./session";
+import { createWalkinBillSchema, voidWalkinBillSchema, walkinServiceNameSchema, walkinServicePriceSchema } from "@/lib/validation/walkin-bill";
 
 function ok<T>(data: T): Result<T> {
   return { ok: true, data };
@@ -121,6 +135,18 @@ function withPatientInfoMany(visits: StoredVisit[]): Visit[] {
   return visits.map(withPatientInfo);
 }
 
+/** Who created a walk-in bill — read from the walkin_bill_created audit row (no dedicated column; see WalkinBill.servedByUsername). */
+function servedByUsernameFor(billId: string): string | undefined {
+  const row = getState().auditLog.find((a) => a.action === "walkin_bill_created" && a.entityId === billId);
+  if (!row) return undefined;
+  return getState().users.find((u) => u.id === row.actorId)?.username;
+}
+
+function withServedBy(bill: WalkinBill & { idempotencyKey?: string }): WalkinBill {
+  const { idempotencyKey: _idempotencyKey, ...rest } = bill;
+  return { ...rest, servedByUsername: servedByUsernameFor(bill.id) };
+}
+
 /** Buckets a dispensed-at timestamp into its Karachi-calendar period key + display label, for the sales report. */
 function salesPeriodFor(date: Date, groupBy: "day" | "week" | "month"): { key: string; label: string } {
   const dayKey = karachiDateKey(date); // "YYYY-MM-DD" in Karachi time
@@ -150,6 +176,36 @@ function chargesSummaryFor(visitId: string): ChargesSummary {
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const total = roundMoney(lines.reduce((sum, l) => sum + (l.amount ?? 0), 0));
   return { visitId, lines, total, finalized: !!visit?.chargesFinalizedAt };
+}
+
+// -------------------------------------------------------------------
+// Pending (partial) payments ledger (Addendum 17, Part A) — mirrors the SQL
+// side's receivable_entries + get_balance/receive_pending_payment/write_off_pending.
+// -------------------------------------------------------------------
+type ReceivableIdentity = { patientId: string } | { customerPhone: string };
+
+function balanceFor(scope: ReceivableScope, identity: ReceivableIdentity): number {
+  const entries = getState().receivableEntries.filter((e) => {
+    if (e.scope !== scope) return false;
+    if ("patientId" in identity) return e.patientId === identity.patientId;
+    return e.customerPhone === identity.customerPhone;
+  });
+  const sumOf = (type: "due" | "payment" | "writeoff") => entries.filter((e) => e.entryType === type).reduce((sum, e) => sum + e.amount, 0);
+  return roundMoney(sumOf("due") - sumOf("payment") - sumOf("writeoff"));
+}
+
+function allowedReadScopesFor(role: Role): ReceivableScope[] {
+  if (role === "receptionist") return ["charges", "medicine"];
+  if (role === "pharmacy") return ["medicine", "walkin"];
+  if (role === "admin") return ["charges", "medicine", "walkin"];
+  return [];
+}
+
+/** Appends a ledger entry directly (bypasses the public RPC-equivalent validation — used only from trusted billing-flow call sites). */
+function pushReceivableEntry(entry: Omit<MockReceivableEntry, "id" | "createdAt">): void {
+  mutateState((draft) => {
+    draft.receivableEntries.push({ ...entry, id: mockId("recv"), createdAt: new Date().toISOString() });
+  });
 }
 
 /**
@@ -308,6 +364,87 @@ export const mockAdapter: DataContract = {
     });
   },
 
+  // Addendum 17, Part B: any doctor (cross-doctor, unlike getPatientVisitHistory
+  // above which requires the calling doctor to already have a visit with this
+  // patient) or admin — finished visits only, never money fields. Mirrors
+  // get_patient_history's SQL semantics exactly.
+  async getPatientHistory(patientId, limit = 20, before) {
+    return withCaller((caller) => {
+      if (caller.role !== "doctor" && caller.role !== "admin") return forbidden<PatientHistoryVisit[]>();
+      // Addendum 20, item 4b: clamp rather than reject — mirrors get_patient_history's SQL-side clamp.
+      const clampedLimit = Math.max(1, Math.min(limit ?? 20, 50));
+      const state = getState();
+      const rows = state.visits
+        .filter((v) => v.patientId === patientId && (v.status === "prescribed" || v.status === "dispensed"))
+        .filter((v) => !before || (v.prescribedAt ?? v.createdAt) < before)
+        .sort((a, b) => (b.prescribedAt ?? b.createdAt).localeCompare(a.prescribedAt ?? a.createdAt))
+        .slice(0, clampedLimit);
+      const result: PatientHistoryVisit[] = rows.map((v) => {
+        const doctor = state.users.find((u) => u.id === v.doctorId);
+        return {
+          visitId: v.id,
+          visitDate: v.prescribedAt ?? v.createdAt,
+          doctorName: doctor?.fullName ?? "Unknown",
+          vitals: v.vitals ?? null,
+          symptoms: v.symptomIds.map((id) => state.symptoms.find((s) => s.id === id)?.name).filter((n): n is string => !!n),
+          diagnoses: v.diagnosisIds.map((id) => state.diagnoses.find((d) => d.id === id)?.name).filter((n): n is string => !!n),
+          medicines: v.medicines.map((m) => ({ name: m.medicineName, quantity: m.quantity, isPack: m.isPack, instructions: m.instructions })),
+          tests: v.testIds.map((id) => state.tests.find((t) => t.id === id)?.name).filter((n): n is string => !!n),
+        };
+      });
+      return ok(result);
+    });
+  },
+
+  // Addendum 17, Part B: writes exactly one audit_log row per panel OPEN —
+  // the UI calls this once when a history panel is opened, never on
+  // pagination ("show more") steps, which only call getPatientHistory above.
+  async markPatientHistoryViewed(patientId) {
+    return withCallerMutation((caller) => {
+      if (caller.role !== "doctor" && caller.role !== "admin") return forbidden<void>();
+      addAudit(caller, "patient_history_viewed", "patient", patientId);
+      return ok(undefined);
+    });
+  },
+
+  // Addendum 17, Part C: mirrors doctor_visit_stats' SQL semantics exactly —
+  // FINISHED visits only, bucketed by prescribedAt in Asia/Karachi, Monday-
+  // start weeks, calendar months, current + previous-equivalent period.
+  async getDoctorVisitStats(period: DoctorVisitStatsPeriod, doctorId?: string) {
+    return withCaller((caller) => {
+      if (caller.role !== "doctor" && caller.role !== "admin") return forbidden<DoctorVisitStats>();
+      const targetDoctorId = caller.role === "doctor" ? caller.id : (doctorId ?? null);
+
+      const now = new Date();
+      const bounds = period === "day" ? karachiDayBounds(now) : period === "week" ? karachiWeekBounds(now) : karachiMonthBounds(now);
+      const periodLengthMs = bounds.endUtc.getTime() - bounds.startUtc.getTime();
+      const prevStart = new Date(bounds.startUtc.getTime() - periodLengthMs);
+      const prevEnd = bounds.startUtc;
+
+      const state = getState();
+      const finished = state.visits.filter((v) => (v.status === "prescribed" || v.status === "dispensed") && (!targetDoctorId || v.doctorId === targetDoctorId));
+
+      function countFor(startUtc: Date, endUtc: Date) {
+        const inRange = finished.filter((v) => {
+          const t = new Date(v.prescribedAt ?? v.createdAt);
+          return t >= startUtc && t < endUtc;
+        });
+        return { visits: inRange.length, uniquePatients: new Set(inRange.map((v) => v.patientId)).size };
+      }
+
+      const current = countFor(bounds.startUtc, bounds.endUtc);
+      const previous = countFor(prevStart, prevEnd);
+
+      return ok({
+        doctorId: targetDoctorId,
+        periodVisits: current.visits,
+        periodUniquePatients: current.uniquePatients,
+        previousPeriodVisits: previous.visits,
+        previousPeriodUniquePatients: previous.uniquePatients,
+      } satisfies DoctorVisitStats);
+    });
+  },
+
   // -------------------------------------------------------------------
   // Visits
   // -------------------------------------------------------------------
@@ -443,6 +580,14 @@ export const mockAdapter: DataContract = {
       const visit = getState().visits.find((v) => v.id === visitId);
       if (!visit) return fail("NOT_FOUND", "Visit not found.");
       if (visit.doctorId !== caller.id) return forbidden<Visit>();
+      // Addendum 19: a re-entry on a visit this same doctor already started
+      // is a harmless no-op — no audit row, no state change, no error. A
+      // double click, a React StrictMode double-invoke, or a refresh landing
+      // here again must not surface INVALID_TRANSITION for in_consultation ->
+      // in_consultation.
+      if (visit.status === "in_consultation") {
+        return ok(withPatientInfo(visit));
+      }
       if (!isValidTransition(visit.status, "in_consultation")) {
         return fail("INVALID_TRANSITION", `Cannot move visit from ${visit.status} to in_consultation.`);
       }
@@ -695,7 +840,18 @@ export const mockAdapter: DataContract = {
     });
   },
 
-  async finalizeCharges(visitId) {
+  // Addendum 20, item 2: a re-finalize (receiptNumber already set) must NOT
+  // write a fresh full due+payment pair — that would double-count whatever
+  // was already recorded for this visit. Instead the ledger always reflects
+  // the visit's CURRENT total exactly once: on re-finalize, compute the delta
+  // between the revised total and the sum of 'due' already posted for this
+  // visit. A higher total posts a 'due' for the delta only; a lower total
+  // posts a 'writeoff' for the reduction, but only if the patient's
+  // charges-scope balance covers it (otherwise reject and change nothing).
+  // On re-finalize, amountReceived means the ADDITIONAL amount received now
+  // (default = the full outstanding delta, never negative) — mirrors
+  // finalize_charges in 0024_receivable_rpcs.sql exactly.
+  async finalizeCharges(visitId, amountReceived) {
     return withCallerMutation((caller) => {
       if (caller.role !== "receptionist" && caller.role !== "admin") return forbidden<{ visit: Visit; charges: ChargesSummary }>();
       const visit = getState().visits.find((v) => v.id === visitId);
@@ -704,7 +860,9 @@ export const mockAdapter: DataContract = {
 
       // Idempotent: calling again with no reopen in between is a complete no-op (double-click-safe).
       if (visit.chargesFinalizedAt) {
-        return ok({ visit: withPatientInfo(visit), charges: chargesSummaryFor(visitId) });
+        const charges = chargesSummaryFor(visitId);
+        const pending = balanceFor("charges", { patientId: visit.patientId });
+        return ok({ visit: withPatientInfo(visit), charges: { ...charges, amountReceived: charges.total - pending, pending } });
       }
 
       const lines = getState().visitCharges.filter((c) => c.visitId === visitId);
@@ -715,7 +873,52 @@ export const mockAdapter: DataContract = {
         return fail("VALIDATION_ERROR", "Every charge line needs an amount before finalizing.", { lineId: missingAmount.id });
       }
 
-      const previousTotal = chargesSummaryFor(visitId).total;
+      const total = chargesSummaryFor(visitId).total;
+      const isRefinalize = visit.receiptNumber !== undefined;
+      // Addendum 20b, fix 1: net of this visit's OWN prior write-offs, not
+      // just the sum of its 'due' rows — otherwise a re-finalize at an
+      // already-reduced total recomputes the same negative delta again and
+      // writes a second write-off for the same reduction. write_off_pending
+      // (the admin-only RPC) deliberately never sets visitId, so it can
+      // never leak into this visit-scoped figure.
+      const visitEntries = getState().receivableEntries.filter((e) => e.scope === "charges" && e.visitId === visitId);
+      const dueAlready = roundMoney(
+        visitEntries.filter((e) => e.entryType === "due").reduce((sum, e) => sum + e.amount, 0) -
+          visitEntries.filter((e) => e.entryType === "writeoff").reduce((sum, e) => sum + e.amount, 0)
+      );
+
+      let received: number;
+      let delta: number;
+      if (isRefinalize) {
+        delta = roundMoney(total - dueAlready);
+        if (delta < 0) {
+          // Addendum 20b, fix 2: bounded by the LESSER of the patient's
+          // overall charges balance and this visit's own unpaid amount
+          // (this visit's net due minus this visit's own payments) — both
+          // bounds are necessary since receive_pending_payment's mock
+          // equivalent records payments with no visitId at all.
+          const currentBalance = balanceFor("charges", { patientId: visit.patientId });
+          const visitPayments = visitEntries.filter((e) => e.entryType === "payment").reduce((sum, e) => sum + e.amount, 0);
+          const visitUnpaid = roundMoney(dueAlready - visitPayments);
+          const allowedReduction = Math.min(currentBalance, visitUnpaid);
+          if (allowedReduction < Math.abs(delta)) {
+            return fail("VALIDATION_ERROR", "The revised total is lower than the amount already paid; ask the admin to handle the refund.");
+          }
+          received = 0;
+        } else {
+          received = amountReceived ?? delta;
+          if (received < 0 || received > delta) {
+            return fail("VALIDATION_ERROR", `Amount received must be between 0 and the outstanding delta (${delta}).`, { field: "amountReceived" });
+          }
+        }
+      } else {
+        received = amountReceived ?? total;
+        if (received < 0 || received > total) {
+          return fail("VALIDATION_ERROR", `Amount received must be between 0 and the total (${total}).`, { field: "amountReceived" });
+        }
+        delta = total;
+      }
+
       let updatedVisit: StoredVisit | undefined;
       mutateState((draft) => {
         const v = draft.visits.find((x) => x.id === visitId)!;
@@ -732,10 +935,20 @@ export const mockAdapter: DataContract = {
         updatedVisit = v;
       });
 
+      if (isRefinalize && delta < 0) {
+        pushReceivableEntry({ scope: "charges", patientId: visit.patientId, visitId, entryType: "writeoff", amount: Math.abs(delta), note: "charges revised", createdBy: caller.id });
+      } else if (delta > 0) {
+        pushReceivableEntry({ scope: "charges", patientId: visit.patientId, visitId, entryType: "due", amount: delta, createdBy: caller.id });
+      }
+      if (received > 0) {
+        pushReceivableEntry({ scope: "charges", patientId: visit.patientId, visitId, entryType: "payment", amount: received, createdBy: caller.id });
+      }
+
       const charges = chargesSummaryFor(visitId);
-      addAudit(caller, "charges_finalized", "visit", visitId, { revision: updatedVisit!.receiptRevision, previousTotal, total: charges.total });
+      const pending = balanceFor("charges", { patientId: visit.patientId });
+      addAudit(caller, "charges_finalized", "visit", visitId, { revision: updatedVisit!.receiptRevision, previousTotal: total, total: charges.total, amountReceived: received, isRefinalize, delta, pending });
       publishVisitEvent({ type: "visit_changed", visitId, recipients: { roles: ["receptionist", "pharmacy"] } });
-      return ok({ visit: withPatientInfo(updatedVisit!), charges });
+      return ok({ visit: withPatientInfo(updatedVisit!), charges: { ...charges, amountReceived: received, pending } });
     });
   },
 
@@ -780,7 +993,7 @@ export const mockAdapter: DataContract = {
     });
   },
 
-  async dispenseVisit(visitId, lines, addedLines = [], discountPercent = 0) {
+  async dispenseVisit(visitId, lines, addedLines = [], discountPercent = 0, amountReceived) {
     return withCallerMutation((caller) => {
       if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden();
       if (discountPercent === null || discountPercent === undefined || Number.isNaN(discountPercent)) {
@@ -867,6 +1080,8 @@ export const mockAdapter: DataContract = {
 
       let bill: Bill | undefined;
       let createdBillItems: BillItem[] = [];
+      let validationError: Result<unknown> | undefined;
+      let received = 0;
       mutateState((draft) => {
         const v = draft.visits.find((x) => x.id === visitId)!;
         const lineTotals: number[] = [];
@@ -874,7 +1089,6 @@ export const mockAdapter: DataContract = {
         for (const medId of medicineIdsSorted) {
           const medicine = draft.medicines.find((m) => m.id === medId)!;
           const entry = aggregated.get(medId)!;
-          medicine.stockOnHand -= entry.baseUnits;
           const total = lineTotal(entry.baseUnits, medicine.pricePerUnit);
           lineTotals.push(total);
           items.push({
@@ -892,6 +1106,27 @@ export const mockAdapter: DataContract = {
         const medicineSubtotal = sumTotals(lineTotals);
         const discountAmount = roundMoney(medicineSubtotal * (discountPercent / 100));
         const medicineTotal = roundMoney(medicineSubtotal - discountAmount);
+
+        // Addendum 17, A2b: default (undefined) = full medicine total after discount.
+        received = amountReceived ?? medicineTotal;
+        if (received < 0 || received > medicineTotal) {
+          validationError = fail("VALIDATION_ERROR", `Amount received must be between 0 and the medicine total (${medicineTotal}).`, { field: "amountReceived" });
+          return;
+        }
+
+        for (const medId of medicineIdsSorted) {
+          const medicine = draft.medicines.find((m) => m.id === medId)!;
+          const entry = aggregated.get(medId)!;
+          medicine.stockOnHand -= entry.baseUnits;
+          draft.stockMovements.push({
+            id: mockId("stockmv"),
+            medicineId: medicine.id,
+            movementType: "sale",
+            quantity: -entry.baseUnits,
+            createdAt: new Date().toISOString(),
+          });
+        }
+
         const grandTotal = sumTotals([chargesTotal, medicineTotal]);
         bill = {
           id: mockId("bill"),
@@ -904,6 +1139,8 @@ export const mockAdapter: DataContract = {
           medicineTotal,
           grandTotal,
           createdAt: new Date().toISOString(),
+          amountReceived: received,
+          pending: medicineTotal - received,
         };
         draft.billSequence += 1;
         draft.bills.push(bill);
@@ -912,14 +1149,23 @@ export const mockAdapter: DataContract = {
         v.status = "dispensed";
         v.dispensedAt = new Date().toISOString();
       });
+      if (validationError) return validationError as Result<{ visit: Visit; bill: Bill; billItems: BillItem[] }>;
 
       const updatedVisit = getState().visits.find((v) => v.id === visitId)!;
+      if (bill!.medicineTotal > 0) {
+        pushReceivableEntry({ scope: "medicine", patientId: updatedVisit.patientId, visitId, billId: bill!.id, entryType: "due", amount: bill!.medicineTotal, createdBy: caller.id });
+      }
+      if (received > 0) {
+        pushReceivableEntry({ scope: "medicine", patientId: updatedVisit.patientId, visitId, billId: bill!.id, entryType: "payment", amount: received, createdBy: caller.id });
+      }
       addAudit(caller, "visit_dispensed", "visit", visitId, {
         billId: bill!.id,
         medicineSubtotal: bill!.medicineSubtotal,
         discountPercent: bill!.discountPercent,
         discountAmount: bill!.discountAmount,
         medicineTotal: bill!.medicineTotal,
+        amountReceived: received,
+        pending: bill!.medicineTotal - received,
       });
       const pharmacyAdded = createdBillItems.filter((i) => i.source === "pharmacy_added");
       if (pharmacyAdded.length > 0) {
@@ -991,6 +1237,7 @@ export const mockAdapter: DataContract = {
         const m = draft.medicines.find((x) => x.id === medicineId)!;
         m.stockOnHand += baseUnits;
         m.pricePerUnit = pricePerUnit; // price changes only via stock-in, never at sale time or via list edit
+        draft.stockMovements.push({ id: mockId("stockmv"), medicineId, movementType: "stock_in", quantity: baseUnits, createdAt: new Date().toISOString() });
       });
       const updated = getState().medicines.find((m) => m.id === medicineId)!;
       addAudit(caller, "stock_in", "medicine", medicineId, { baseUnits, pricePerUnit });
@@ -1010,6 +1257,7 @@ export const mockAdapter: DataContract = {
       if (newStock < 0) return fail("VALIDATION_ERROR", "Stock cannot go below zero.", { field: "deltaBaseUnits" });
       mutateState((draft) => {
         draft.medicines.find((m) => m.id === medicineId)!.stockOnHand = newStock;
+        draft.stockMovements.push({ id: mockId("stockmv"), medicineId, movementType: "adjustment", quantity: deltaBaseUnits, reason, createdAt: new Date().toISOString() });
       });
       const updated = getState().medicines.find((m) => m.id === medicineId)!;
       addAudit(caller, "stock_adjusted", "medicine", medicineId, { deltaBaseUnits, reason });
@@ -1287,9 +1535,27 @@ export const mockAdapter: DataContract = {
   // Bills
   // -------------------------------------------------------------------
   async getBill(visitId) {
-    return withCaller(() => {
+    return withCaller((caller) => {
       const bill = getState().bills.find((b) => b.visitId === visitId) ?? null;
-      return ok(bill);
+      if (!bill) return ok(null);
+      // Addendum 22, item 5: derive amountReceived/pending from THIS
+      // visit's own ledger rows, not the patient-wide balance — and only
+      // for pharmacy/admin (get_visit_ledger_summary's own role scoping),
+      // mirroring the Supabase adapter's getBill exactly. Reception gets
+      // these fields left undefined rather than a FORBIDDEN failure.
+      let amountReceived: number | undefined;
+      let pending: number | undefined;
+      if (caller.role === "pharmacy" || caller.role === "admin") {
+        const entries = getState().receivableEntries.filter((e) => e.scope === "medicine" && e.visitId === visitId);
+        const sumOf = (type: "due" | "payment" | "writeoff") => entries.filter((e) => e.entryType === type).reduce((sum, e) => sum + e.amount, 0);
+        const totalDue = roundMoney(sumOf("due"));
+        const totalPaid = roundMoney(sumOf("payment"));
+        const totalWrittenOff = roundMoney(sumOf("writeoff"));
+        amountReceived = totalPaid;
+        pending = roundMoney(totalDue - totalPaid - totalWrittenOff);
+      }
+      const result: Bill = { ...bill, amountReceived, pending };
+      return ok(result);
     });
   },
 
@@ -1310,11 +1576,22 @@ export const mockAdapter: DataContract = {
         const receptionTotal = chargesSummaryFor(visit.id).total;
         const medicineTotal = bill?.medicineTotal ?? 0;
         const { key, label } = salesPeriodFor(new Date(visit.dispensedAt!), groupBy);
-        const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0 };
+        const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 };
         row.visitCount += 1;
         row.receptionTotal = roundMoney(row.receptionTotal + receptionTotal);
         row.medicineTotal = roundMoney(row.medicineTotal + medicineTotal);
         row.grandTotal = roundMoney(row.receptionTotal + row.medicineTotal);
+        buckets.set(key, row);
+      }
+
+      // Walk-in revenue is bucketed and totalled SEPARATELY from visit revenue
+      // (Addendum 11) — it is never folded into grandTotal above, which stays
+      // visit-only in meaning. Only active (non-voided) bills count.
+      const walkinBills = getState().walkinBills.filter((b) => b.status === "active" && b.createdAt >= fromDate && b.createdAt <= toDate);
+      for (const wb of walkinBills) {
+        const { key, label } = salesPeriodFor(new Date(wb.createdAt), groupBy);
+        const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 };
+        row.walkinTotal = roundMoney(row.walkinTotal + wb.grandTotal);
         buckets.set(key, row);
       }
 
@@ -1325,8 +1602,9 @@ export const mockAdapter: DataContract = {
           receptionTotal: roundMoney(acc.receptionTotal + r.receptionTotal),
           medicineTotal: roundMoney(acc.medicineTotal + r.medicineTotal),
           grandTotal: roundMoney(acc.grandTotal + r.grandTotal),
+          walkinTotal: roundMoney(acc.walkinTotal + r.walkinTotal),
         }),
-        { visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0 },
+        { visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 },
       );
 
       return ok({ groupBy, rows, totals });
@@ -1344,6 +1622,704 @@ export const mockAdapter: DataContract = {
       if (filters.toDate) rows = rows.filter((r) => r.scheduledFor <= filters.toDate!);
       rows = [...rows].sort((a, b) => b.scheduledFor.localeCompare(a.scheduledFor));
       return ok(paginate(rows, pagination));
+    });
+  },
+
+  // -------------------------------------------------------------------
+  // Walk-in bills (Addendum 11) — pharmacy/admin only, independent of any visit/patient.
+  // -------------------------------------------------------------------
+  async createWalkinBill(input) {
+    return withCallerMutation((caller) => {
+      if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden();
+
+      // Idempotency check FIRST, before any other validation — a retry with the
+      // same key must return the original bill unchanged, even if the retry's
+      // payload differs (it's authoritative over whatever arrives with it).
+      const existing = getState().walkinBills.find((b) => b.idempotencyKey === input.idempotencyKey);
+      if (existing) {
+        const items = getState().walkinBillItems.filter((i) => i.billId === existing.id).map(({ billId: _billId, ...rest }) => rest);
+        return ok({ bill: withServedBy(existing), items });
+      }
+
+      const parsed = createWalkinBillSchema.safeParse(input);
+      if (!parsed.success) {
+        return fail("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid input.", { issues: parsed.error.issues });
+      }
+      const maxDiscount = getState().settings.maxDiscountPercent;
+      if (input.discountPercent > maxDiscount) {
+        return fail("VALIDATION_ERROR", `Discount cannot exceed the configured maximum of ${maxDiscount}%.`, { field: "discountPercent", max: maxDiscount });
+      }
+
+      let customerPhone: string | undefined;
+      let customerPhoneDisplay: string | undefined;
+      if (input.customerPhone && input.customerPhone.trim()) {
+        const normalized = normalizePkPhone(input.customerPhone);
+        if (!normalized) return fail("VALIDATION_ERROR", "Invalid phone number.", { field: "customerPhone" });
+        customerPhone = normalized;
+        customerPhoneDisplay = input.customerPhone.trim();
+      }
+
+      // Resolve each line's name/price/qty/total. Stock/test prices are always
+      // server-resolved (any client-sent price for those kinds is ignored);
+      // service prices are always caller-supplied — see WalkinBillLineInput's doc comment.
+      interface ResolvedLine {
+        kind: WalkinBillLineInput["kind"];
+        medicineId: string | null;
+        testId: string | null;
+        serviceId: string | null;
+        lineName: string;
+        quantity: number;
+        unitPrice: number;
+        lineTotal: number;
+      }
+      const resolved: ResolvedLine[] = [];
+      // Aggregate stock deductions per medicine, same approach as dispenseVisit.
+      const stockNeeded = new Map<string, number>();
+      // Addendum 15, item 3: collect test-line price overrides to record in the audit log.
+      const testPriceOverrides: Array<{ testId: string; testName: string; masterPrice: number | null; enteredPrice: number }> = [];
+
+      for (const line of input.lines) {
+        if (line.kind === "stock") {
+          const medicine = getState().medicines.find((m) => m.id === line.medicineId);
+          if (!medicine) return fail("NOT_FOUND", "Medicine not found.", { medicineId: line.medicineId });
+          if (!medicine.isActive) return fail("VALIDATION_ERROR", "Medicine is not active.", { medicineId: line.medicineId });
+          const baseUnits = packToBaseUnits(line.quantity, medicine.unitsPerPack, line.isPack);
+          stockNeeded.set(medicine.id, (stockNeeded.get(medicine.id) ?? 0) + baseUnits);
+          const total = lineTotal(baseUnits, medicine.pricePerUnit);
+          resolved.push({ kind: "stock", medicineId: medicine.id, testId: null, serviceId: null, lineName: medicine.name, quantity: baseUnits, unitPrice: medicine.pricePerUnit, lineTotal: total });
+        } else if (line.kind === "test") {
+          const test = getState().tests.find((t) => t.id === line.testId);
+          if (!test) return fail("NOT_FOUND", "Test not found.", { testId: line.testId });
+          // Addendum 15, item 3: use the caller-supplied override when sent;
+          // otherwise fall back to the master price. If there's no override
+          // AND no master price, there is no price to bill at all — reject
+          // explicitly instead of silently billing Rs 0.
+          let price: number;
+          if (line.unitPrice !== undefined) {
+            price = line.unitPrice;
+            if (test.pricePerTest !== null && test.pricePerTest !== undefined && test.pricePerTest !== price) {
+              testPriceOverrides.push({ testId: test.id, testName: test.name, masterPrice: test.pricePerTest, enteredPrice: price });
+            } else if (test.pricePerTest === null || test.pricePerTest === undefined) {
+              testPriceOverrides.push({ testId: test.id, testName: test.name, masterPrice: null, enteredPrice: price });
+            }
+          } else if (test.pricePerTest !== null && test.pricePerTest !== undefined) {
+            price = test.pricePerTest;
+          } else {
+            return fail("VALIDATION_ERROR", "This test has no price set. Ask the admin to set it, or enter a price.", { testId: line.testId });
+          }
+          const total = lineTotal(line.quantity, price);
+          resolved.push({ kind: "test", medicineId: null, testId: test.id, serviceId: null, lineName: test.name, quantity: line.quantity, unitPrice: price, lineTotal: total });
+        } else {
+          let lineName = line.lineName?.trim();
+          let catalogPrice: number | undefined;
+          if (line.serviceId) {
+            const svc = getState().walkinServices.find((s) => s.id === line.serviceId);
+            if (!svc) return fail("NOT_FOUND", "Service not found.", { serviceId: line.serviceId });
+            if (!svc.isActive) return fail("VALIDATION_ERROR", "Service is not active.", { serviceId: line.serviceId });
+            lineName = lineName || svc.name;
+            catalogPrice = svc.defaultPrice;
+          }
+          if (!lineName) return fail("VALIDATION_ERROR", "A service line requires a name.", { line });
+          const total = lineTotal(line.quantity, line.unitPrice);
+          resolved.push({ kind: "service", medicineId: null, testId: null, serviceId: line.serviceId, lineName, quantity: line.quantity, unitPrice: line.unitPrice, lineTotal: total });
+          if (line.serviceId && catalogPrice !== undefined && catalogPrice !== line.unitPrice) {
+            // audited after the mutation below, once the bill id exists
+          }
+        }
+      }
+
+      // All-or-nothing stock check (ascending medicine id order, same rule as dispenseVisit).
+      const medIdsSorted = Array.from(stockNeeded.keys()).sort();
+      for (const medId of medIdsSorted) {
+        const medicine = getState().medicines.find((m) => m.id === medId)!;
+        const needed = stockNeeded.get(medId)!;
+        if (medicine.stockOnHand < needed) {
+          return fail("INSUFFICIENT_STOCK", `Insufficient stock for ${medicine.name}.`, {
+            medicineId: medicine.id,
+            medicineName: medicine.name,
+            available: medicine.stockOnHand,
+            requested: needed,
+          });
+        }
+      }
+
+      const subtotal = sumTotals(resolved.map((r) => r.lineTotal));
+      const discountAmount = roundMoney(subtotal * (input.discountPercent / 100));
+      const grandTotal = roundMoney(subtotal - discountAmount);
+      if (grandTotal <= 0) return fail("VALIDATION_ERROR", "Bill total must be greater than zero.");
+
+      // Addendum 17, A2c: default (undefined) = full total after discount.
+      const received = input.amountReceived ?? grandTotal;
+      if (received < 0 || received > grandTotal) {
+        return fail("VALIDATION_ERROR", `Amount received must be between 0 and the total (${grandTotal}).`, { field: "amountReceived" });
+      }
+      // A pending walk-in balance needs a traceable identity — a walk-in customer has no patient_id, only a phone.
+      if (received < grandTotal && !customerPhone) {
+        return fail("VALIDATION_ERROR", "A valid phone number is required when the walk-in bill is not paid in full.", { field: "customerPhone" });
+      }
+
+      let bill!: WalkinBill & { idempotencyKey: string };
+      let createdItems: WalkinBillLine[] = [];
+      mutateState((draft) => {
+        for (const medId of medIdsSorted) {
+          const medicine = draft.medicines.find((m) => m.id === medId)!;
+          const needed = stockNeeded.get(medId)!;
+          medicine.stockOnHand -= needed;
+        }
+        const code = `W-${String(draft.walkinBillSequence).padStart(6, "0")}`;
+        draft.walkinBillSequence += 1;
+        bill = {
+          id: mockId("walkinbill"),
+          walkinBillCode: code,
+          customerName: input.customerName.trim(),
+          customerPhone,
+          customerPhoneDisplay,
+          discountPercent: input.discountPercent,
+          discountAmount,
+          subtotal,
+          grandTotal,
+          status: "active",
+          createdAt: new Date().toISOString(),
+          idempotencyKey: input.idempotencyKey,
+          amountReceived: received,
+          pending: grandTotal - received,
+        };
+        draft.walkinBills.push(bill);
+        createdItems = resolved.map((r) => ({
+          id: mockId("walkinitem"),
+          kind: r.kind,
+          medicineId: r.medicineId,
+          testId: r.testId,
+          serviceId: r.serviceId,
+          lineName: r.lineName,
+          quantity: r.quantity,
+          unitPrice: r.unitPrice,
+          lineTotal: r.lineTotal,
+        }));
+        draft.walkinBillItems.push(...createdItems.map((i) => ({ ...i, billId: bill.id })));
+        for (const medId of medIdsSorted) {
+          const needed = stockNeeded.get(medId)!;
+          draft.stockMovements.push({ id: mockId("stockmv"), medicineId: medId, movementType: "sale", quantity: -needed, walkinBillCode: code, createdAt: new Date().toISOString() });
+        }
+      });
+
+      // A walk-in bill with no phone is only reachable when it's paid in full
+      // (the VALIDATION_ERROR above already rejects "pending without a phone"),
+      // in which case there's no balance to ever track — skip the ledger entirely.
+      if (customerPhone) {
+        if (grandTotal > 0) {
+          pushReceivableEntry({ scope: "walkin", customerPhone, customerName: bill.customerName, billId: bill.id, entryType: "due", amount: grandTotal, createdBy: caller.id });
+        }
+        if (received > 0) {
+          pushReceivableEntry({ scope: "walkin", customerPhone, customerName: bill.customerName, billId: bill.id, entryType: "payment", amount: received, createdBy: caller.id });
+        }
+      }
+
+      // Addendum 15, item 4c: exact key names the addendum specifies —
+      // walkinBillCode, customerName, lineCount, walkinSubtotal,
+      // discountPercent, discountAmount, total — plus testPriceOverrides
+      // (item 3) alongside the full line breakdown already kept for context.
+      addAudit(caller, "walkin_bill_created", "walkin_bill", bill.id, {
+        walkinBillCode: bill.walkinBillCode,
+        customerName: bill.customerName,
+        lineCount: resolved.length,
+        walkinSubtotal: bill.subtotal,
+        discountPercent: bill.discountPercent,
+        discountAmount: bill.discountAmount,
+        total: bill.grandTotal,
+        amountReceived: received,
+        pending: grandTotal - received,
+        testPriceOverrides,
+        lines: resolved.map((r) => ({ kind: r.kind, lineName: r.lineName, quantity: r.quantity, unitPrice: r.unitPrice })),
+      });
+      for (const r of resolved) {
+        if (r.kind === "service" && r.serviceId) {
+          const svc = getState().walkinServices.find((s) => s.id === r.serviceId);
+          if (svc && svc.defaultPrice !== r.unitPrice) {
+            addAudit(caller, "walkin_service_price_overridden", "walkin_service", r.serviceId, {
+              billId: bill.id,
+              catalogPrice: svc.defaultPrice,
+              enteredPrice: r.unitPrice,
+            });
+          }
+        }
+      }
+      // Walk-in bills never schedule WhatsApp reminders — there is no patient/visit to remind.
+      return ok({ bill: withServedBy(bill), items: createdItems });
+    });
+  },
+
+  async listWalkinBills(filters, pagination) {
+    return withCaller((caller) => {
+      if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden<Paginated<WalkinBill>>();
+      let rows = getState().walkinBills;
+      if (filters.fromDate) rows = rows.filter((b) => b.createdAt >= filters.fromDate!);
+      if (filters.toDate) rows = rows.filter((b) => b.createdAt <= filters.toDate!);
+      if (filters.search && filters.search.trim()) {
+        const q = filters.search.trim().toLowerCase();
+        rows = rows.filter((b) => b.walkinBillCode.toLowerCase().includes(q) || b.customerName.toLowerCase().includes(q));
+      }
+      rows = [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const paged = paginate(rows, pagination);
+      return ok({ ...paged, items: paged.items.map(withServedBy) });
+    });
+  },
+
+  async getWalkinBill(billId) {
+    return withCaller((caller) => {
+      if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden<{ bill: WalkinBill; items: WalkinBillLine[] }>();
+      const bill = getState().walkinBills.find((b) => b.id === billId);
+      if (!bill) return fail("NOT_FOUND", "Walk-in bill not found.");
+      const items = getState().walkinBillItems.filter((i) => i.billId === billId).map(({ billId: _billId, ...rest }) => rest);
+      return ok({ bill: withServedBy(bill), items });
+    });
+  },
+
+  async voidWalkinBill(billId, reason) {
+    return withCallerMutation((caller) => {
+      if (caller.role !== "admin") return forbidden<WalkinBill>();
+      const parsed = voidWalkinBillSchema.safeParse({ reason });
+      if (!parsed.success) return fail("VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid input.");
+      const bill = getState().walkinBills.find((b) => b.id === billId);
+      if (!bill) return fail("NOT_FOUND", "Walk-in bill not found.");
+      if (bill.status === "voided") return fail("BILL_ALREADY_VOIDED", "This bill has already been voided.");
+
+      const items = getState().walkinBillItems.filter((i) => i.billId === billId);
+      mutateState((draft) => {
+        const b = draft.walkinBills.find((x) => x.id === billId)!;
+        b.status = "voided";
+        b.voidedAt = new Date().toISOString();
+        b.voidReason = reason.trim();
+        draft.billVoids.push({ billId, reason: reason.trim(), voidedBy: caller.id, voidedAt: b.voidedAt });
+        for (const item of items) {
+          if (item.kind === "stock" && item.medicineId) {
+            const medicine = draft.medicines.find((m) => m.id === item.medicineId);
+            if (medicine) medicine.stockOnHand += item.quantity;
+            draft.stockMovements.push({
+              id: mockId("stockmv"),
+              medicineId: item.medicineId,
+              movementType: "adjustment",
+              quantity: item.quantity,
+              reason: `Walk-in bill ${b.walkinBillCode} voided: ${reason.trim()}`,
+              walkinBillCode: b.walkinBillCode,
+              createdAt: new Date().toISOString(),
+            });
+          }
+        }
+      });
+      const updated = getState().walkinBills.find((b) => b.id === billId)!;
+      // Addendum 17, A2c gap: a voided bill can never be paid against again —
+      // auto-write-off any remaining balance so get_balance doesn't keep
+      // reporting a phantom receivable for it forever.
+      if (updated.customerPhone) {
+        const remaining = balanceFor("walkin", { customerPhone: updated.customerPhone });
+        if (remaining > 0) {
+          pushReceivableEntry({
+            scope: "walkin",
+            customerPhone: updated.customerPhone,
+            customerName: updated.customerName,
+            billId,
+            entryType: "writeoff",
+            amount: remaining,
+            note: `auto write-off: walk-in bill ${updated.walkinBillCode} voided`,
+            createdBy: caller.id,
+          });
+        }
+      }
+      addAudit(caller, "walkin_bill_voided", "walkin_bill", billId, { reason: reason.trim(), walkinBillCode: updated.walkinBillCode });
+      return ok(withServedBy(updated));
+    });
+  },
+
+  // -------------------------------------------------------------------
+  // Walk-in services catalog (Addendum 14A) — admin writes, pharmacy+admin read active.
+  // -------------------------------------------------------------------
+  async getWalkinServices(includeInactive = false) {
+    return withCaller((caller) => {
+      if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden<WalkinServiceCatalogItem[]>();
+      let rows = getState().walkinServices;
+      if (!includeInactive || caller.role !== "admin") rows = rows.filter((s) => s.isActive);
+      return ok([...rows].sort((a, b) => a.name.localeCompare(b.name)));
+    });
+  },
+
+  async createWalkinService(name, defaultPrice) {
+    return withCallerMutation((caller) => {
+      if (caller.role !== "admin") return forbidden<WalkinServiceCatalogItem>();
+      const nameParsed = walkinServiceNameSchema.safeParse(name);
+      if (!nameParsed.success) return fail("VALIDATION_ERROR", nameParsed.error.issues[0]?.message ?? "Invalid name.", { field: "name" });
+      const priceParsed = walkinServicePriceSchema.safeParse(defaultPrice);
+      if (!priceParsed.success) return fail("VALIDATION_ERROR", "Price must be a non-negative whole number.", { field: "defaultPrice" });
+      const trimmed = nameParsed.data;
+      const dup = getState().walkinServices.find((s) => s.name.toLowerCase() === trimmed.toLowerCase());
+      if (dup) return fail("VALIDATION_ERROR", "A service with this name already exists.", { field: "name" });
+      let created!: WalkinServiceCatalogItem;
+      mutateState((draft) => {
+        created = { id: mockId("wsvc"), name: trimmed, defaultPrice, isActive: true, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+        draft.walkinServices.push(created);
+      });
+      addAudit(caller, "walkin_service_created", "walkin_service", created.id, { name: trimmed, defaultPrice });
+      return ok(created);
+    });
+  },
+
+  async renameWalkinService(id, name) {
+    return withCallerMutation((caller) => {
+      if (caller.role !== "admin") return forbidden<WalkinServiceCatalogItem>();
+      const nameParsed = walkinServiceNameSchema.safeParse(name);
+      if (!nameParsed.success) return fail("VALIDATION_ERROR", nameParsed.error.issues[0]?.message ?? "Invalid name.", { field: "name" });
+      const trimmed = nameParsed.data;
+      const existing = getState().walkinServices.find((s) => s.id === id);
+      if (!existing) return fail("NOT_FOUND", "Service not found.");
+      const dup = getState().walkinServices.find((s) => s.id !== id && s.name.toLowerCase() === trimmed.toLowerCase());
+      if (dup) return fail("VALIDATION_ERROR", "A service with this name already exists.", { field: "name" });
+      const oldName = existing.name;
+      mutateState((draft) => {
+        const s = draft.walkinServices.find((x) => x.id === id)!;
+        s.name = trimmed;
+        s.updatedAt = new Date().toISOString();
+      });
+      addAudit(caller, "walkin_service_renamed", "walkin_service", id, { oldName, newName: trimmed });
+      return ok(getState().walkinServices.find((s) => s.id === id)!);
+    });
+  },
+
+  async repriceWalkinService(id, newPrice) {
+    return withCallerMutation((caller) => {
+      if (caller.role !== "admin") return forbidden<WalkinServiceCatalogItem>();
+      const priceParsed = walkinServicePriceSchema.safeParse(newPrice);
+      if (!priceParsed.success) return fail("VALIDATION_ERROR", "Price must be a non-negative whole number.", { field: "defaultPrice" });
+      const existing = getState().walkinServices.find((s) => s.id === id);
+      if (!existing) return fail("NOT_FOUND", "Service not found.");
+      const oldPrice = existing.defaultPrice;
+      mutateState((draft) => {
+        const s = draft.walkinServices.find((x) => x.id === id)!;
+        s.defaultPrice = newPrice;
+        s.updatedAt = new Date().toISOString();
+      });
+      if (oldPrice !== newPrice) {
+        addAudit(caller, "walkin_service_repriced", "walkin_service", id, { oldPrice, newPrice });
+      }
+      return ok(getState().walkinServices.find((s) => s.id === id)!);
+    });
+  },
+
+  async deactivateWalkinService(id) {
+    return withCallerMutation((caller) => {
+      if (caller.role !== "admin") return forbidden<void>();
+      const existing = getState().walkinServices.find((s) => s.id === id);
+      if (!existing) return fail("NOT_FOUND", "Service not found.");
+      mutateState((draft) => {
+        const s = draft.walkinServices.find((x) => x.id === id)!;
+        s.isActive = false;
+        s.updatedAt = new Date().toISOString();
+      });
+      addAudit(caller, "walkin_service_deactivated", "walkin_service", id, {});
+      return ok(undefined);
+    });
+  },
+
+  async reactivateWalkinService(id) {
+    return withCallerMutation((caller) => {
+      if (caller.role !== "admin") return forbidden<void>();
+      const existing = getState().walkinServices.find((s) => s.id === id);
+      if (!existing) return fail("NOT_FOUND", "Service not found.");
+      mutateState((draft) => {
+        const s = draft.walkinServices.find((x) => x.id === id)!;
+        s.isActive = true;
+        s.updatedAt = new Date().toISOString();
+      });
+      addAudit(caller, "walkin_service_reactivated", "walkin_service", id, {});
+      return ok(undefined);
+    });
+  },
+
+  // -------------------------------------------------------------------
+  // Pending (partial) payments ledger (Addendum 17, Part A) — role-scoped per
+  // Part A3: reception reads charges+medicine (receives charges only);
+  // pharmacy reads+receives medicine (by patientId) + walkin (by
+  // customerPhone); admin all scopes; doctor FORBIDDEN entirely.
+  // -------------------------------------------------------------------
+  async getBalance(identity) {
+    return withCaller((caller) => {
+      if (caller.role === "doctor") return fail<ReceivableBalance[]>("FORBIDDEN", "Doctors have no access to balance information.");
+      const allowed = allowedReadScopesFor(caller.role);
+      let scopes: ReceivableScope[] = allowed;
+      let resolvedIdentity: ReceivableIdentity = identity;
+      if ("patientId" in identity) {
+        // walkin is phone-identified only; a patientId lookup can never surface it.
+        scopes = allowed.filter((s) => s !== "walkin");
+      } else if (!allowed.includes("walkin")) {
+        return ok([]); // caller allowed no phone-identified scope at all (reception)
+      } else {
+        const normalized = normalizePkPhone(identity.customerPhone);
+        if (!normalized) return fail("VALIDATION_ERROR", "Customer phone is not a valid Pakistani number.", { field: "identity" });
+        resolvedIdentity = { customerPhone: normalized };
+        scopes = ["walkin"];
+      }
+      const rows: ReceivableBalance[] = scopes
+        .map((scope) => ({ scope, balance: balanceFor(scope, resolvedIdentity) }))
+        .filter((row) =>
+          getState().receivableEntries.some(
+            (e) => e.scope === row.scope && ("patientId" in resolvedIdentity ? e.patientId === resolvedIdentity.patientId : e.customerPhone === resolvedIdentity.customerPhone),
+          ),
+        );
+      return ok(rows);
+    });
+  },
+
+  async receivePendingPayment(input) {
+    return withCallerMutation((caller) => {
+      if (!input.idempotencyKey) return fail("VALIDATION_ERROR", "Idempotency key is required.", { field: "idempotencyKey" });
+
+      const existingEntry = getState().receivableEntries.find((e) => e.idempotencyKey === input.idempotencyKey);
+      if (existingEntry) {
+        const identity: ReceivableIdentity = existingEntry.patientId ? { patientId: existingEntry.patientId } : { customerPhone: existingEntry.customerPhone! };
+        return ok({ entryId: existingEntry.id, newBalance: balanceFor(existingEntry.scope, identity) });
+      }
+
+      if (caller.role === "receptionist" && input.scope !== "charges") return forbidden<{ entryId: string; newBalance: number }>();
+      if (caller.role === "pharmacy" && input.scope !== "medicine" && input.scope !== "walkin") return forbidden<{ entryId: string; newBalance: number }>();
+      if (caller.role !== "receptionist" && caller.role !== "pharmacy" && caller.role !== "admin") return forbidden<{ entryId: string; newBalance: number }>();
+
+      if ("patientId" in input.identity && input.scope === "walkin") {
+        return fail("VALIDATION_ERROR", "The walkin scope is identified by phone, not patientId.", { field: "identity" });
+      }
+      if ("customerPhone" in input.identity && input.scope !== "walkin") {
+        return fail("VALIDATION_ERROR", `The ${input.scope} scope is identified by patientId, not phone.`, { field: "identity" });
+      }
+
+      if (!input.amount || input.amount <= 0) {
+        return fail("VALIDATION_ERROR", "Amount must be a positive number.", { field: "amount" });
+      }
+
+      let customerPhone: string | undefined;
+      let customerName: string | undefined;
+      if ("customerPhone" in input.identity) {
+        const normalized = normalizePkPhone(input.identity.customerPhone);
+        if (!normalized) return fail("VALIDATION_ERROR", "Customer phone is not a valid Pakistani number.", { field: "identity" });
+        customerPhone = normalized;
+        customerName = getState()
+          .receivableEntries.filter((e) => e.customerPhone === normalized && e.scope === "walkin")
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.customerName;
+      }
+      const resolvedIdentity: ReceivableIdentity = "patientId" in input.identity ? { patientId: input.identity.patientId } : { customerPhone: customerPhone! };
+
+      const balance = balanceFor(input.scope, resolvedIdentity);
+      if (input.amount > balance) {
+        return fail("VALIDATION_ERROR", `Amount ${input.amount} exceeds the current balance of ${balance}.`, { field: "amount", balance });
+      }
+
+      let entryId!: string;
+      mutateState((draft) => {
+        entryId = mockId("recv");
+        draft.receivableEntries.push({
+          id: entryId,
+          scope: input.scope,
+          patientId: "patientId" in resolvedIdentity ? resolvedIdentity.patientId : undefined,
+          customerPhone,
+          customerName,
+          entryType: "payment",
+          amount: input.amount,
+          note: input.note,
+          idempotencyKey: input.idempotencyKey,
+          createdBy: caller.id,
+          createdAt: new Date().toISOString(),
+        });
+      });
+      addAudit(caller, "pending_payment_received", "receivable_entries", entryId, { scope: input.scope, amount: input.amount, identity: resolvedIdentity });
+      return ok({ entryId, newBalance: balance - input.amount });
+    });
+  },
+
+  async writeOffPending(input) {
+    return withCallerMutation((caller) => {
+      if (caller.role !== "admin") return forbidden<{ entryId: string; newBalance: number }>();
+      if (!input.reason || input.reason.trim().length < 5) {
+        return fail("VALIDATION_ERROR", "A reason of at least 5 characters is required.", { field: "reason" });
+      }
+      if (!input.amount || input.amount <= 0) {
+        return fail("VALIDATION_ERROR", "Amount must be a positive number.", { field: "amount" });
+      }
+
+      let customerPhone: string | undefined;
+      let customerName: string | undefined;
+      if ("customerPhone" in input.identity) {
+        const normalized = normalizePkPhone(input.identity.customerPhone);
+        if (!normalized) return fail("VALIDATION_ERROR", "Customer phone is not a valid Pakistani number.", { field: "identity" });
+        customerPhone = normalized;
+        customerName = getState()
+          .receivableEntries.filter((e) => e.customerPhone === normalized && e.scope === "walkin")
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]?.customerName;
+      }
+      const resolvedIdentity: ReceivableIdentity = "patientId" in input.identity ? { patientId: input.identity.patientId } : { customerPhone: customerPhone! };
+
+      const balance = balanceFor(input.scope, resolvedIdentity);
+      if (input.amount > balance) {
+        return fail("VALIDATION_ERROR", `Amount ${input.amount} exceeds the current balance of ${balance}.`, { field: "amount", balance });
+      }
+
+      let entryId!: string;
+      mutateState((draft) => {
+        entryId = mockId("recv");
+        draft.receivableEntries.push({
+          id: entryId,
+          scope: input.scope,
+          patientId: "patientId" in resolvedIdentity ? resolvedIdentity.patientId : undefined,
+          customerPhone,
+          customerName,
+          entryType: "writeoff",
+          amount: input.amount,
+          note: input.reason,
+          createdBy: caller.id,
+          createdAt: new Date().toISOString(),
+        });
+      });
+      addAudit(caller, "pending_balance_written_off", "receivable_entries", entryId, { scope: input.scope, amount: input.amount, reason: input.reason, identity: resolvedIdentity });
+      return ok({ entryId, newBalance: balance - input.amount });
+    });
+  },
+
+  // -------------------------------------------------------------------
+  // Addendum 21: pharmacy-safe per-visit medicine balance/payment, ledger
+  // summaries, admin receivables list — mirror 0029's SQL semantics exactly.
+  // -------------------------------------------------------------------
+  async getVisitMedicineBalance(visitId) {
+    return withCaller((caller) => {
+      if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden<number>();
+      const visit = getState().visits.find((v) => v.id === visitId);
+      if (!visit) return fail("NOT_FOUND", "Visit not found.");
+      return ok(balanceFor("medicine", { patientId: visit.patientId }));
+    });
+  },
+
+  async receiveMedicinePaymentForVisit(input) {
+    return withCallerMutation((caller) => {
+      if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden<{ entryId: string; newBalance: number }>();
+      if (!input.idempotencyKey) return fail("VALIDATION_ERROR", "Idempotency key is required.", { field: "idempotencyKey" });
+
+      const existingEntry = getState().receivableEntries.find((e) => e.idempotencyKey === input.idempotencyKey);
+      if (existingEntry) {
+        return ok({ entryId: existingEntry.id, newBalance: balanceFor(existingEntry.scope, { patientId: existingEntry.patientId! }) });
+      }
+
+      const visit = getState().visits.find((v) => v.id === input.visitId);
+      if (!visit) return fail("NOT_FOUND", "Visit not found.");
+
+      if (!input.amount || input.amount <= 0) {
+        return fail("VALIDATION_ERROR", "Amount must be a positive number.", { field: "amount" });
+      }
+
+      const identity: ReceivableIdentity = { patientId: visit.patientId };
+      const balance = balanceFor("medicine", identity);
+      if (input.amount > balance) {
+        return fail("VALIDATION_ERROR", `Amount ${input.amount} exceeds the current balance of ${balance}.`, { field: "amount", balance });
+      }
+
+      let entryId!: string;
+      mutateState((draft) => {
+        entryId = mockId("recv");
+        draft.receivableEntries.push({
+          id: entryId,
+          scope: "medicine",
+          patientId: visit.patientId,
+          // Addendum 22 Fix A (mirrors 0029's SQL fix exactly): visitId is
+          // NULL on the ledger row — a medicine payment settles the
+          // patient's whole medicine balance, not the visit it happened to
+          // be taken on. The audit entry below still records input.visitId
+          // for traceability.
+          visitId: undefined,
+          entryType: "payment",
+          amount: input.amount,
+          note: input.note,
+          idempotencyKey: input.idempotencyKey,
+          createdBy: caller.id,
+          createdAt: new Date().toISOString(),
+        });
+      });
+      addAudit(caller, "pending_payment_received", "receivable_entries", entryId, { scope: "medicine", amount: input.amount, visitId: input.visitId });
+      return ok({ entryId, newBalance: balance - input.amount });
+    });
+  },
+
+  async getVisitLedgerSummary(visitId, scope) {
+    return withCaller((caller) => {
+      if (scope === "charges" && caller.role !== "receptionist" && caller.role !== "admin") return forbidden<LedgerSummary>();
+      if (scope === "medicine" && caller.role !== "pharmacy" && caller.role !== "admin") return forbidden<LedgerSummary>();
+      const visit = getState().visits.find((v) => v.id === visitId);
+      if (!visit) return fail("NOT_FOUND", "Visit not found.");
+      const entries = getState().receivableEntries.filter((e) => e.scope === scope && e.visitId === visitId);
+      const sumOf = (type: "due" | "payment" | "writeoff") => entries.filter((e) => e.entryType === type).reduce((sum, e) => sum + e.amount, 0);
+      const totalDue = roundMoney(sumOf("due"));
+      const totalPaid = roundMoney(sumOf("payment"));
+      const totalWrittenOff = roundMoney(sumOf("writeoff"));
+      return ok({ totalDue, totalPaid, totalWrittenOff, pending: roundMoney(totalDue - totalPaid - totalWrittenOff) });
+    });
+  },
+
+  async getWalkinLedgerSummary(billId) {
+    return withCaller((caller) => {
+      if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden<LedgerSummary>();
+      const bill = getState().walkinBills.find((b) => b.id === billId);
+      if (!bill) return fail("NOT_FOUND", "Bill not found.");
+      const entries = getState().receivableEntries.filter((e) => e.scope === "walkin" && e.billId === billId);
+      const sumOf = (type: "due" | "payment" | "writeoff") => entries.filter((e) => e.entryType === type).reduce((sum, e) => sum + e.amount, 0);
+      const totalDue = roundMoney(sumOf("due"));
+      const totalPaid = roundMoney(sumOf("payment"));
+      const totalWrittenOff = roundMoney(sumOf("writeoff"));
+      return ok({ totalDue, totalPaid, totalWrittenOff, pending: roundMoney(totalDue - totalPaid - totalWrittenOff) });
+    });
+  },
+
+  async listReceivables() {
+    return withCaller((caller) => {
+      if (caller.role !== "admin") return forbidden<ReceivableListRow[]>();
+      const state = getState();
+      const groups = new Map<string, { scope: ReceivableScope; patientId?: string; customerPhone?: string; customerName?: string; lastActivityAt: string }>();
+      for (const e of state.receivableEntries) {
+        const key = `${e.scope}:${e.patientId ?? e.customerPhone}`;
+        const existing = groups.get(key);
+        if (!existing || e.createdAt > existing.lastActivityAt) {
+          groups.set(key, { scope: e.scope, patientId: e.patientId, customerPhone: e.customerPhone, customerName: e.customerName, lastActivityAt: e.createdAt });
+        }
+      }
+      const rows: ReceivableListRow[] = [];
+      for (const g of groups.values()) {
+        const identity: ReceivableIdentity = g.patientId ? { patientId: g.patientId } : { customerPhone: g.customerPhone! };
+        const balance = balanceFor(g.scope, identity);
+        if (balance <= 0) continue;
+        const patient = g.patientId ? state.patients.find((p) => p.id === g.patientId) : undefined;
+        rows.push({
+          scope: g.scope,
+          displayName: patient?.fullName ?? g.customerName ?? g.customerPhone ?? "Unknown",
+          balance,
+          lastActivityAt: g.lastActivityAt,
+          patientId: g.patientId,
+          customerPhone: g.customerPhone,
+        });
+      }
+      rows.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
+      return ok(rows);
+    });
+  },
+
+  async listReceivableEntries(scope, identity) {
+    return withCaller((caller) => {
+      if (caller.role !== "admin") return forbidden<ReceivableEntryRow[]>();
+      const state = getState();
+      const entries = state.receivableEntries
+        .filter((e) => e.scope === scope)
+        .filter((e) => ("patientId" in identity ? e.patientId === identity.patientId : e.customerPhone === identity.customerPhone))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 200);
+      const rows: ReceivableEntryRow[] = entries.map((e) => ({
+        createdAt: e.createdAt,
+        entryType: e.entryType,
+        amount: e.amount,
+        note: e.note,
+        createdByName: state.users.find((u) => u.id === e.createdBy)?.fullName ?? "Unknown",
+      }));
+      return ok(rows);
     });
   },
 };

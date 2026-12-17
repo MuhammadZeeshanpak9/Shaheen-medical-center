@@ -4,12 +4,22 @@ import { useCallback, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import { data } from "@/lib/data";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
-import { useSettings } from "@/lib/data/hooks";
+import { useSettings, useCurrentUser } from "@/lib/data/hooks";
 import type { Result } from "@/lib/data/contract";
+import { formatMoney } from "@/lib/money";
 
 export default function ReceiptPrintPage() {
   const { visitId } = useParams<{ visitId: string }>();
   const { data: settings } = useSettings();
+  const { data: currentUser, loading: userLoading } = useCurrentUser();
+
+  // Addendum 22, item 4: this is the pharmacy thermal receipt — reception has
+  // its own receipt-reception route. Restricted to pharmacy/admin because the
+  // layout below assumes a medicine-only bill (no Consultation line) and
+  // calls get_visit_ledger_summary(..., 'medicine'), which 0029 already
+  // restricts to pharmacy/admin — this gate just turns that into a clean
+  // message instead of a raw FORBIDDEN error reaching reception.
+  const isAllowedRole = currentUser?.role === "pharmacy" || currentUser?.role === "admin";
 
   const fetchData = useCallback(async () => {
     const billRes = await data.getBill(visitId);
@@ -21,7 +31,9 @@ export default function ReceiptPrintPage() {
     if (!patientRes.ok) return patientRes as Result<never>;
     const billItemsRes = await data.getBillItems(billRes.data.id);
     if (!billItemsRes.ok) return billItemsRes as Result<never>;
-    return { ok: true as const, data: { bill: billRes.data, visit: visitRes.data, patient: patientRes.data, billItems: billItemsRes.data } };
+    const ledgerRes = await data.getVisitLedgerSummary(visitId, "medicine");
+    if (!ledgerRes.ok) return ledgerRes as Result<never>;
+    return { ok: true as const, data: { bill: billRes.data, visit: visitRes.data, patient: patientRes.data, billItems: billItemsRes.data, ledger: ledgerRes.data } };
   }, [visitId]);
 
   const { data: result, loading, error } = useContractQuery(fetchData, undefined);
@@ -37,10 +49,12 @@ export default function ReceiptPrintPage() {
     }
   }, [result]);
 
-  if (loading) return <p className="p-8 text-navy/60">Loading…</p>;
+  if (userLoading || loading) return <p className="p-8 text-navy/60">Loading…</p>;
+  if (!isAllowedRole) return <p className="p-8 text-red-600">This receipt is only available to pharmacy and admin.</p>;
   if (error || !result) return <p className="p-8 text-red-600">{error ?? "Could not load receipt."}</p>;
 
-  const { bill, patient, billItems } = result;
+  const { bill, patient, billItems, ledger } = result;
+  const isPharmacy = currentUser?.role === "pharmacy";
 
   return (
     <div className="mx-auto w-[80mm] bg-white p-3 text-black text-xs print:p-1">
@@ -71,24 +85,46 @@ export default function ReceiptPrintPage() {
       </table>
       {billItems.some((i) => i.source === "pharmacy_added") && <p className="mt-1 text-[10px]">* added by pharmacy</p>}
       <div className="mt-2 border-t border-dashed border-black pt-1">
-        <div className="flex justify-between">
-          <span>Consultation</span>
-          <span>{bill.consultationFee}</span>
-        </div>
+        {/* Addendum 22, item 4: pharmacy's view is medicine-only — omit the
+            Consultation line entirely rather than showing a misleading
+            "Consultation Rs 0" (the fee is zeroed for pharmacy's bill read,
+            per Addendum 12/13's existing invariant). */}
+        {!isPharmacy && (
+          <div className="flex justify-between">
+            <span>Consultation</span>
+            <span>{formatMoney(bill.consultationFee)}</span>
+          </div>
+        )}
         <div className="flex justify-between">
           <span>Medicines</span>
-          <span>{bill.medicineSubtotal}</span>
+          <span>{formatMoney(bill.medicineSubtotal)}</span>
         </div>
         {bill.discountPercent > 0 && (
           <div className="flex justify-between">
             <span>Discount ({bill.discountPercent}%)</span>
-            <span>-{bill.discountAmount}</span>
+            <span>-{formatMoney(bill.discountAmount)}</span>
           </div>
         )}
         <div className="flex justify-between font-bold">
           <span>Total</span>
-          <span>{bill.grandTotal}</span>
+          <span>{formatMoney(bill.grandTotal)}</span>
         </div>
+        {ledger.pending > 0 && (
+          <>
+            <div className="flex justify-between">
+              <span>{isPharmacy ? "Medicine received" : "Received"}</span>
+              <span>{formatMoney(ledger.totalPaid)}</span>
+            </div>
+            <div className="flex justify-between font-bold">
+              {/* "at billing" makes explicit this is the ledger state as of
+                  this bill's own rows, not the patient's current live
+                  balance (Addendum 22, item 5 — see getVisitLedgerSummary's
+                  own header note in 0029 for why those can diverge). */}
+              <span>{isPharmacy ? "Medicine pending at billing" : "Pending"}</span>
+              <span>{formatMoney(ledger.pending)}</span>
+            </div>
+          </>
+        )}
       </div>
       <p className="mt-3 text-center">{settings?.receiptFooter}</p>
 
