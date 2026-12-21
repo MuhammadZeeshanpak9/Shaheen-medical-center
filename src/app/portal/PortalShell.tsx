@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import { useCurrentUser } from "@/lib/data/hooks";
 import TopBar from "@/components/portal/TopBar";
 import DemoModeBanner from "@/components/portal/DemoModeBanner";
 import DevTestPanel from "@/components/portal/DevTestPanel";
+import SessionGuard from "@/components/portal/SessionGuard";
+import VisitNotificationCenter from "@/components/portal/VisitNotificationCenter";
 
 export default function PortalShell({ children }: { children: React.ReactNode }) {
   const { data: user, loading } = useCurrentUser();
   const router = useRouter();
+  const pathname = usePathname();
 
   useEffect(() => {
     if (!loading && !user) router.replace("/login");
@@ -21,12 +24,23 @@ export default function PortalShell({ children }: { children: React.ReactNode })
 
   if (!user) return null; // redirecting
 
+  // Addendum 24: print pages must never carry the shell's chrome — its
+  // min-h-screen wrapper drives the printed page height on a thermal
+  // printer (the real bug), and VisitNotificationCenter must never fire a
+  // toast/beep while a receipt is open for printing.
+  if (pathname?.startsWith("/portal/print/")) {
+    return <SessionGuard userId={user.id}>{children}</SessionGuard>;
+  }
+
   return (
-    <div className="flex min-h-screen flex-col bg-sky/20">
-      <DemoModeBanner />
-      <TopBar user={user} />
-      <main className="flex-1 px-6 py-6">{children}</main>
-      <DevTestPanel currentUser={user} />
-    </div>
+    <SessionGuard userId={user.id}>
+      <div className="flex min-h-screen flex-col bg-sky/20">
+        <DemoModeBanner />
+        <TopBar user={user} />
+        <main className="flex-1 px-6 py-6">{children}</main>
+        <DevTestPanel currentUser={user} />
+        <VisitNotificationCenter user={user} />
+      </div>
+    </SessionGuard>
   );
 }

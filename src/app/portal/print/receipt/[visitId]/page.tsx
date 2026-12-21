@@ -7,6 +7,7 @@ import { useContractQuery } from "@/lib/data/mock/useContractQuery";
 import { useSettings, useCurrentUser } from "@/lib/data/hooks";
 import type { Result } from "@/lib/data/contract";
 import { formatMoney } from "@/lib/money";
+import ThermalPage, { type ThermalPageHandle } from "@/components/portal/print/ThermalPage";
 
 export default function ReceiptPrintPage() {
   const { visitId } = useParams<{ visitId: string }>();
@@ -41,10 +42,11 @@ export default function ReceiptPrintPage() {
   // Auto-print exactly once per page load — see the prescription print page
   // for why a ref guard is needed against useContractQuery's ~10s polling.
   const hasAutoPrinted = useRef(false);
+  const thermalRef = useRef<ThermalPageHandle>(null);
   useEffect(() => {
     if (result && !hasAutoPrinted.current) {
       hasAutoPrinted.current = true;
-      const t = setTimeout(() => window.print(), 300);
+      const t = setTimeout(() => thermalRef.current?.print(), 300);
       return () => clearTimeout(t);
     }
   }, [result]);
@@ -57,7 +59,18 @@ export default function ReceiptPrintPage() {
   const isPharmacy = currentUser?.role === "pharmacy";
 
   return (
-    <div className="mx-auto w-[80mm] bg-white p-3 text-black text-xs print:p-1">
+    <ThermalPage
+      ref={thermalRef}
+      actions={
+        <button
+          onClick={() => thermalRef.current?.print()}
+          className="mx-auto mt-4 block w-[72mm] rounded-md bg-blue py-2 font-semibold text-white print:hidden"
+        >
+          Reprint
+        </button>
+      }
+    >
+      <div className="text-black text-xs">
       <div className="mb-2 text-center">
         <p className="font-bold">{settings?.clinicName}</p>
         <p>{settings?.clinicAddress}</p>
@@ -127,10 +140,7 @@ export default function ReceiptPrintPage() {
         )}
       </div>
       <p className="mt-3 text-center">{settings?.receiptFooter}</p>
-
-      <button onClick={() => window.print()} className="mt-4 w-full rounded-md bg-blue py-2 font-semibold text-white print:hidden">
-        Reprint
-      </button>
-    </div>
+      </div>
+    </ThermalPage>
   );
 }

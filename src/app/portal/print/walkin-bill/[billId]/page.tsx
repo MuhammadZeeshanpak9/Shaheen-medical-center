@@ -6,6 +6,7 @@ import { data } from "@/lib/data";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
 import { useSettings } from "@/lib/data/hooks";
 import { A4Letterhead } from "@/components/portal/print/A4Letterhead";
+import ThermalPage, { type ThermalPageHandle } from "@/components/portal/print/ThermalPage";
 import type { Result } from "@/lib/data/contract";
 import { formatMoney } from "@/lib/money";
 
@@ -46,13 +47,17 @@ function WalkinBillPrintPageInner() {
   // Auto-print exactly once per page load — see the prescription print page
   // for why a ref guard is needed against useContractQuery's ~10s polling.
   const hasAutoPrinted = useRef(false);
+  const thermalRef = useRef<ThermalPageHandle>(null);
   useEffect(() => {
     if (result && !hasAutoPrinted.current) {
       hasAutoPrinted.current = true;
-      const t = setTimeout(() => window.print(), 300);
+      const t = setTimeout(() => {
+        if (format === "thermal") thermalRef.current?.print();
+        else window.print();
+      }, 300);
       return () => clearTimeout(t);
     }
-  }, [result]);
+  }, [result, format]);
 
   if (loading) return <p className="p-8 text-navy/60">Loading…</p>;
   if (error || !result) return <p className="p-8 text-red-600">{error ?? "Could not load walk-in bill."}</p>;
@@ -61,22 +66,28 @@ function WalkinBillPrintPageInner() {
 
   if (format === "thermal") {
     return (
-      <>
-        {/* 80mm roll width — matches the Black Copper BC-87AC paper size so the
-            browser print dialog applies no extra margin of its own. A plain
-            <style> tag (not styled-jsx) — this app's root layout has no
-            styled-jsx StyleRegistry wired up for the App Router. */}
+      <ThermalPage
+        ref={thermalRef}
+        actions={
+          <button
+            onClick={() => thermalRef.current?.print()}
+            className="mx-auto mt-4 block w-[72mm] rounded-md bg-blue py-2 font-semibold text-white print:hidden"
+          >
+            Reprint
+          </button>
+        }
+      >
+        {/* A plain <style> tag (not styled-jsx) — this app's root layout has
+            no styled-jsx StyleRegistry wired up for the App Router. The
+            @page size itself now comes from ThermalPage (Addendum 24); this
+            tag only keeps the page-break-avoidance rule for line items. */}
         <style>{`
-          @page {
-            size: 80mm auto;
-            margin: 0;
-          }
           .walkin-thermal-line {
             page-break-inside: avoid;
             break-inside: avoid;
           }
         `}</style>
-        <div className="mx-auto w-[72mm] bg-white p-0 text-black text-[12px] leading-tight print:p-0">
+        <div className="text-[12px] leading-tight">
           <div className="mb-2 text-center">
             <p className="font-bold">{settings?.clinicName}</p>
             <p>{settings?.clinicAddress}</p>
@@ -135,14 +146,8 @@ function WalkinBillPrintPageInner() {
           </div>
           {bill.servedByUsername && <p className="mt-1">Served by: {bill.servedByUsername}</p>}
           <p className="mt-3 text-center">{settings?.receiptFooter}</p>
-          {/* Trailing blank space so the thermal cutter doesn't slice through the last printed line. */}
-          <div className="h-[8mm]" />
-
-          <button onClick={() => window.print()} className="mt-4 w-full rounded-md bg-blue py-2 font-semibold text-white print:hidden">
-            Reprint
-          </button>
         </div>
-      </>
+      </ThermalPage>
     );
   }
 

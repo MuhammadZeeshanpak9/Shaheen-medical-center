@@ -128,13 +128,6 @@ export default function PrescriptionPrintPage() {
         </div>
       </div>
 
-      <div className="mt-16 flex justify-end">
-        <div className="text-center text-sm">
-          <div className="mb-1 h-10 w-48 border-b border-black" />
-          Doctor&apos;s Signature
-        </div>
-      </div>
-
       <button onClick={() => window.print()} className="mt-8 rounded-md bg-blue px-4 py-2 text-sm font-semibold text-white print:hidden">
         Print prescription
       </button>

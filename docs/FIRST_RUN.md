@@ -73,12 +73,21 @@ visit's charges are edited by hand.
 ## 4. Upload tests and walk-in services
 
 - **Admin → Lists** manages the symptoms/diagnoses/tests typeahead lists
-  doctors use during consultations.
+  doctors use during consultations. Symptoms and diagnoses are added one at a
+  time; the real project starts with zero of everything, including tests.
+- For the **tests** list specifically, Admin → Lists → Tests has an
+  "Import tests from CSV" tool — download its template, fill in `name`
+  (required), `price_per_test` (optional), and `code` (optional — left blank,
+  a code is generated automatically). It previews every row before anything
+  is written, only inserts new tests or updates an existing test's price,
+  and never deletes or deactivates anything. This is the fastest way to load
+  a clinic's full test catalogue on day one instead of adding tests one by
+  one.
 - **Admin → Walk-in services** manages the walk-in service catalog (name +
   price) used by reception/pharmacy when billing a walk-in customer who
   isn't a registered patient visit.
 
-Populate both before the clinic's first real day of use, or doctors and
+Populate all three before the clinic's first real day of use, or doctors and
 reception will be typing free-text "Other" entries for everything.
 
 ## 5. Printing

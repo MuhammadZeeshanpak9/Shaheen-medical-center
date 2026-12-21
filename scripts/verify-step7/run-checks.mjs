@@ -612,12 +612,24 @@ async function main() {
 
   // =======================================================================
   // pharmacy_patient_view: zero rows for a pharmacy-invisible patient, correct projection otherwise.
+  // Addendum 23, Stage 1.2b/Amendment C: phone is now included (the user's
+  // own explicit decision) — age/gender/address remain absent, and the base
+  // `patients` table remains FORBIDDEN to pharmacy regardless.
   // =======================================================================
   {
     const res = await asRole(pharmacyUserId, () => db.query(`select * from pharmacy_patient_view where id = '${patientId}'::uuid`));
     const cols = Object.keys(res.rows[0] ?? {});
-    const noSensitive = !cols.includes("phone") && !cols.includes("age") && !cols.includes("address") && !cols.includes("gender");
-    record("pharmacy_patient_view exposes only id/patient_code/full_name (Addendum 9, correction B)", res.rows.length === 1 && noSensitive, cols.join(","));
+    const noSensitive = !cols.includes("age") && !cols.includes("address") && !cols.includes("gender");
+    record(
+      "pharmacy_patient_view exposes id/patient_code/full_name/phone, never age/address/gender (Addendum 23, Amendment C)",
+      res.rows.length === 1 && cols.includes("phone") && noSensitive,
+      cols.join(","),
+    );
+  }
+  {
+    const { threw } = await expectThrow(() => asRole(pharmacyUserId, () => db.query(`select * from patients where id = '${patientId}'::uuid`)));
+    const result = threw ? { rows: [] } : await asRole(pharmacyUserId, () => db.query(`select * from patients where id = '${patientId}'::uuid`));
+    record("pharmacy still cannot SELECT the base patients table directly (Addendum 23, Amendment C)", threw || result.rows.length === 0);
   }
   {
     const otherPatient = await createAuthUser(); // reuse as a throwaway patient id source isn't valid; create a real patient with no pharmacy-visible visit
@@ -1361,11 +1373,14 @@ async function main() {
   }
 
   // --- Structural (not visual — no browser in this PGlite harness) check for
-  // the thermal print page's CSS: @page 80mm rule present, content wrapper
-  // is 72mm (not wider), no larger explicit mm width anywhere in the file.
-  // A true rendered-width measurement would require a real browser (e.g.
-  // Playwright), which this harness does not have — this is a source-text
-  // lint, explicitly weaker than a visual check, and is documented as such.
+  // the thermal print page: uses the shared ThermalPage component (Addendum 24),
+  // which computes @page { size: 80mm <H>mm } dynamically from rendered content
+  // height rather than a static CSS rule, so there is no literal "80mm" @page
+  // string in this file's source anymore — that dynamic sizing is covered by
+  // src/lib/print/__tests__/thermal.test.ts and scripts/check-thermal-page-size.ts
+  // (real-browser PDF measurement), not by this source-text lint. Here we only
+  // confirm the page still routes through ThermalPage and keeps its content
+  // wrapper at 72mm (not wider), no larger explicit mm width anywhere in the file.
   {
     const { readFileSync, existsSync } = await import("node:fs");
     const { join, dirname } = await import("node:path");
@@ -1374,11 +1389,11 @@ async function main() {
     const thermalPagePath = join(__dirname2, "..", "..", "src", "app", "portal", "print", "walkin-bill", "[billId]", "page.tsx");
     if (existsSync(thermalPagePath)) {
       const src = readFileSync(thermalPagePath, "utf8");
-      const hasPageRule = /@page\s*\{[^}]*80mm/.test(src);
+      const usesThermalPage = /<ThermalPage[\s>]/.test(src) && /from\s+["']@\/components\/portal\/print\/ThermalPage["']/.test(src);
       const mmWidths = [...src.matchAll(/w-\[(\d+)mm\]/g)].map((m) => Number(m[1]));
       const noWiderThan72 = mmWidths.every((w) => w <= 72);
       const has72 = mmWidths.includes(72);
-      record("walk-in thermal print page: @page rule declares 80mm", hasPageRule);
+      record("walk-in thermal print page: renders through the shared ThermalPage component (Addendum 24 dynamic @page sizing)", usesThermalPage);
       record("walk-in thermal print page: content wrapper is 72mm, nothing wider (structural check, not a rendered measurement)", has72 && noWiderThan72, `widths found: ${mmWidths.join(",")}`);
     } else {
       record("walk-in thermal print page exists on disk", false, thermalPagePath);
@@ -2529,6 +2544,572 @@ async function main() {
       const pharmacyPolicy = res.rows.find((r) => r.polname === 'pharmacy_admin_can_receive_pharmacy_queue');
       record("0030: the pre-existing pharmacy_admin_can_receive_pharmacy_queue policy (0017) is untouched", !!pharmacyPolicy);
     }
+  }
+
+  // =======================================================================
+  // Addendum 23, Stage 1.1/Amendment G5: list_doctors(p_include_inactive).
+  // Fixes the confirmed bug where getActiveDoctors queried `profiles`
+  // directly and silently got an empty list for a receptionist/doctor
+  // caller (profiles_select_own_or_admin only allows own-row-or-admin).
+  // =======================================================================
+  {
+    await db.exec(`update profiles set is_active = false where id = '${doctor2UserId}'::uuid`);
+    const res = await asRole(receptionUserId, () => db.query(`select * from list_doctors()`));
+    const names = res.rows.map((r) => r.full_name);
+    record(
+      "list_doctors() default mode: receptionist sees active doctors only, not the deactivated one",
+      names.includes("Dr. Imran Shaheen") && !names.includes("Dr. Ayesha Malik"),
+      JSON.stringify(names),
+    );
+  }
+  {
+    const res = await asRole(doctorUserId, () => db.query(`select * from list_doctors()`));
+    record("list_doctors() default mode: doctor caller is allowed", res.rows.some((r) => r.full_name === "Dr. Imran Shaheen"));
+  }
+  {
+    const res = await asRole(adminUserId, () => db.query(`select * from list_doctors()`));
+    record("list_doctors() default mode: admin caller is allowed", res.rows.some((r) => r.full_name === "Dr. Imran Shaheen"));
+  }
+  {
+    const res = await asRole(receptionUserId, () => db.query(`select * from list_doctors(true)`));
+    const names = res.rows.map((r) => r.full_name);
+    record(
+      "list_doctors(true): inactive doctor is now included, so a visit's doctor name still resolves",
+      names.includes("Dr. Ayesha Malik"),
+      JSON.stringify(names),
+    );
+    const inactiveRow = res.rows.find((r) => r.full_name === "Dr. Ayesha Malik");
+    record("list_doctors(true): is_active column correctly reports false for the deactivated doctor", inactiveRow?.is_active === false, JSON.stringify(inactiveRow));
+  }
+  {
+    const { threw } = await expectThrow(() => asRole(pharmacyUserId, () => db.query(`select * from list_doctors()`)));
+    record("list_doctors() rejects a pharmacy caller (FORBIDDEN)", threw);
+  }
+  {
+    const res = await asRole(receptionUserId, () => db.query(`select * from list_doctors()`));
+    const cols = Object.keys(res.rows[0] ?? {});
+    record(
+      "list_doctors() returns only id/full_name/designation/is_active, no extra columns",
+      cols.length === 4 && ["id", "full_name", "designation", "is_active"].every((c) => cols.includes(c)),
+      cols.join(","),
+    );
+  }
+  await db.exec(`update profiles set is_active = true where id = '${doctor2UserId}'::uuid`); // restore for any later check relying on doctor2 being active
+
+  // =======================================================================
+  // Addendum 23, Stage 1.5/D: update_medicine_pack_sizes(p_rows jsonb).
+  // Admin-only batch update of units_per_pack/price_per_unit by code.
+  // =======================================================================
+  {
+    const rows = JSON.stringify([{ code: "MED001", unitsPerPack: 20, pricePerUnit: 3 }]);
+    const res = await asRole(adminUserId, () => db.query(`select * from update_medicine_pack_sizes($1::jsonb)`, [rows]));
+    record(
+      "update_medicine_pack_sizes: admin can update units_per_pack/price_per_unit by code",
+      res.rows.length === 1 && res.rows[0].updated_code === "MED001" && res.rows[0].rejected_code === null,
+      JSON.stringify(res.rows),
+    );
+    const med = await db.query(`select units_per_pack, price_per_unit from medicines where id = '${medicineId}'::uuid`);
+    record(
+      "update_medicine_pack_sizes: the medicine row reflects the new values",
+      Number(med.rows[0].units_per_pack) === 20 && Number(med.rows[0].price_per_unit) === 3,
+      JSON.stringify(med.rows[0]),
+    );
+    // Restore for later checks that assume MED001's original pricing (direct
+    // UPDATE of price_per_unit is column-locked by 0009 outside stock_in/
+    // adjust_stock/this RPC, so go through the RPC itself to restore it).
+    const restoreRows = JSON.stringify([{ code: "MED001", unitsPerPack: 10, pricePerUnit: 2.5 }]);
+    await asRole(adminUserId, () => db.query(`select * from update_medicine_pack_sizes($1::jsonb)`, [restoreRows]));
+  }
+  {
+    const rows = JSON.stringify([{ code: "MED-UNKNOWN-001" }]);
+    const res = await asRole(adminUserId, () => db.query(`select * from update_medicine_pack_sizes($1::jsonb)`, [rows]));
+    record(
+      "update_medicine_pack_sizes: an unknown code is reported as rejected, not an error",
+      res.rows.length === 1 && res.rows[0].rejected_code === "MED-UNKNOWN-001" && res.rows[0].updated_code === null,
+      JSON.stringify(res.rows),
+    );
+  }
+  {
+    const rows = JSON.stringify([{ code: "MED001", unitsPerPack: 0 }]);
+    const { threw } = await expectThrow(() => asRole(adminUserId, () => db.query(`select * from update_medicine_pack_sizes($1::jsonb)`, [rows])));
+    record("update_medicine_pack_sizes: rejects units_per_pack < 1 (VALIDATION_ERROR)", threw);
+  }
+  {
+    const rows = JSON.stringify([{ code: "MED001", pricePerUnit: 3.456 }]);
+    const { threw } = await expectThrow(() => asRole(adminUserId, () => db.query(`select * from update_medicine_pack_sizes($1::jsonb)`, [rows])));
+    record("update_medicine_pack_sizes: rejects price_per_unit with more than 2 decimals", threw);
+  }
+  {
+    const rows = JSON.stringify([{ code: "MED001", unitsPerPack: 11 }, { code: "MED001", unitsPerPack: 12 }]);
+    const { threw } = await expectThrow(() => asRole(adminUserId, () => db.query(`select * from update_medicine_pack_sizes($1::jsonb)`, [rows])));
+    record("update_medicine_pack_sizes: rejects an in-file duplicate code", threw);
+  }
+  {
+    const rows = JSON.stringify([{ code: "MED001", unitsPerPack: 11 }]);
+    const { threw } = await expectThrow(() => asRole(receptionUserId, () => db.query(`select * from update_medicine_pack_sizes($1::jsonb)`, [rows])));
+    record("update_medicine_pack_sizes: rejects a non-admin caller (FORBIDDEN)", threw);
+  }
+  {
+    const rows = JSON.stringify([{ code: "MED001", unitsPerPack: 11 }]);
+    const { threw } = await expectThrow(() => asRole(pharmacyUserId, () => db.query(`select * from update_medicine_pack_sizes($1::jsonb)`, [rows])));
+    record("update_medicine_pack_sizes: rejects a pharmacy caller (FORBIDDEN)", threw);
+  }
+  {
+    // Direct-UPDATE column lockdown (0009) still applies outside this RPC.
+    const { threw } = await expectThrow(() => db.query(`update medicines set price_per_unit = 999 where id = '${medicineId}'::uuid`));
+    record("0009's column lockdown still rejects a direct price_per_unit UPDATE after this migration", threw);
+  }
+
+  // =======================================================================
+  // Amendment F: import_tests(jsonb). Admin-only batch import/price-update
+  // for the `tests` list. All-or-nothing; never deletes/deactivates.
+  // =======================================================================
+  {
+    const rows = JSON.stringify([{ name: "F Import CBC", pricePerTest: 500 }, { name: "F Import Urine R/E" }]);
+    const res = await asRole(adminUserId, () => db.query(`select * from import_tests($1::jsonb)`, [rows]));
+    record(
+      "import_tests: admin inserts 2 new tests, one with a price and one without",
+      res.rows.length === 2 && res.rows.every((r) => r.outcome === "inserted"),
+      JSON.stringify(res.rows),
+    );
+    const found = await db.query(`select code, name, price_per_test from tests where name = 'F Import CBC'`);
+    record(
+      "import_tests: the inserted test row has a generated TEST#### code and the given price",
+      found.rows.length === 1 && /^TEST\d{4}$/.test(found.rows[0].code) && Number(found.rows[0].price_per_test) === 500,
+      JSON.stringify(found.rows[0]),
+    );
+  }
+  {
+    // Re-importing the same name with a DIFFERENT price updates it; the
+    // same name with the SAME price (or no price) leaves it unchanged.
+    const rows = JSON.stringify([{ name: "F Import CBC", pricePerTest: 600 }, { name: "F Import Urine R/E" }]);
+    const res = await asRole(adminUserId, () => db.query(`select * from import_tests($1::jsonb)`, [rows]));
+    const changed = res.rows.find((r) => r.test_name === "F Import CBC");
+    const unchanged = res.rows.find((r) => r.test_name === "F Import Urine R/E");
+    record(
+      "import_tests: a different price on an existing test (matched by name) is a price_changed row, old_price/new_price correct",
+      changed?.outcome === "price_changed" && Number(changed.old_price) === 500 && Number(changed.new_price) === 600,
+      JSON.stringify(changed),
+    );
+    record("import_tests: the same name with no new price is 'unchanged'", unchanged?.outcome === "unchanged", JSON.stringify(unchanged));
+    const med = await db.query(`select price_per_test from tests where name = 'F Import CBC'`);
+    record("import_tests: the test row actually reflects the new price (600)", Number(med.rows[0].price_per_test) === 600, JSON.stringify(med.rows[0]));
+  }
+  {
+    const rows = JSON.stringify([{ name: "F Import By Code", code: "FIMP001", pricePerTest: 100 }]);
+    await asRole(adminUserId, () => db.query(`select * from import_tests($1::jsonb)`, [rows]));
+    const rows2 = JSON.stringify([{ name: "A Totally Different Name", code: "FIMP001", pricePerTest: 150 }]);
+    const res = await asRole(adminUserId, () => db.query(`select * from import_tests($1::jsonb)`, [rows2]));
+    record(
+      "import_tests: a row with a matching CODE updates the price even though the name differs (code takes priority over name matching)",
+      res.rows[0]?.outcome === "price_changed" && Number(res.rows[0]?.new_price) === 150,
+      JSON.stringify(res.rows[0]),
+    );
+  }
+  {
+    const rows = JSON.stringify([{ name: "" }]);
+    const { threw, message } = await expectThrow(() => asRole(adminUserId, () => db.query(`select * from import_tests($1::jsonb)`, [rows])));
+    record("import_tests: rejects a row with an empty name (VALIDATION_ERROR)", threw && /VALIDATION_ERROR/.test(message ?? ""), message);
+  }
+  {
+    const rows = JSON.stringify([{ name: "Dup A", code: "FIMPDUP" }, { name: "Dup B", code: "FIMPDUP" }]);
+    const { threw } = await expectThrow(() => asRole(adminUserId, () => db.query(`select * from import_tests($1::jsonb)`, [rows])));
+    record("import_tests: rejects an in-file duplicate code (all-or-nothing, nothing written)", threw);
+    const notCreated = await db.query(`select 1 from tests where code = 'FIMPDUP'`);
+    record("import_tests: confirms the rejected batch wrote nothing (no FIMPDUP row exists)", notCreated.rows.length === 0);
+  }
+  {
+    const rows = JSON.stringify([{ name: "Dup Name" }, { name: "dup name" }]);
+    const { threw } = await expectThrow(() => asRole(adminUserId, () => db.query(`select * from import_tests($1::jsonb)`, [rows])));
+    record("import_tests: rejects an in-file duplicate name, case-insensitively", threw);
+  }
+  {
+    const rows = JSON.stringify([{ name: "Bad Price Test", pricePerTest: 12.345 }]);
+    const { threw } = await expectThrow(() => asRole(adminUserId, () => db.query(`select * from import_tests($1::jsonb)`, [rows])));
+    record("import_tests: rejects a price with more than 2 decimals", threw);
+  }
+  {
+    const rows = JSON.stringify([{ name: "Row Cap Test" }]);
+    const { threw } = await expectThrow(() => asRole(receptionUserId, () => db.query(`select * from import_tests($1::jsonb)`, [rows])));
+    record("import_tests: rejects a non-admin caller (FORBIDDEN)", threw);
+  }
+  {
+    const rows = JSON.stringify([{ name: "Pharmacy Import Test" }]);
+    const { threw } = await expectThrow(() => asRole(pharmacyUserId, () => db.query(`select * from import_tests($1::jsonb)`, [rows])));
+    record("import_tests: rejects a pharmacy caller (FORBIDDEN)", threw);
+  }
+  {
+    const { threw } = await expectThrow(() => asRole(adminUserId, () => db.query(`select * from import_tests('[]'::jsonb)`)));
+    record("import_tests: rejects an empty batch (VALIDATION_ERROR)", threw);
+  }
+  {
+    const before = await db.query(`select count(*) from tests`);
+    record("import_tests: never deletes existing tests (count only grows across this check block)", Number(before.rows[0].count) >= 4);
+  }
+
+  // =======================================================================
+  // Addendum 23, Stage 2.2/2.4: list_charges_receivables(). Patient-level,
+  // scope 'charges' only — must never leak 'medicine'/'walkin' rows, and
+  // must be open to reception (not just admin, unlike list_receivables).
+  // =======================================================================
+  let lcrPatientId;
+  {
+    const created = await asRole(receptionUserId, () =>
+      db.query(`select * from register_patient_and_visit('LCR Patient', '0312-5550001', 40, 'male', 'LCR St', '${doctorUserId}'::uuid, 900)`),
+    );
+    const lcrVisitId = created.rows[0].visit_id;
+    lcrPatientId = created.rows[0].patient_id;
+    await asRole(doctorUserId, () => db.query(`select start_consultation('${lcrVisitId}'::uuid)`));
+    await asRole(doctorUserId, () => db.query(`select finish_visit('${lcrVisitId}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], '{}'::uuid[], '[]'::jsonb)`));
+    await asRole(receptionUserId, () => db.query(`select finalize_charges('${lcrVisitId}'::uuid, 0)`)); // nothing received -> full 900 pending
+  }
+  {
+    const res = await asRole(receptionUserId, () => db.query(`select * from list_charges_receivables()`));
+    const row = res.rows.find((r) => r.patient_id === lcrPatientId);
+    record(
+      "list_charges_receivables: reception sees the new patient with balance 900",
+      !!row && Number(row.balance) === 900 && row.patient_name === "LCR Patient",
+      JSON.stringify(row),
+    );
+  }
+  {
+    const res = await asRole(adminUserId, () => db.query(`select * from list_charges_receivables()`));
+    const row = res.rows.find((r) => r.patient_id === lcrPatientId);
+    record("list_charges_receivables: admin also sees it", !!row && Number(row.balance) === 900);
+  }
+  {
+    // The walk-in receivable seeded earlier (scope 'walkin') and any
+    // scope-'medicine' balance must never appear through this function.
+    const res = await asRole(adminUserId, () => db.query(`select * from list_charges_receivables()`));
+    const leaked = res.rows.some((r) => r.patient_id === null);
+    record("list_charges_receivables: never returns a walk-in (patient_id null) row", !leaked, JSON.stringify(res.rows.map((r) => r.patient_id)));
+  }
+  {
+    const { threw } = await expectThrow(() => asRole(pharmacyUserId, () => db.query(`select * from list_charges_receivables()`)));
+    record("list_charges_receivables: pharmacy FORBIDDEN", threw);
+  }
+  {
+    const { threw } = await expectThrow(() => asRole(doctorUserId, () => db.query(`select * from list_charges_receivables()`)));
+    record("list_charges_receivables: doctor FORBIDDEN", threw);
+  }
+  {
+    // Settle it back to 0 so it doesn't pollute any later balance-based check.
+    const key = (await db.query(`select gen_random_uuid() as k`)).rows[0].k;
+    await asRole(receptionUserId, () => db.query(`select * from receive_pending_payment('charges', 900, '${key}'::uuid, '${lcrPatientId}'::uuid, null, null)`));
+    const res = await asRole(receptionUserId, () => db.query(`select * from list_charges_receivables()`));
+    const stillThere = res.rows.some((r) => r.patient_id === lcrPatientId);
+    record("list_charges_receivables: a paid-up patient (balance 0) no longer appears", !stillThere);
+  }
+
+  // =======================================================================
+  // Addendum 23, Phase 2, Stage 4: list_doctor_seen_patients().
+  // =======================================================================
+  let dspPatientId, dspVisitId;
+  {
+    const created = await asRole(receptionUserId, () =>
+      db.query(`select * from register_patient_and_visit('DSP Patient', '0313-5550001', 30, 'female', 'DSP St', '${doctorUserId}'::uuid, 600)`),
+    );
+    dspVisitId = created.rows[0].visit_id;
+    dspPatientId = created.rows[0].patient_id;
+    await asRole(doctorUserId, () => db.query(`select start_consultation('${dspVisitId}'::uuid)`));
+    await asRole(doctorUserId, () =>
+      db.query(`select finish_visit('${dspVisitId}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], '{}'::uuid[], '[]'::jsonb)`),
+    );
+  }
+  {
+    const res = await asRole(doctorUserId, () => db.query(`select * from list_doctor_seen_patients()`));
+    const row = res.rows.find((r) => r.patient_id === dspPatientId);
+    record(
+      "list_doctor_seen_patients: doctor sees a patient after a finished visit",
+      !!row && row.patient_name === "DSP Patient" && Number(row.visit_count) === 1,
+      JSON.stringify(row),
+    );
+  }
+  {
+    // A visit still waiting/in_consultation must not make a patient "seen".
+    const created = await asRole(receptionUserId, () =>
+      db.query(`select * from register_patient_and_visit('DSP Unseen Patient', '0313-5550002', 30, 'female', 'DSP St', '${doctorUserId}'::uuid, 600)`),
+    );
+    const unseenPatientId = created.rows[0].patient_id;
+    const res = await asRole(doctorUserId, () => db.query(`select * from list_doctor_seen_patients()`));
+    const row = res.rows.find((r) => r.patient_id === unseenPatientId);
+    record("list_doctor_seen_patients: a patient with only a waiting visit is not listed", !row);
+  }
+  {
+    // doctor2 never treated dspPatientId — must not see it, even though doctor2 is a legitimate doctor caller.
+    const res = await asRole(doctor2UserId, () => db.query(`select * from list_doctor_seen_patients()`));
+    const leaked = res.rows.some((r) => r.patient_id === dspPatientId);
+    record("list_doctor_seen_patients: a different doctor cannot see a patient they never saw", !leaked);
+  }
+  {
+    // A doctor passing another doctor's id is silently forced onto their own — never a cross-doctor read.
+    const res = await asRole(doctor2UserId, () => db.query(`select * from list_doctor_seen_patients('${doctorUserId}'::uuid)`));
+    const leaked = res.rows.some((r) => r.patient_id === dspPatientId);
+    record("list_doctor_seen_patients: a doctor passing p_doctor_id is still forced onto their own id", !leaked);
+  }
+  {
+    const res = await asRole(adminUserId, () => db.query(`select * from list_doctor_seen_patients('${doctorUserId}'::uuid)`));
+    const row = res.rows.find((r) => r.patient_id === dspPatientId);
+    record("list_doctor_seen_patients: admin may pass a specific doctor id and sees that doctor's patient", !!row);
+  }
+  {
+    const { threw } = await expectThrow(() => asRole(receptionUserId, () => db.query(`select * from list_doctor_seen_patients()`)));
+    record("list_doctor_seen_patients: reception FORBIDDEN", threw);
+  }
+  {
+    const { threw } = await expectThrow(() => asRole(pharmacyUserId, () => db.query(`select * from list_doctor_seen_patients()`)));
+    record("list_doctor_seen_patients: pharmacy FORBIDDEN", threw);
+  }
+  {
+    const res = await asRole(doctorUserId, () => db.query(`select * from list_doctor_seen_patients()`));
+    const cols = res.fields.map((f) => f.name);
+    record(
+      "list_doctor_seen_patients: no money column in the result (no fee/charge/bill/receipt field)",
+      !cols.some((c) => /fee|charge|bill|receipt|amount|price/i.test(c)),
+      cols.join(","),
+    );
+  }
+
+  // =======================================================================
+  // Addendum 23, Phase 2, Stage 5: dispense_visit price override (unitPrice)
+  // and non-inventory custom-text lines (kind = 'service').
+  // =======================================================================
+  {
+    const overrideMedRes = await db.query(`insert into medicines (code, name, units_per_pack, price_per_unit, stock_on_hand) values ('MED995', 'Override Test Med', 1, 10, 100) returning id`);
+    const overrideMedId = overrideMedRes.rows[0].id;
+    const visitRes = await asRole(receptionUserId, () =>
+      db.query(`select * from register_patient_and_visit('Override Test Patient', '0305-1234568', 30, 'female', 'Z3', '${doctorUserId}'::uuid, 100)`),
+    );
+    const vId = visitRes.rows[0].visit_id;
+    await asRole(doctorUserId, () => db.query(`select start_consultation('${vId}'::uuid)`));
+    await asRole(doctorUserId, () =>
+      db.query(
+        `select finish_visit('${vId}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], '{}'::uuid[], '[{"medicineId": "${overrideMedId}", "customText": null, "quantity": 2, "isPack": false}]'::jsonb)`,
+      ),
+    );
+    const vmId = (await db.query(`select id from visit_medicines where visit_id = '${vId}'::uuid`)).rows[0].id;
+
+    const { threw: negThrew, message: negMessage } = await expectThrow(() =>
+      asRole(pharmacyUserId, () => db.query(`select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 2, "isPack": false, "unitPrice": -1}]'::jsonb)`)),
+    );
+    record("dispense_visit rejects a negative unitPrice override", negThrew && negMessage.includes("VALIDATION_ERROR"), negMessage);
+
+    const { threw: decThrew, message: decMessage } = await expectThrow(() =>
+      asRole(pharmacyUserId, () => db.query(`select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 2, "isPack": false, "unitPrice": 8.123}]'::jsonb)`)),
+    );
+    record("dispense_visit rejects a unitPrice override with more than 2 decimals", decThrew && decMessage.includes("VALIDATION_ERROR"), decMessage);
+
+    const { threw: tooHighThrew, message: tooHighMessage } = await expectThrow(() =>
+      asRole(pharmacyUserId, () => db.query(`select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 2, "isPack": false, "unitPrice": 101}]'::jsonb)`)),
+    );
+    record("dispense_visit rejects a unitPrice override exceeding 10x the list price (101 > 10x10)", tooHighThrew && tooHighMessage.includes("VALIDATION_ERROR"), tooHighMessage);
+
+    // This call actually succeeds (an explicit JSON null is "no override", not
+    // a validation error — same precedent as create_walkin_bill's existing
+    // test-price override handling) and therefore dispenses the visit for
+    // real; it must be the LAST call against this particular vId/vmId.
+    const okRes = await asRole(pharmacyUserId, () =>
+      db.query(`select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 2, "isPack": false, "unitPrice": 8}]'::jsonb)`),
+    );
+    record("dispense_visit accepts a valid unitPrice override and returns a total reflecting it (2 x 8 = 16)", Math.abs(Number(okRes.rows[0].medicine_total) - 16) < 0.001, JSON.stringify(okRes.rows[0]));
+
+    const billItemRes = await db.query(`select price_per_unit, line_total from bill_items where bill_id = '${okRes.rows[0].bill_id}'::uuid and kind = 'stock'`);
+    record("dispense_visit's bill_items row for the overridden line stores the charged price, not the list price", Number(billItemRes.rows[0].price_per_unit) === 8, JSON.stringify(billItemRes.rows[0]));
+
+    const stockRes = await db.query(`select stock_on_hand from medicines where id = '${overrideMedId}'::uuid`);
+    record("dispense_visit's stock reduction uses the aggregated quantity, unaffected by the price override (100 - 2 = 98)", Number(stockRes.rows[0].stock_on_hand) === 98, JSON.stringify(stockRes.rows[0]));
+
+    const auditRes = await db.query(`select details from audit_log where entity_id = '${vId}' and action = 'dispense_price_override' order by created_at desc limit 1`);
+    const overrideDetails = auditRes.rows[0]?.details;
+    record(
+      "dispense_visit writes a dispense_price_override audit row with medicine id, list price, and charged price",
+      !!overrideDetails && Array.isArray(overrideDetails.overrides) && overrideDetails.overrides.length === 1 && overrideDetails.overrides[0].medicineId === overrideMedId && Number(overrideDetails.overrides[0].listPrice) === 10 && Number(overrideDetails.overrides[0].chargedPrice) === 8,
+      JSON.stringify(overrideDetails),
+    );
+  }
+
+  {
+    // An explicit JSON null unitPrice is "no override", not a validation
+    // error — jsonb_typeof(...) = 'number' is false for it, but the elsif
+    // branch (`v_line ? 'unitPrice' and jsonb_typeof(...) not in ('null')`)
+    // only fires for a non-null non-number, so this must dispense using the
+    // list price, not throw.
+    const nullMedRes = await db.query(`insert into medicines (code, name, units_per_pack, price_per_unit, stock_on_hand) values ('MED993', 'Null Override Test Med', 1, 20, 50) returning id`);
+    const nullMedId = nullMedRes.rows[0].id;
+    const visitRes = await asRole(receptionUserId, () =>
+      db.query(`select * from register_patient_and_visit('Null Override Test Patient', '0305-1234573', 33, 'male', 'Z8', '${doctorUserId}'::uuid, 100)`),
+    );
+    const vId = visitRes.rows[0].visit_id;
+    await asRole(doctorUserId, () => db.query(`select start_consultation('${vId}'::uuid)`));
+    await asRole(doctorUserId, () =>
+      db.query(
+        `select finish_visit('${vId}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], '{}'::uuid[], '[{"medicineId": "${nullMedId}", "customText": null, "quantity": 1, "isPack": false}]'::jsonb)`,
+      ),
+    );
+    const vmId = (await db.query(`select id from visit_medicines where visit_id = '${vId}'::uuid`)).rows[0].id;
+    let nullOverrideBillId;
+    const { threw: nullThrew } = await expectThrow(async () => {
+      const res = await asRole(pharmacyUserId, () => db.query(`select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false, "unitPrice": null}]'::jsonb)`));
+      nullOverrideBillId = res.rows[0].bill_id;
+    });
+    record("dispense_visit treats an explicit JSON null unitPrice as no override (no throw)", !nullThrew);
+    const nullOverrideBillItemRes = await db.query(`select price_per_unit from bill_items where bill_id = '${nullOverrideBillId}'::uuid and kind = 'stock'`);
+    record("dispense_visit with a null unitPrice charges the list price (20), not 0/null", Number(nullOverrideBillItemRes.rows[0].price_per_unit) === 20, JSON.stringify(nullOverrideBillItemRes.rows[0]));
+  }
+
+  {
+    // No-override case: confirm byte-for-byte identical totals to the
+    // pre-Stage-5 behavior (list price used, no dispense_price_override row).
+    const plainMedRes = await db.query(`insert into medicines (code, name, units_per_pack, price_per_unit, stock_on_hand) values ('MED994', 'Plain Test Med', 1, 12, 50) returning id`);
+    const plainMedId = plainMedRes.rows[0].id;
+    const visitRes = await asRole(receptionUserId, () =>
+      db.query(`select * from register_patient_and_visit('Plain Test Patient', '0305-1234569', 40, 'male', 'Z4', '${doctorUserId}'::uuid, 100)`),
+    );
+    const vId = visitRes.rows[0].visit_id;
+    await asRole(doctorUserId, () => db.query(`select start_consultation('${vId}'::uuid)`));
+    await asRole(doctorUserId, () =>
+      db.query(
+        `select finish_visit('${vId}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], '{}'::uuid[], '[{"medicineId": "${plainMedId}", "customText": null, "quantity": 3, "isPack": false}]'::jsonb)`,
+      ),
+    );
+    const vmId = (await db.query(`select id from visit_medicines where visit_id = '${vId}'::uuid`)).rows[0].id;
+    const res = await asRole(pharmacyUserId, () => db.query(`select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 3, "isPack": false}]'::jsonb)`));
+    record("dispense_visit with no unitPrice given still charges the list price (3 x 12 = 36)", Math.abs(Number(res.rows[0].medicine_total) - 36) < 0.001, JSON.stringify(res.rows[0]));
+
+    const auditCountRes = await db.query(`select count(*)::int as n from audit_log where entity_id = '${vId}' and action = 'dispense_price_override'`);
+    record("dispense_visit writes NO dispense_price_override audit row when no override is given", Number(auditCountRes.rows[0].n) === 0, JSON.stringify(auditCountRes.rows[0]));
+  }
+
+  {
+    // Non-inventory custom-text line: a prescribed medicine with no
+    // medicine_id. Dispensed with a required, positive, <=2-decimal price;
+    // billed as kind='service' with NO stock_movements row and NO change to
+    // any medicine's stock_on_hand.
+    const visitRes = await asRole(receptionUserId, () =>
+      db.query(`select * from register_patient_and_visit('Custom Line Patient', '0305-1234570', 35, 'female', 'Z5', '${doctorUserId}'::uuid, 100)`),
+    );
+    const vId = visitRes.rows[0].visit_id;
+    await asRole(doctorUserId, () => db.query(`select start_consultation('${vId}'::uuid)`));
+    await asRole(doctorUserId, () =>
+      db.query(
+        `select finish_visit('${vId}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], '{}'::uuid[], '[{"medicineId": null, "customText": "Herbal ointment (patient''s own brand)", "quantity": 1, "isPack": false}]'::jsonb)`,
+      ),
+    );
+    const vmId = (await db.query(`select id from visit_medicines where visit_id = '${vId}'::uuid`)).rows[0].id;
+
+    const stockBefore = await db.query(`select count(*)::int as n from stock_movements`);
+
+    const okRes = await asRole(pharmacyUserId, () =>
+      db.query(`select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 2, "isPack": false, "price": 15.5}]'::jsonb)`),
+    );
+    record("dispense_visit accepts a priced custom (non-inventory) line (2 x 15.5 = 31)", Math.abs(Number(okRes.rows[0].medicine_total) - 31) < 0.001, JSON.stringify(okRes.rows[0]));
+
+    const stockAfter = await db.query(`select count(*)::int as n from stock_movements`);
+    record("dispense_visit's custom-line dispense writes NO stock_movements row", Number(stockAfter.rows[0].n) === Number(stockBefore.rows[0].n), `before=${stockBefore.rows[0].n} after=${stockAfter.rows[0].n}`);
+
+    const serviceItemRes = await db.query(`select kind, medicine_id, test_id, service_id, line_name, price_per_unit, line_total from bill_items where bill_id = '${okRes.rows[0].bill_id}'::uuid and kind = 'service'`);
+    record(
+      "dispense_visit's custom-line bill_items row has kind='service', null medicine_id/test_id/service_id, and the custom_text snapshot as line_name",
+      serviceItemRes.rows.length === 1 && serviceItemRes.rows[0].medicine_id === null && serviceItemRes.rows[0].test_id === null && serviceItemRes.rows[0].service_id === null && serviceItemRes.rows[0].line_name === "Herbal ointment (patient's own brand)" && Number(serviceItemRes.rows[0].price_per_unit) === 15.5,
+      JSON.stringify(serviceItemRes.rows),
+    );
+  }
+
+  {
+    // An unpriced custom line stays excluded from the bill entirely (same as
+    // today's behavior) — confirm it neither throws nor appears in bill_items.
+    const visitRes = await asRole(receptionUserId, () =>
+      db.query(`select * from register_patient_and_visit('Unpriced Custom Patient', '0305-1234571', 50, 'male', 'Z6', '${doctorUserId}'::uuid, 100)`),
+    );
+    const vId = visitRes.rows[0].visit_id;
+    await asRole(doctorUserId, () => db.query(`select start_consultation('${vId}'::uuid)`));
+    await asRole(doctorUserId, () =>
+      db.query(
+        `select finish_visit('${vId}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], '{}'::uuid[], '[{"medicineId": null, "customText": "Unpriced custom item", "quantity": 1, "isPack": false}]'::jsonb)`,
+      ),
+    );
+    const vmId = (await db.query(`select id from visit_medicines where visit_id = '${vId}'::uuid`)).rows[0].id;
+    const res = await asRole(pharmacyUserId, () => db.query(`select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false}]'::jsonb)`));
+    record("dispense_visit with an unpriced custom line succeeds with a zero medicine total", Number(res.rows[0].medicine_total) === 0, JSON.stringify(res.rows[0]));
+    const itemsRes = await db.query(`select count(*)::int as n from bill_items where bill_id = '${res.rows[0].bill_id}'::uuid`);
+    record("dispense_visit's unpriced custom line produces NO bill_items row at all", Number(itemsRes.rows[0].n) === 0, JSON.stringify(itemsRes.rows[0]));
+  }
+
+  {
+    // A custom line with a non-positive price is rejected.
+    const visitRes = await asRole(receptionUserId, () =>
+      db.query(`select * from register_patient_and_visit('Zero Price Custom Patient', '0305-1234572', 45, 'female', 'Z7', '${doctorUserId}'::uuid, 100)`),
+    );
+    const vId = visitRes.rows[0].visit_id;
+    await asRole(doctorUserId, () => db.query(`select start_consultation('${vId}'::uuid)`));
+    await asRole(doctorUserId, () =>
+      db.query(
+        `select finish_visit('${vId}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], '{}'::uuid[], '[{"medicineId": null, "customText": "Zero price item", "quantity": 1, "isPack": false}]'::jsonb)`,
+      ),
+    );
+    const vmId = (await db.query(`select id from visit_medicines where visit_id = '${vId}'::uuid`)).rows[0].id;
+    const { threw, message } = await expectThrow(() =>
+      asRole(pharmacyUserId, () => db.query(`select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false, "price": 0}]'::jsonb)`)),
+    );
+    record("dispense_visit rejects a custom line with a zero/non-positive price", threw && message.includes("VALIDATION_ERROR"), message);
+  }
+
+  // =======================================================================
+  // Addendum 23, Phase 2, Stage 6: list_audit_log_readable.
+  // =======================================================================
+  {
+    const { threw: recThrew } = await expectThrow(() => asRole(receptionUserId, () => db.query(`select * from list_audit_log_readable()`)));
+    record("list_audit_log_readable: receptionist FORBIDDEN", recThrew);
+    const { threw: docThrew } = await expectThrow(() => asRole(doctorUserId, () => db.query(`select * from list_audit_log_readable()`)));
+    record("list_audit_log_readable: doctor FORBIDDEN", docThrew);
+    const { threw: pharmThrew } = await expectThrow(() => asRole(pharmacyUserId, () => db.query(`select * from list_audit_log_readable()`)));
+    record("list_audit_log_readable: pharmacy FORBIDDEN", pharmThrew);
+
+    const adminRes = await asRole(adminUserId, () => db.query(`select * from list_audit_log_readable()`));
+    record("list_audit_log_readable: admin may call it and gets rows", adminRes.rows.length > 0, `rows=${adminRes.rows.length}`);
+
+    // entity_type='settings' uses entity_id='singleton' (not a uuid) — the
+    // function must resolve this without erroring on a failed uuid cast.
+    // Filtered by action (not just the default 200-row window) since this
+    // check runs late in the suite, after hundreds of other audit rows.
+    const settingsRes = await asRole(adminUserId, () => db.query(`select * from list_audit_log_readable(null, null, null, 'settings_updated')`));
+    const settingsRow = settingsRes.rows[0];
+    record(
+      "list_audit_log_readable: a 'settings' row (entity_id='singleton', not a uuid) resolves to a readable description without erroring",
+      !!settingsRow && settingsRow.entity_description === "Clinic settings",
+      JSON.stringify(settingsRow),
+    );
+
+    // entity_type='visit' resolves to the patient's name/code, not a raw uuid.
+    const visitRow = adminRes.rows.find((r) => r.entity_type === "visit" && r.action === "visit_dispensed");
+    record(
+      "list_audit_log_readable: a 'visit' row resolves entity_description to 'Visit — <patient name> (<code>)', not a raw uuid",
+      !!visitRow && visitRow.entity_description.startsWith("Visit — ") && !visitRow.entity_description.includes(visitRow.entity_id),
+      JSON.stringify(visitRow),
+    );
+
+    // raw entity_id/actor_id are still present (for the client's expandable
+    // "details" disclosure) — just not the primary thing shown.
+    record("list_audit_log_readable: raw entity_id and actor_id are still returned (for an expandable details view)", !!adminRes.rows[0].entity_id && !!adminRes.rows[0].actor_id);
+
+    // actor_name is resolved, not a raw actor_id.
+    record("list_audit_log_readable: actor_name is a resolved name, not blank", adminRes.rows.every((r) => typeof r.actor_name === "string" && r.actor_name.length > 0));
+
+    // Filters: p_action narrows the result set.
+    const filteredRes = await asRole(adminUserId, () => db.query(`select * from list_audit_log_readable(null, null, null, 'visit_dispensed')`));
+    record("list_audit_log_readable: p_action filter narrows to only that action", filteredRes.rows.length > 0 && filteredRes.rows.every((r) => r.action === "visit_dispensed"), `rows=${filteredRes.rows.length}`);
+
+    // Filters: p_actor narrows to only that actor's rows.
+    const actorFilteredRes = await asRole(adminUserId, () => db.query(`select * from list_audit_log_readable(null, null, '${pharmacyUserId}'::uuid)`));
+    record("list_audit_log_readable: p_actor filter narrows to only that actor's rows", actorFilteredRes.rows.length > 0 && actorFilteredRes.rows.every((r) => r.actor_id === pharmacyUserId), `rows=${actorFilteredRes.rows.length}`);
+
+    // Filters: p_from/p_to narrow by date range — a far-future p_from excludes everything.
+    const futureRes = await asRole(adminUserId, () => db.query(`select * from list_audit_log_readable('2999-01-01'::timestamptz)`));
+    record("list_audit_log_readable: a far-future p_from excludes all rows", futureRes.rows.length === 0, `rows=${futureRes.rows.length}`);
+
+    // p_limit is capped at 200.
+    const { threw: overLimitThrew, message: overLimitMessage } = await expectThrow(() => asRole(adminUserId, () => db.query(`select * from list_audit_log_readable(null, null, null, null, 500)`)));
+    record("list_audit_log_readable: rejects a p_limit above 200", overLimitThrew && overLimitMessage.includes("VALIDATION_ERROR"), overLimitMessage);
   }
 
   // =======================================================================

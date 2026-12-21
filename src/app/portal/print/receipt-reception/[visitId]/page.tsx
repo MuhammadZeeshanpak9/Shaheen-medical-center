@@ -106,11 +106,11 @@ export default function ReceptionReceiptPrintPage() {
       {ledger.pending > 0 && (
         <>
           <div className="flex justify-end text-sm">
-            <span className="mr-8">Received</span>
+            <span className="mr-8">Received (at billing)</span>
             <span>{formatMoney(ledger.totalPaid)}</span>
           </div>
           <div className="flex justify-end text-sm font-bold text-red-700">
-            <span className="mr-8">Pending</span>
+            <span className="mr-8">Pending at billing</span>
             <span>{formatMoney(ledger.pending)}</span>
           </div>
         </>

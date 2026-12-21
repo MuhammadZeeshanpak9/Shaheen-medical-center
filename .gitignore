@@ -45,3 +45,6 @@ dev_err.log
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Addendum 24: generated PDFs from scripts/check-thermal-page-size.ts
+/data/print-checks/

@@ -14,19 +14,42 @@ anything with the app.
 
 ## 2. Paper and print settings
 
-- **Paper**: 80mm thermal roll (this is what the app's `@page { size: 80mm
-  auto; margin: 0; }` CSS is sized for — see
-  `src/app/portal/print/walkin-bill/[billId]/page.tsx`'s thermal branch and
-  the pharmacy dispense receipt page for the same pattern).
-- **Margins**: none. The `@page` rule already sets `margin: 0`; also set
-  "Margins: None" in the browser's print dialog as a second guard in case a
-  particular Chrome version still adds its own default margin on some paper
-  sizes.
+- **Paper**: 80mm thermal roll. Every thermal print page (pharmacy dispense
+  receipt, walk-in bill's thermal branch) is built on the shared
+  `ThermalPage` component (`src/components/portal/print/ThermalPage.tsx`),
+  which measures the actual rendered receipt content height on the page
+  (its `scrollHeight`, converted px → mm) and injects an `@page { size: 80mm
+  <content height + 8mm>mm; margin: 0; }` rule just before printing — not a
+  static `auto` height. Chrome does not reliably shrink-to-fit on `auto`
+  page heights, so this app computes a real millimeter height for every
+  print instead. The 8mm is a fixed trailing cutter gap
+  (`THERMAL_CUTTER_GAP_MM` in `src/lib/print/thermal.ts`) so the auto-cutter
+  has blank paper to cut through instead of slicing the last printed line.
+  In Windows' printer properties for the BC-87AC, choose a paper size named
+  **"80mm roll"** / **"Receipt 80mm"** if the driver offers it, or a custom
+  **80mm roll / continuous paper** size — do not pick a fixed-length sheet
+  size (e.g. a fixed "80 x 297mm"), since the page height changes per
+  receipt.
+- **Cut after each document/page**: if the BC-87AC driver exposes a
+  "Cut after each document" or "Cut after each page" option, enable it with
+  a small cut-feed (just enough paper feed to clear the print head before
+  cutting). Without this, some drivers wait for a buffer of multiple jobs
+  before cutting, which can look like "nothing printed" after a single
+  receipt.
+- **Margins**: none. The injected `@page` rule already sets `margin: 0`;
+  also set "Margins: None" in the browser's print dialog as a second guard
+  in case a particular Chrome version still adds its own default margin on
+  some paper sizes. Also turn **Headers and footers: Off** in the same
+  dialog — a header/footer line adds height Chrome reserves outside the
+  `@page` size calculation, which can push a one-page receipt onto a second,
+  mostly-blank page.
 - **Scale**: 100%. Do not let Chrome "fit to page" — the content is already
   built to the 72mm content width inside the 80mm roll (8mm total side
   margin from the printer's own mechanical constraints, not CSS), and
   scaling it down to fit a different paper size shrinks text below a
-  legible size on calculation errors.
+  legible size on calculation errors. In the print dialog, confirm Scale
+  shows "100" (Chrome sometimes defaults to "Fit to printable area" for a
+  printer it hasn't seen before — switch it to "Custom" / "100").
 - **Set as default printer** on any PC that will auto-print receipts via
   `--kiosk-printing` (see section 4) — kiosk printing always goes to
   whatever printer Windows has set as default, not whatever the in-page
@@ -85,12 +108,12 @@ Concretely:
 2. Confirm the printout is centered 72mm content on the 80mm roll with no
    visible clipping on either side.
 3. Confirm there's a small trailing blank gap before the auto-cutter cuts —
-   the thermal layout already reserves an 8mm trailing blank
-   (`<div className="h-[8mm]" />` at the end of the receipt body) specifically
-   so the cutter doesn't slice through the last printed line; if the cutter
-   still cuts close to text, the physical cutter offset on this unit may
-   need more than 8mm — adjust that div's height rather than the printer's
-   own settings.
+   the `@page` height computed by `ThermalPage` already adds an 8mm trailing
+   gap (`THERMAL_CUTTER_GAP_MM` in `src/lib/print/thermal.ts`) after the end
+   of the receipt content specifically so the cutter doesn't slice through
+   the last printed line; if the cutter still cuts close to text on this
+   particular unit, raise that constant rather than changing anything in
+   the printer's own settings.
 4. Confirm the receipt actually separates from the roll cleanly (auto-cutter
    engaging) rather than needing to be torn by hand.
 
@@ -104,6 +127,49 @@ Concretely:
 - **No accidental A4-on-thermal**: see section 4 — this is the single most
   common real-world printing mistake with this hardware, not a driver or
   CSS bug.
+
+## 7. If a long blank tail still prints
+
+If the printer still feeds a long stretch of blank paper after the receipt
+content before cutting (or doesn't cut at all), work through these in
+order — all four are physical Windows/Chrome/printer settings, not
+something fixable from within the app's CSS:
+
+1. **Windows Printer Preferences for the BC-87AC**: open
+   **Settings → Printers & scanners → Black Copper BC-87AC → Printer
+   properties → Preferences** (or the driver's own properties dialog) and
+   confirm the selected paper size is **"80mm roll"** / **"Receipt 80mm"**
+   (or a custom **80mm roll / continuous** paper size), not a fixed-length
+   page such as A4 or a fixed 80×297mm sheet. A fixed-length paper size
+   makes Windows itself pad every print job out to that fixed length,
+   regardless of what height the page's own `@page` rule requested.
+2. **Enable "Cut after each document" / "Cut after each page"** in the same
+   driver properties dialog, with a small cut-feed value. Some drivers
+   default to batching multiple jobs before cutting, which looks like one
+   long blank run after a single receipt.
+3. **In the Chrome print dialog itself**, confirm: **Margins: None**,
+   **Headers and footers: Off**, and **Scale: 100** (not "Fit to printable
+   area" — see section 2 above). Any one of these left at its default can
+   add blank space Chrome reserves outside the page's own `@page` size.
+4. **Remember `--kiosk-printing` always prints to the Windows default
+   printer** (section 4 above) — if a PC's Windows default is not actually
+   the BC-87AC (e.g. it got reset after a Windows update, or a second
+   printer was installed), kiosk-printed jobs silently go to whatever the
+   new default is, which may not be sized or configured the same way.
+
+If all four are already correct and a long blank tail still prints,
+capture the exact `@page` size the browser actually used (DevTools →
+Rendering → "Show rulers", or just the printed PDF's page size if saving to
+PDF for comparison) against what `ThermalPage` computed, since a mismatch
+there would point to a real app bug rather than a driver/Windows setting.
+
+**Confirming this on the real printer is outside what this repository or
+its automated checks can verify** — the automated check in
+`scripts/check-thermal-page-size.ts` proves the browser is asked to print a
+PDF page sized to the actual content (not a fixed `A4`/viewport-height
+page), but it cannot confirm the BC-87AC's driver honors that page size,
+cuts in the right place, or avoids the fixed-length-paper trap in point 1
+above. That confirmation has to happen on the physical printer.
 
 Nothing in this document changes or needs to touch the Supabase project —
 it's entirely local printer/Chrome/Windows configuration.
