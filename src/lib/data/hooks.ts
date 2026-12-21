@@ -42,6 +42,11 @@ export function useActiveDoctors() {
   return useContractQuery(() => data.getActiveDoctors(), undefined);
 }
 
+/** Addendum 23, Stage 1.1/Amendment G5: includes inactive doctors, for resolving a doctor's name on an existing visit. */
+export function useAllDoctors() {
+  return useContractQuery(() => data.getAllDoctors(), undefined);
+}
+
 export function useSettings() {
   return useContractQuery(() => data.getSettings(), undefined);
 }

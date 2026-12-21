@@ -66,13 +66,17 @@ describe("settings (Addendum 12)", () => {
 });
 
 describe("role-scoped access (RLS-equivalent)", () => {
-  it("strips sensitive patient fields for pharmacy", async () => {
+  // Addendum 23, Amendment C: pharmacy may now see the patient's phone
+  // number (via pharmacy_patient_view / toPharmacyView) — age/gender/address
+  // remain absent, and this is still the only patient-field projection
+  // pharmacy ever receives (the base patients table stays FORBIDDEN).
+  it("strips sensitive patient fields for pharmacy except phone (Addendum 23, Amendment C)", async () => {
     await signIn("pharmacy", "pharmacy123");
     const res = await mockAdapter.searchPatients("SMC-000001");
     expect(res.ok).toBe(true);
     if (res.ok) {
       const match = res.data.items[0] as unknown as Record<string, unknown>;
-      expect(match).not.toHaveProperty("phone");
+      expect(match).toHaveProperty("phone");
       expect(match).not.toHaveProperty("age");
       expect(match).not.toHaveProperty("address");
       expect(match).not.toHaveProperty("gender");
@@ -2179,5 +2183,66 @@ describe("doctor visit statistics (Addendum 17, Part C)", () => {
     const forPharmacy = await mockAdapter.getDoctorVisitStats("day");
     expect(forPharmacy.ok).toBe(false);
     if (!forPharmacy.ok) expect(forPharmacy.code).toBe("FORBIDDEN");
+  });
+});
+
+describe("getTodayVisits status-scope fix (Addendum 23, 1.2c/G6)", () => {
+  it("still shows an open visit created yesterday (Asia/Karachi), including one with charges already finalized, but excludes a dispensed/cancelled visit from yesterday", async () => {
+    const { mutateState } = await import("@/lib/data/mock/store");
+
+    await signIn("reception", "reception123");
+    const patients = await mockAdapter.searchPatients("SMC-000001");
+    if (!patients.ok) throw new Error("expected ok");
+    const patient1 = patients.data.items[0];
+    const patients2 = await mockAdapter.searchPatients("SMC-000002");
+    if (!patients2.ok) throw new Error("expected ok");
+    const patient2 = patients2.data.items[0];
+    const doctors = await mockAdapter.getActiveDoctors();
+    if (!doctors.ok) throw new Error("expected ok");
+    const doctorId = doctors.data[0].id;
+
+    // Visit A: stays "waiting", charges not yet finalized — still open.
+    const visitARes = await mockAdapter.createVisitForPatient(patient1.id, doctorId, 500);
+    if (!visitARes.ok) throw new Error("expected ok: " + visitARes.message);
+    const visitAId = visitARes.data.id;
+
+    // Visit B: prescribed AND charges already finalized — still open (not dispensed/cancelled yet).
+    const visitBRes = await mockAdapter.createVisitForPatient(patient2.id, doctorId, 500);
+    if (!visitBRes.ok) throw new Error("expected ok: " + visitBRes.message);
+    const visitBId = visitBRes.data.id;
+    await mockAdapter.signOut();
+    await signIn(doctorId === "u-doctor1" ? "doctor1" : "doctor2", "doctor123");
+    await mockAdapter.startConsultation(visitBId);
+    const finishRes = await mockAdapter.finishVisit(visitBId, { symptomIds: [], diagnosisIds: [], testIds: [], medicines: [] });
+    if (!finishRes.ok) throw new Error("expected ok: " + finishRes.message);
+    await mockAdapter.signOut();
+    await signIn("reception", "reception123");
+    const finalizeRes = await mockAdapter.finalizeCharges(visitBId);
+    if (!finalizeRes.ok) throw new Error("expected ok: " + finalizeRes.message);
+
+    // Visit C: dispensed, from yesterday — must NOT appear.
+    await mockAdapter.signOut();
+    await signIn("pharmacy", "pharmacy123");
+    const vmId = finishRes.data.medicines[0]?.id;
+    const dispenseRes = await mockAdapter.dispenseVisit(visitBId, vmId ? [{ visitMedicineId: vmId, quantity: 0, isPack: false }] : []);
+    if (!dispenseRes.ok) throw new Error("expected ok: " + dispenseRes.message);
+    const visitCId = visitBId === dispenseRes.data.visit.id ? dispenseRes.data.visit.id : visitBId;
+
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    mutateState((draft) => {
+      const a = draft.visits.find((v) => v.id === visitAId);
+      if (a) a.createdAt = yesterday;
+      // visitB/visitC are the same visit id; back-date it too, now dispensed.
+      const c = draft.visits.find((v) => v.id === visitCId);
+      if (c) c.createdAt = yesterday;
+    });
+
+    await mockAdapter.signOut();
+    await signIn("reception", "reception123");
+    const today = await mockAdapter.getTodayVisits();
+    if (!today.ok) throw new Error("expected ok");
+    const ids = today.data.items.map((v) => v.id);
+    expect(ids).toContain(visitAId);
+    expect(ids).not.toContain(visitCId);
   });
 });

@@ -59,11 +59,16 @@ export interface Patient {
   createdAt: string;
 }
 
-/** Role-scoped patient projection returned to a pharmacy caller — no phone/age/address/gender. */
+/**
+ * Role-scoped patient projection returned to a pharmacy caller — no
+ * age/address/gender (Addendum 23, Amendment C adds `phone`; still no other
+ * personal field, and the base `patients` table stays FORBIDDEN to pharmacy).
+ */
 export interface PharmacyPatientView {
   id: string;
   patientCode: string;
   fullName: string;
+  phone: string;
 }
 
 export interface ListItem {
@@ -125,7 +130,47 @@ export interface StoredVisit {
 export interface Visit extends StoredVisit {
   patientName: string;
   patientCode: string;
+  /**
+   * Addendum 23, Amendment C: populated only for a pharmacy-role caller (via
+   * `pharmacy_patient_view`, which now includes phone) — pharmacy may see the
+   * patient's phone number, but never age/gender/address, which stay absent
+   * from every pharmacy-facing read. Undefined for every other role/screen;
+   * reception/doctor/admin already get phone via the separate `Patient`
+   * fetch and must not rely on this field.
+   */
+  patientPhone?: string;
 }
+
+/**
+ * Addendum 23, Stage 0c: a trimmed visit shape for LIST screens (Today's
+ * visits, Charges pending, admin visits) that never feed a detail/consultation
+ * form directly — unlike the doctor/pharmacy queues, which still return full
+ * `Visit[]` because `ConsultationForm`/`DispenseForm` seed their editable state
+ * directly from the selected queue item (see Addendum 23 Amendment H1). This
+ * type deliberately omits vitals/symptomIds/diagnosisIds/testIds/medicines so
+ * a list screen can never be mistaken for a safe source to pass into a detail
+ * form — reaching for those fields here is a compile error, not a runtime risk.
+ */
+export type VisitListItem = Pick<
+  Visit,
+  | "id"
+  | "patientId"
+  | "patientName"
+  | "patientCode"
+  | "doctorId"
+  | "createdBy"
+  | "status"
+  | "consultationFee"
+  | "createdAt"
+  | "prescribedAt"
+  | "dispensedAt"
+  | "cancelledAt"
+  | "cancelReason"
+  | "chargesFinalizedAt"
+  | "chargesFinalizedBy"
+  | "receiptNumber"
+  | "receiptRevision"
+>;
 
 export type ChargeLineType = "consultation" | "test" | "other";
 
@@ -225,13 +270,24 @@ export interface SalesReport {
 export interface BillItem {
   id: string;
   billId: string;
-  medicineId: string;
+  /** Null for a Stage-5/'service' line (a non-inventory custom-text prescribed medicine) — see `kind`. */
+  medicineId: string | null;
   medicineName: string;
   quantity: number;
   isPack: boolean;
   pricePerUnit: number;
   lineTotal: number;
   source: "prescribed" | "pharmacy_added";
+  /**
+   * Addendum 23, Phase 2, Stage 5.3: 'stock' is a real-medicine line (same as
+   * every bill_items row before this addendum); 'service' is a non-inventory
+   * custom-text prescribed medicine, billed by quantity + a required
+   * line-level price, with no stock movement. Defaults to 'stock' for any
+   * row that predates this field (every pre-Stage-5 bill_items row).
+   */
+  kind: "stock" | "service";
+  /** Snapshot of the medicine/custom-text name at bill time — set for every row; redundant with medicineName for 'stock' rows, the only name available for 'service' rows. */
+  lineName: string;
 }
 
 export interface AppSettings {
@@ -352,6 +408,17 @@ export interface ReceivableListRow {
   customerPhone?: string;
 }
 
+// Addendum 23, Stage 2.2: reception's "Awaiting payment" list. Patient-level,
+// scope 'charges' only — never 'medicine'/'walkin'.
+export interface ChargesReceivableRow {
+  patientId: string;
+  patientName: string;
+  patientCode: string;
+  phoneDisplay: string;
+  balance: number;
+  lastVisitAt: string | null;
+}
+
 export interface ReceivableEntryRow {
   createdAt: string;
   entryType: "due" | "payment" | "writeoff";
@@ -379,6 +446,19 @@ export interface PatientHistoryVisit {
   diagnoses: string[];
   medicines: PatientHistoryMedicineLine[];
   tests: string[];
+}
+
+// Addendum 23, Phase 2, Stage 4: a row in the doctor's "Seen patients" tab.
+// Never carries any fee/charge/bill/receipt field — by construction, same
+// invariant as PatientHistoryVisit.
+export interface DoctorSeenPatient {
+  patientId: string;
+  patientCode: string;
+  patientName: string;
+  patientPhoneDisplay: string;
+  doctorId: string;
+  lastVisitAt: string;
+  visitCount: number;
 }
 
 // Doctor statistics (Addendum 17, Part C). A visit counts once FINISHED
@@ -425,6 +505,20 @@ export interface AuditLogRow {
   createdAt: string;
 }
 
+/**
+ * Addendum 23, Phase 2, Stage 6: the readable audit log row — same identity
+ * as `AuditLogRow` plus a server-resolved `entityDescription` (e.g. "Visit —
+ * Ali Khan (SMC-000123)") so the UI never has to show a raw uuid as the
+ * primary content of a row. `entityId`/`actorId` are still present for an
+ * expandable "details" disclosure. The human label for `action` itself (e.g.
+ * "Visit cancelled") is looked up client-side via `src/lib/audit-labels.ts`,
+ * not returned by this row shape — it's a pure string->string lookup with no
+ * need for a database round-trip.
+ */
+export interface AuditLogReadableRow extends AuditLogRow {
+  entityDescription: string;
+}
+
 // ---------------------------------------------------------------------------
 // Contract
 // ---------------------------------------------------------------------------
@@ -453,7 +547,8 @@ export interface DataContract {
   }): Promise<Result<{ patient: Patient; visit: Visit }>>;
   createVisitForPatient(patientId: string, doctorId: string, consultationFee: number): Promise<Result<Visit>>;
   getVisit(visitId: string): Promise<Result<Visit>>;
-  getTodayVisits(pagination?: PaginationParams): Promise<Result<Paginated<Visit>>>;
+  /** Addendum 23, 0c: returns VisitListItem (no vitals/symptoms/diagnoses/tests/medicines) — this is a display-only list, never a detail-form data source. */
+  getTodayVisits(pagination?: PaginationParams): Promise<Result<Paginated<VisitListItem>>>;
   getDoctorQueue(doctorId: string): Promise<Result<Visit[]>>;
   /** Moves a 'waiting' visit to 'in_consultation'. A repeat call on a visit already
    * 'in_consultation' for the SAME calling doctor is a successful no-op (Addendum 19) —
@@ -487,7 +582,8 @@ export interface DataContract {
   ): Promise<Result<Visit>>;
 
   // Reception charges (Addendum 6/7/8)
-  getChargesPendingVisits(pagination?: PaginationParams): Promise<Result<Paginated<Visit>>>;
+  /** Addendum 23, 0c: returns VisitListItem — display-only, never a detail-form data source. */
+  getChargesPendingVisits(pagination?: PaginationParams): Promise<Result<Paginated<VisitListItem>>>;
   getVisitCharges(visitId: string): Promise<Result<ChargesSummary>>;
   saveVisitCharges(
     visitId: string,
@@ -499,11 +595,26 @@ export interface DataContract {
 
   // Pharmacy / inventory
   getPharmacyQueue(): Promise<Result<Visit[]>>;
-  /** amountReceived defaults to the full medicineTotal (after discount) when omitted (Addendum 17, A2b). */
+  /**
+   * amountReceived defaults to the full medicineTotal (after discount) when
+   * omitted (Addendum 17, A2b).
+   *
+   * Addendum 23, Phase 2, Stage 5: a `lines` entry may carry an optional
+   * `unitPrice` — pharmacy's per-line override of the medicine's own list
+   * price (>= 0, at most 2 decimals, at most 10x the list price; omitted =
+   * byte-for-byte the pre-Stage-5 behavior). A `lines` entry whose
+   * `visitMedicineId` refers to a custom-text (non-inventory) prescribed
+   * medicine instead carries a required `price` (a positive, at-most-2-
+   * decimal, per-LINE price — not per base unit, since a custom line has no
+   * medicine to define a base unit) and no `isPack`/`unitPrice`; omitting
+   * `price` for such a line leaves it excluded from the bill, unchanged from
+   * today's behavior. `addedLines` entries may also carry `unitPrice`, same
+   * rules, since a pharmacy-added medicine is always a real inventory item.
+   */
   dispenseVisit(
     visitId: string,
-    lines: Array<{ visitMedicineId: string; quantity: number; isPack: boolean }>,
-    addedLines?: Array<{ medicineId: string; quantity: number; isPack: boolean }>,
+    lines: Array<{ visitMedicineId: string; quantity: number; isPack: boolean; unitPrice?: number; price?: number }>,
+    addedLines?: Array<{ medicineId: string; quantity: number; isPack: boolean; unitPrice?: number }>,
     discountPercent?: number,
     amountReceived?: number,
   ): Promise<Result<{ visit: Visit; bill: Bill; billItems: BillItem[] }>>;
@@ -523,6 +634,41 @@ export interface DataContract {
   updateTestPrice(id: string, pricePerTest: number | null): Promise<Result<ListItem>>;
   deactivateListItem(listType: "symptom" | "diagnosis" | "test" | "medicine", id: string): Promise<Result<void>>;
 
+  /**
+   * Addendum 23, Stage 1.5/D: admin-only CSV batch update of medicine pack
+   * sizes/prices. Rows are pre-validated client-side (shared CsvImportTool);
+   * the server re-validates and applies transactionally, all-or-nothing.
+   * Unknown codes are rejected (never creates a medicine). A row with
+   * unitsPerPack/pricePerUnit left undefined means "leave that field
+   * unchanged." Never touches stock_on_hand.
+   */
+  updateMedicinePackSizes(
+    rows: Array<{ code: string; unitsPerPack?: number; pricePerUnit?: number }>,
+  ): Promise<Result<{ updated: Array<{ code: string; name: string }>; rejected: Array<{ code: string; reason: string }> }>>;
+
+  /**
+   * Amendment F: admin-only CSV batch import for the `tests` list. Rows are
+   * pre-validated client-side (shared CsvImportTool); the server
+   * re-validates and applies transactionally, all-or-nothing. A row matches
+   * an existing test by code if given, else by case-insensitive trimmed
+   * name; a match's price updates only if the row gives a different price;
+   * a non-match inserts with a generated TEST#### code (0010's numbering).
+   * Never deletes/deactivates an existing test.
+   */
+  importTests(
+    rows: Array<{ name: string; code?: string; pricePerTest?: number }>,
+  ): Promise<
+    Result<
+      Array<{
+        outcome: "inserted" | "price_changed" | "unchanged";
+        code: string;
+        name: string;
+        oldPrice: number | null;
+        newPrice: number | null;
+      }>
+    >
+  >;
+
   // Settings
   getSettings(): Promise<Result<AppSettings>>;
   updateSettings(input: Partial<AppSettings>): Promise<Result<AppSettings>>;
@@ -530,6 +676,13 @@ export interface DataContract {
   // Admin: users
   getUsers(pagination?: PaginationParams): Promise<Result<Paginated<UserProfile>>>;
   getActiveDoctors(): Promise<Result<Array<Pick<UserProfile, "id" | "fullName" | "designation">>>>;
+  /**
+   * Addendum 23, Stage 1.1/Amendment G5: includes inactive doctors too, so a
+   * visit assigned to a since-deactivated doctor still resolves to a name
+   * instead of "-". Use this for displaying a doctor's name on an EXISTING
+   * visit; use `getActiveDoctors` for a doctor-selection dropdown.
+   */
+  getAllDoctors(): Promise<Result<Array<Pick<UserProfile, "id" | "fullName" | "designation"> & { isActive: boolean }>>>;
   createUser(input: { username: string; fullName: string; role: Role; designation?: string; password: string }): Promise<Result<UserProfile>>;
   deactivateUser(userId: string): Promise<Result<void>>;
   reactivateUser(userId: string): Promise<Result<void>>;
@@ -537,8 +690,11 @@ export interface DataContract {
   changeUserRole(userId: string, role: Role): Promise<Result<UserProfile>>;
 
   // Admin: visits + audit
-  getAllVisits(filters: { fromDate?: string; toDate?: string }, pagination?: PaginationParams): Promise<Result<Paginated<Visit>>>;
+  /** Addendum 23, 0c: returns VisitListItem — display-only, never a detail-form data source. */
+  getAllVisits(filters: { fromDate?: string; toDate?: string }, pagination?: PaginationParams): Promise<Result<Paginated<VisitListItem>>>;
   getAuditLog(filters: { fromDate?: string; toDate?: string; actorId?: string }, pagination?: PaginationParams): Promise<Result<Paginated<AuditLogRow>>>;
+  /** Addendum 23, Phase 2, Stage 6: admin-only. Server-resolved entity descriptions, never a raw uuid in the primary view. Filters are all optional; limit is capped at 200 server-side. */
+  listAuditLogReadable(filters?: { fromDate?: string; toDate?: string; actorId?: string; action?: string }, limit?: number): Promise<Result<AuditLogReadableRow[]>>;
 
   // Bills
   getBill(visitId: string): Promise<Result<Bill | null>>;
@@ -600,6 +756,9 @@ export interface DataContract {
   listReceivables(): Promise<Result<ReceivableListRow[]>>;
   listReceivableEntries(scope: ReceivableScope, identity: { patientId: string } | { customerPhone: string }): Promise<Result<ReceivableEntryRow[]>>;
 
+  // Addendum 23, Stage 2.2: reception+admin, 'charges' scope only, limit 200.
+  listChargesReceivables(): Promise<Result<ChargesReceivableRow[]>>;
+
   // Patient history for doctors (Addendum 17, Part B) — doctor (any doctor,
   // cross-doctor) and admin only; FORBIDDEN for reception/pharmacy. Finished
   // visits only (prescribed/dispensed); never fees, charges, bills, receipt
@@ -610,6 +769,12 @@ export interface DataContract {
   // (UI) must call this once per panel OPEN, never per pagination/"show
   // more" step (those only call getPatientHistory above).
   markPatientHistoryViewed(patientId: string): Promise<Result<void>>;
+
+  // Addendum 23, Phase 2, Stage 4: the doctor portal's "Seen patients" tab —
+  // doctor sees only their OWN seen patients (never another doctor's, even
+  // if a doctorId is passed); admin may pass any doctorId, or omit it for
+  // every doctor's seen patients combined. FORBIDDEN for reception/pharmacy.
+  listDoctorSeenPatients(doctorId?: string): Promise<Result<DoctorSeenPatient[]>>;
 
   // Doctor statistics (Addendum 17, Part C) — doctor sees own numbers only;
   // admin may pass any doctorId (or omit it for a clinic-wide total).

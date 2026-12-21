@@ -150,3 +150,44 @@ describe("ConsultationForm (Addendum 18, item 6 — loading gate)", () => {
     diagnosesSpy.mockRestore();
   });
 });
+
+describe("ConsultationForm (Addendum 23, Amendment H1 — doctor-queue-selected visit must never render an empty form, or autosave blanks over a real saved consultation)", () => {
+  it("shows previously saved symptoms/vitals/medicines from a visit sourced via getDoctorQueue (the same source DoctorPage feeds this form from), with no blank autosave", async () => {
+    await signIn("reception", "reception123");
+    const visitRes = await mockAdapter.registerPatientAndVisit({ fullName: "Doctor Queue H1 Patient", phone: "0311-9500099", doctorId: "u-doctor1", consultationFee: 500 });
+    if (!visitRes.ok) throw new Error("expected ok");
+    const visitId = visitRes.data.visit.id;
+
+    await signIn("doctor1", "doctor123");
+    await mockAdapter.startConsultation(visitId);
+    // Simulate a partially-completed consultation with real saved vitals —
+    // the same thing a doctor leaving and re-opening an in_consultation visit
+    // from the queue would see.
+    await mockAdapter.autosaveVisitDraft(visitId, { vitals: { temperatureC: 101, pulseBpm: 88 } });
+
+    const autosaveSpy = vi.spyOn(mockAdapter, "autosaveVisitDraft");
+
+    // Exactly DoctorPage's data source for an in_consultation visit:
+    // getDoctorQueue()'s list item, fed straight into ConsultationForm via
+    // handleSelectVisit, never a separate getVisit(visitId) lookup.
+    const queueRes = await mockAdapter.getDoctorQueue("u-doctor1");
+    if (!queueRes.ok) throw new Error("expected ok");
+    const queueVisit = queueRes.data.find((v) => v.id === visitId);
+    expect(queueVisit).toBeDefined();
+    expect(queueVisit!.vitals?.temperatureC).toBe(101); // the queue item itself must still carry the saved vitals
+
+    vi.useFakeTimers();
+    render(<ConsultationForm visit={queueVisit!} onFinished={() => {}} onReopened={() => {}} />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const temperatureInput = screen.getByDisplayValue("101") as HTMLInputElement;
+    expect(temperatureInput).toBeInTheDocument();
+
+    // No autosave fired just from mounting/seeding with the real data — a
+    // blank-seed bug would otherwise autosave {} over the real saved vitals.
+    expect(autosaveSpy).not.toHaveBeenCalled();
+    autosaveSpy.mockRestore();
+  });
+});

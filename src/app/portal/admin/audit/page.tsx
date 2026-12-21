@@ -1,27 +1,29 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { Fragment, useCallback, useState } from "react";
 import { data } from "@/lib/data";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
+import { auditActionLabel } from "@/lib/audit-labels";
 
 export default function AdminAuditPage() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const fetcher = useCallback(
     () =>
-      data.getAuditLog(
+      data.listAuditLogReadable(
         { fromDate: fromDate ? new Date(fromDate).toISOString() : undefined, toDate: toDate ? new Date(toDate).toISOString() : undefined },
-        { pageSize: 200 },
+        200,
       ),
     [fromDate, toDate],
   );
-  const { data: result, loading } = useContractQuery(fetcher, undefined);
+  const { data: rows, loading } = useContractQuery(fetcher, undefined);
 
   return (
     <div className="mx-auto max-w-5xl">
       <h1 className="mb-4 font-display text-xl font-semibold text-navy">Audit log</h1>
-      <p className="mb-4 text-sm text-navy/60">Latest 200 entries, read-only.</p>
+      <p className="mb-4 text-sm text-navy/60">Latest 200 entries, read-only. Click a row to see the raw entity id and details.</p>
 
       <div className="mb-4 flex gap-3">
         <label className="flex flex-col gap-1 text-sm text-navy">
@@ -36,7 +38,7 @@ export default function AdminAuditPage() {
 
       {loading && <p className="text-navy/60">Loading…</p>}
 
-      {result && (
+      {rows && (
         <table className="w-full text-left text-sm">
           <thead>
             <tr className="border-b border-line text-navy/60">
@@ -47,16 +49,34 @@ export default function AdminAuditPage() {
             </tr>
           </thead>
           <tbody>
-            {result.items.map((row) => (
-              <tr key={row.id} className="border-b border-line/60">
-                <td className="py-2">{new Date(row.createdAt).toLocaleString()}</td>
-                <td className="py-2">{row.actorName}</td>
-                <td className="py-2">{row.action}</td>
-                <td className="py-2">
-                  {row.entityType} ({row.entityId.slice(0, 12)}…)
-                </td>
-              </tr>
-            ))}
+            {rows.map((row) => {
+              const expanded = expandedId === row.id;
+              return (
+                <Fragment key={row.id}>
+                  <tr
+                    className="cursor-pointer border-b border-line/60 hover:bg-sky/40"
+                    onClick={() => setExpandedId(expanded ? null : row.id)}
+                  >
+                    <td className="py-2">
+                      {new Date(row.createdAt).toLocaleString("en-PK", { timeZone: "Asia/Karachi" })}
+                    </td>
+                    <td className="py-2">{row.actorName}</td>
+                    <td className="py-2">{auditActionLabel(row.action)}</td>
+                    <td className="py-2">{row.entityDescription}</td>
+                  </tr>
+                  {expanded && (
+                    <tr className="border-b border-line/60 bg-navy/5">
+                      <td colSpan={4} className="py-2 px-2 text-xs text-navy/60">
+                        <div>
+                          Entity: {row.entityType} ({row.entityId})
+                        </div>
+                        {row.details != null && <pre className="mt-1 whitespace-pre-wrap break-all">{JSON.stringify(row.details, null, 2)}</pre>}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       )}

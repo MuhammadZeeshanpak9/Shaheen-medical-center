@@ -1,30 +1,45 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { data } from "@/lib/data";
 import { useContractQuery } from "@/lib/data/mock/useContractQuery";
-import { useActiveDoctors } from "@/lib/data/hooks";
+import { useActiveDoctors, useAllDoctors } from "@/lib/data/hooks";
 import { canCancel } from "@/lib/visit-status";
 import { friendlyErrorMessage } from "@/lib/friendly-error";
+import PendingBalanceBadge from "@/components/portal/PendingBalanceBadge";
+import VisitStatusBadge from "@/components/portal/VisitStatusBadge";
+import InlineCancelConfirm from "@/components/portal/InlineCancelConfirm";
 
-export default function TodayVisitsList() {
+export default function TodayVisitsList({ onViewDetails }: { onViewDetails?: (visitId: string) => void }) {
   const { data: result, loading, refetch } = useContractQuery(() => data.getTodayVisits({ pageSize: 100 }), undefined);
   const { data: doctors } = useActiveDoctors();
-  const [cancellingId, setCancellingId] = useState<string | null>(null);
+  // Addendum 23, Stage 1.1/Amendment G5: name lookups must include a
+  // since-deactivated doctor so an existing visit's doctor name still
+  // resolves instead of showing "—"; the reassign dropdown above stays
+  // active-only via `doctors`.
+  const { data: allDoctors } = useAllDoctors();
+  // Addendum 23, Stage 3.3: inline reason+confirm UI, replacing the browser
+  // prompt()/alert() this previously used — see InlineCancelConfirm.
+  const [cancellingRowId, setCancellingRowId] = useState<string | null>(null);
+  const [cancelSubmittingId, setCancelSubmittingId] = useState<string | null>(null);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [reassigningId, setReassigningId] = useState<string | null>(null);
   const reassignSubmittingRef = useRef(false);
 
-  async function handleCancel(visitId: string) {
-    if (cancellingId) return;
-    const reason = prompt("Reason for cancelling this visit:");
-    if (!reason) return;
-    setCancellingId(visitId);
+  async function handleCancel(visitId: string, reason: string) {
+    if (cancelSubmittingId) return;
+    setCancelSubmittingId(visitId);
+    setCancelError(null);
     try {
       const res = await data.cancelVisit(visitId, reason);
-      if (!res.ok) alert(friendlyErrorMessage(res));
+      if (!res.ok) {
+        setCancelError(friendlyErrorMessage(res));
+        return;
+      }
+      setCancellingRowId(null);
       refetch();
     } finally {
-      setCancellingId(null);
+      setCancelSubmittingId(null);
     }
   }
 
@@ -43,7 +58,7 @@ export default function TodayVisitsList() {
   }
 
   function doctorName(doctorId: string | null) {
-    return doctors?.find((d) => d.id === doctorId)?.fullName ?? "—";
+    return allDoctors?.find((d) => d.id === doctorId)?.fullName ?? "—";
   }
 
   if (loading) return <p className="text-navy/60">Loading…</p>;
@@ -66,22 +81,51 @@ export default function TodayVisitsList() {
           <tr key={v.id} className="border-b border-line/60">
             <td className="py-2">{new Date(v.createdAt).toLocaleTimeString()}</td>
             <td className="py-2">
-              {v.patientName} <span className="text-navy/50">({v.patientCode})</span>
+              <div className="flex items-center gap-2">
+                <span>
+                  {v.patientName} <span className="text-navy/50">({v.patientCode})</span>
+                </span>
+                <ChargesDueChip patientId={v.patientId} />
+              </div>
             </td>
             <td className="py-2">{doctorName(v.doctorId)}</td>
-            <td className="py-2 capitalize">{v.status.replace("_", " ")}</td>
+            <td className="py-2">
+              <VisitStatusBadge
+                status={v.status}
+                elapsedFromIso={v.createdAt}
+                createdAtIso={v.createdAt}
+                chargesFinalizedAt={v.chargesFinalizedAt}
+                dispensedAt={v.dispensedAt}
+              />
+            </td>
             <td className="py-2">{v.consultationFee}</td>
             <td className="flex flex-wrap items-center gap-3 py-2">
+              {onViewDetails && (
+                <button onClick={() => onViewDetails(v.id)} className="text-blue underline">
+                  View details
+                </button>
+              )}
               {(v.status === "prescribed" || v.status === "dispensed") && (
                 <a href={`/portal/print/prescription/${v.id}`} target="_blank" rel="noreferrer" className="text-blue underline">
                   Print prescription
                 </a>
               )}
-              {canCancel(v.status) && (
-                <button onClick={() => handleCancel(v.id)} disabled={cancellingId === v.id} className="text-red-600 underline disabled:cursor-wait disabled:opacity-60">
-                  {cancellingId === v.id ? "Cancelling…" : "Cancel"}
-                </button>
-              )}
+              {canCancel(v.status) &&
+                (cancellingRowId === v.id ? (
+                  <InlineCancelConfirm
+                    submitting={cancelSubmittingId === v.id}
+                    error={cancelError}
+                    onConfirm={(reason) => handleCancel(v.id, reason)}
+                    onCancel={() => {
+                      setCancellingRowId(null);
+                      setCancelError(null);
+                    }}
+                  />
+                ) : (
+                  <button onClick={() => setCancellingRowId(v.id)} className="text-red-600 underline">
+                    Cancel
+                  </button>
+                ))}
               {v.status === "waiting" &&
                 (reassigningId === v.id ? (
                   <select
@@ -115,4 +159,17 @@ export default function TodayVisitsList() {
       </tbody>
     </table>
   );
+}
+
+// Addendum 23, Stage 2.2(a): "Rs X due" chip on any row whose patient has a
+// live charges balance > 0 — the figure comes from get_balance via
+// PendingBalanceBadge, never re-derived from the visit's own fee field.
+function ChargesDueChip({ patientId }: { patientId: string }) {
+  const fetchBalance = useCallback(async () => {
+    const res = await data.getBalance({ patientId });
+    if (!res.ok) return res;
+    const charges = res.data.find((r) => r.scope === "charges")?.balance ?? 0;
+    return { ok: true as const, data: charges };
+  }, [patientId]);
+  return <PendingBalanceBadge fetcher={fetchBalance} />;
 }

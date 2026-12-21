@@ -46,6 +46,21 @@ export function normalizePkPhone(raw: string): string | null {
   return `92${national}`;
 }
 
+/**
+ * Addendum 23, Stage 1.2: renders a normalized phone ("923001234567") as
+ * "0300-1234567" for screen display — used wherever only the normalized
+ * form is available (pharmacy never receives `Patient.phoneDisplay`, the
+ * as-entered form; it only gets the normalized `phone` via
+ * `pharmacy_patient_view`/`Visit.patientPhone`). Falls back to the raw input
+ * unchanged if it doesn't look like a normalized "92" + 10-digit number.
+ */
+export function displayPkPhone(normalized: string | null | undefined): string {
+  if (!normalized) return "";
+  const match = /^92(\d{3})(\d{7})$/.exec(normalized) ?? /^92(\d{2,4})(\d{7,8})$/.exec(normalized);
+  if (!match) return normalized;
+  return `0${match[1]}-${match[2]}`;
+}
+
 /** Shared fixtures: used by phone.ts unit tests, the SQL parity test (Step 8), and mock demo patients. */
 export const PHONE_FIXTURES: Array<{ input: string; expected: string | null }> = [
   { input: "0300-1234567", expected: "923001234567" },

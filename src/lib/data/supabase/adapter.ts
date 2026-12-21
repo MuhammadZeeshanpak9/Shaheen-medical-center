@@ -14,15 +14,18 @@ import type {
   PaginationParams,
   Patient,
   PatientHistoryVisit,
+  DoctorSeenPatient,
   PharmacyPatientView,
   ReceivableBalance,
   ReceivableEntryRow,
   ReceivableListRow,
+  ChargesReceivableRow,
   Result,
   SalesReportRow,
   UserProfile,
   Visit,
   VisitChargeLine,
+  VisitListItem,
   WalkinBill,
   WalkinBillLine,
   WalkinServiceCatalogItem,
@@ -30,7 +33,7 @@ import type {
 } from "@/lib/data/contract";
 import { createClient } from "@/lib/supabase/client";
 import { mapPostgresError, ok } from "./error-mapping";
-import { karachiDateKey } from "@/lib/datetime";
+import { karachiDateKey, karachiDayBounds } from "@/lib/datetime";
 
 // Lazily instantiated: this module is statically imported by src/lib/data/index.ts
 // even when NEXT_PUBLIC_DATA_MODE=mock, so creating the client eagerly at module
@@ -93,7 +96,7 @@ function mapPatient(row: Record<string, unknown>): Patient {
 }
 
 function mapPharmacyPatient(row: Record<string, unknown>): PharmacyPatientView {
-  return { id: row.id as string, patientCode: row.patient_code as string, fullName: row.full_name as string };
+  return { id: row.id as string, patientCode: row.patient_code as string, fullName: row.full_name as string, phone: (row.phone as string) ?? "" };
 }
 
 function mapListItem(row: Record<string, unknown>): ListItem {
@@ -119,23 +122,37 @@ function mapMedicine(row: Record<string, unknown>): Medicine {
   };
 }
 
-async function mapVisit(row: Record<string, unknown>): Promise<Visit> {
+/**
+ * Addendum 23, Stage 1 (bug 2): pharmacy has no base-table SELECT on `patients`
+ * at all since migration 0017 — its only read path is `pharmacy_patient_view`
+ * (id, patient_code, full_name, and now phone per Amendment C). `mapVisit`
+ * previously always queried `patients` directly regardless of caller role,
+ * which RLS-filtered to zero rows for pharmacy and silently produced
+ * "Unknown patient" / blank code on every pharmacy-rendered visit. The caller
+ * must pass its own already-resolved role so this doesn't issue an extra
+ * `getCurrentUser` round trip per visit.
+ */
+async function mapVisit(row: Record<string, unknown>, callerRole?: UserProfile["role"]): Promise<Visit> {
   const visitId = row.id as string;
   const patientId = row.patient_id as string;
+  const isPharmacy = callerRole === "pharmacy";
+  const patientTable = isPharmacy ? "pharmacy_patient_view" : "patients";
+  const patientSelect = isPharmacy ? "full_name, patient_code, phone" : "full_name, patient_code";
   const [symptomsRes, diagnosesRes, testsRes, medicinesRes, patientRes] = await Promise.all([
     supabase.from("visit_symptoms").select("symptom_id").eq("visit_id", visitId),
     supabase.from("visit_diagnoses").select("diagnosis_id").eq("visit_id", visitId),
     supabase.from("visit_tests").select("test_id").eq("visit_id", visitId),
     supabase.from("visit_medicines").select("*, medicines(name)").eq("visit_id", visitId),
-    supabase.from("patients").select("full_name, patient_code").eq("id", patientId).maybeSingle(),
+    supabase.from(patientTable).select(patientSelect).eq("id", patientId).maybeSingle(),
   ]);
-  const patientRow = patientRes.data as { full_name: string; patient_code: string } | null;
+  const patientRow = patientRes.data as { full_name: string; patient_code: string; phone?: string } | null;
 
   return {
     id: visitId,
     patientId,
     patientName: patientRow?.full_name ?? "Unknown patient",
     patientCode: patientRow?.patient_code ?? "",
+    patientPhone: isPharmacy ? (patientRow?.phone ?? "") : undefined,
     doctorId: (row.doctor_id as string) ?? null,
     createdBy: row.created_by as string,
     status: row.status as Visit["status"],
@@ -163,6 +180,49 @@ async function mapVisit(row: Record<string, unknown>): Promise<Visit> {
     receiptNumber: (row.receipt_number as string) ?? undefined,
     receiptRevision: row.receipt_revision === undefined || row.receipt_revision === null ? undefined : Number(row.receipt_revision),
   };
+}
+
+/**
+ * Addendum 23, Stage 0c: a lightweight list mapper for LIST screens only
+ * (Today's visits, Charges pending, admin visits) — these never feed a
+ * detail/consultation form directly (see VisitListItem's doc comment and
+ * Amendment H1), so unlike `mapVisit` they skip visit_symptoms/diagnoses/
+ * tests/medicines entirely and resolve every row's patient with ONE batched
+ * `in (...)` query instead of one query per visit. Without this, a 100-visit
+ * list issued ~500 requests per poll (5 per visit via `mapVisit`); this issues
+ * a small constant number regardless of list size. The doctor/pharmacy queues
+ * deliberately keep using the full per-visit `mapVisit` (see getDoctorQueue/
+ * getPharmacyQueue below) because their selected item is fed straight into
+ * ConsultationForm/DispenseForm, which seed their editable state from it.
+ */
+async function mapVisitListItems(rows: Record<string, unknown>[], isPharmacy: boolean): Promise<VisitListItem[]> {
+  if (rows.length === 0) return [];
+  const patientIds = Array.from(new Set(rows.map((r) => r.patient_id as string)));
+  const patientTable = isPharmacy ? "pharmacy_patient_view" : "patients";
+  const { data: patientRows } = await supabase.from(patientTable).select("id, full_name, patient_code").in("id", patientIds);
+  const patientById = new Map((patientRows ?? []).map((p) => [p.id as string, p as { full_name: string; patient_code: string }]));
+  return rows.map((row) => {
+    const patientRow = patientById.get(row.patient_id as string);
+    return {
+      id: row.id as string,
+      patientId: row.patient_id as string,
+      patientName: patientRow?.full_name ?? "Unknown patient",
+      patientCode: patientRow?.patient_code ?? "",
+      doctorId: (row.doctor_id as string) ?? null,
+      createdBy: row.created_by as string,
+      status: row.status as Visit["status"],
+      consultationFee: row.consultation_fee === undefined ? 0 : Number(row.consultation_fee),
+      createdAt: row.created_at as string,
+      prescribedAt: (row.prescribed_at as string) ?? undefined,
+      dispensedAt: (row.dispensed_at as string) ?? undefined,
+      cancelledAt: (row.cancelled_at as string) ?? undefined,
+      cancelReason: (row.cancel_reason as string) ?? undefined,
+      chargesFinalizedAt: (row.charges_finalized_at as string) ?? undefined,
+      chargesFinalizedBy: (row.charges_finalized_by as string) ?? undefined,
+      receiptNumber: (row.receipt_number as string) ?? undefined,
+      receiptRevision: row.receipt_revision === undefined || row.receipt_revision === null ? undefined : Number(row.receipt_revision),
+    };
+  });
 }
 
 function mapChargeLine(row: Record<string, unknown>): VisitChargeLine {
@@ -355,7 +415,7 @@ export const supabaseAdapter: DataContract = {
       .order("created_at", { ascending: false })
       .range(from, to);
     if (error) return mapPostgresError(error);
-    const items = await Promise.all((data ?? []).map(mapVisit));
+    const items = await Promise.all((data ?? []).map((row) => mapVisit(row)));
     return ok(toPaginated(items, count ?? items.length, page, pageSize));
   },
 
@@ -400,28 +460,42 @@ export const supabaseAdapter: DataContract = {
     const { data, error } = await supabase.from(table).select("*").eq("id", visitId).maybeSingle();
     if (error) return mapPostgresError(error);
     if (!data) return { ok: false, code: "FORBIDDEN", message: "Visit not found or not visible to you." };
-    return ok(await mapVisit(data));
+    return ok(await mapVisit(data, current?.role));
   },
 
   async getTodayVisits(pagination) {
+    // Addendum 23, 1.2c/G6: must return visits created today (Asia/Karachi
+    // boundary, not the server's local timezone) PLUS every visit that's
+    // still open (waiting/in_consultation/prescribed) regardless of when it
+    // was created — a visit opened yesterday but still prescribed-with-
+    // charges-finalized must stay visible to reception, not just
+    // disappear at midnight. Only dispensed/cancelled visits from earlier
+    // days are excluded. Supabase's query builder has no native OR-across-
+    // AND-groups with .or() combining a column range and an `in` list
+    // cleanly for this shape, so two queries are issued and merged client-side,
+    // de-duplicated by id (a visit can satisfy both clauses).
     const { from, to, page, pageSize } = paginationRange(pagination);
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const { data, error, count } = await supabase
-      .from("visits")
-      .select("*", { count: "exact" })
-      .gte("created_at", startOfDay.toISOString())
-      .order("created_at", { ascending: false })
-      .range(from, to);
-    if (error) return mapPostgresError(error);
-    const items = await Promise.all((data ?? []).map(mapVisit));
-    return ok(toPaginated(items, count ?? items.length, page, pageSize));
+    const { startUtc } = karachiDayBounds();
+    const [todayRes, openRes] = await Promise.all([
+      supabase.from("visits").select("*").gte("created_at", startUtc.toISOString()),
+      supabase.from("visits").select("*").in("status", ["waiting", "in_consultation", "prescribed"]),
+    ]);
+    if (todayRes.error) return mapPostgresError(todayRes.error);
+    if (openRes.error) return mapPostgresError(openRes.error);
+    const byId = new Map<string, Record<string, unknown>>();
+    for (const row of [...(todayRes.data ?? []), ...(openRes.data ?? [])]) byId.set(row.id as string, row);
+    const allRows = Array.from(byId.values()).sort((a, b) => (b.created_at as string).localeCompare(a.created_at as string));
+    const total = allRows.length;
+    const pageRows = allRows.slice(from, to + 1);
+    const current = await currentUser();
+    const items = await mapVisitListItems(pageRows, current?.role === "pharmacy");
+    return ok(toPaginated(items, total, page, pageSize));
   },
 
   async getDoctorQueue(doctorId) {
     const { data, error } = await supabase.from("visits").select("*").eq("doctor_id", doctorId).in("status", ["waiting", "in_consultation"]);
     if (error) return mapPostgresError(error);
-    return ok(await Promise.all((data ?? []).map(mapVisit)));
+    return ok(await Promise.all((data ?? []).map((row) => mapVisit(row))));
   },
 
   async startConsultation(visitId) {
@@ -503,7 +577,7 @@ export const supabaseAdapter: DataContract = {
       .order("prescribed_at")
       .range(from, to);
     if (error) return mapPostgresError(error);
-    const items = await Promise.all((data ?? []).map(mapVisit));
+    const items = await mapVisitListItems(data ?? [], false); // reception/admin only — never pharmacy
     return ok(toPaginated(items, count ?? items.length, page, pageSize));
   },
 
@@ -550,24 +624,57 @@ export const supabaseAdapter: DataContract = {
   async getPharmacyQueue() {
     const { data, error } = await supabase.from("pharmacy_visit_view").select("*").eq("status", "prescribed");
     if (error) return mapPostgresError(error);
-    return ok(await Promise.all((data ?? []).map(mapVisit)));
+    return ok(await Promise.all((data ?? []).map((row) => mapVisit(row, "pharmacy"))));
   },
 
   async dispenseVisit(visitId, lines, addedLines = [], discountPercent = 0, amountReceived) {
     const { data, error } = await supabase.rpc("dispense_visit", {
       p_visit_id: visitId,
-      p_lines: lines.map((l) => ({ visitMedicineId: l.visitMedicineId, quantity: l.quantity, isPack: l.isPack })),
-      p_added_lines: addedLines.map((l) => ({ medicineId: l.medicineId, quantity: l.quantity, isPack: l.isPack })),
+      p_lines: lines.map((l) => ({
+        visitMedicineId: l.visitMedicineId,
+        quantity: l.quantity,
+        isPack: l.isPack,
+        ...(l.unitPrice !== undefined ? { unitPrice: l.unitPrice } : {}),
+        ...(l.price !== undefined ? { price: l.price } : {}),
+      })),
+      p_added_lines: addedLines.map((l) => ({
+        medicineId: l.medicineId,
+        quantity: l.quantity,
+        isPack: l.isPack,
+        ...(l.unitPrice !== undefined ? { unitPrice: l.unitPrice } : {}),
+      })),
       p_discount_percent: discountPercent,
       p_amount_received: amountReceived ?? null,
     });
     if (error) return mapPostgresError(error);
     const row = Array.isArray(data) ? data[0] : data;
+    // Addendum 23, Stage 1 (bug 3): the RPC above is the real transactional
+    // boundary — by the time it returns `ok`, stock is decremented, the bill
+    // is created, and the visit is `dispensed`. Pharmacy has no base-table
+    // SELECT on `visits`/`bills` at all (only `pharmacy_visit_view`/
+    // `pharmacy_bill_view`, and `bills_select` excludes pharmacy for
+    // bill_type='visit' rows) — reading the base tables directly here always
+    // returned null under RLS and reported a successful, committed dispense
+    // as "Failed to load dispensed visit." Every read below is therefore
+    // enrichment-only: if ANY of it fails, we still return `ok` using the
+    // RPC's own returned bill_id/totals, never an error for a dispense that
+    // has already durably succeeded.
     const [visitRes, billRes] = await Promise.all([
-      supabase.from("visits").select("*").eq("id", visitId).maybeSingle(),
-      supabase.from("bills").select("*").eq("id", row.bill_id).maybeSingle(),
+      supabase.from("pharmacy_visit_view").select("*").eq("id", visitId).maybeSingle(),
+      supabase.from("pharmacy_bill_view").select("*").eq("id", row.bill_id).maybeSingle(),
     ]);
-    if (!visitRes.data || !billRes.data) return { ok: false, code: "UNKNOWN_ERROR", message: "Failed to load dispensed visit." };
+    const bill: Bill = {
+      id: row.bill_id,
+      billNumber: Number(row.bill_number),
+      visitId,
+      consultationFee: 0,
+      medicineSubtotal: billRes.data ? Number(billRes.data.medicine_subtotal) : Number(row.medicine_total),
+      discountPercent: billRes.data ? Number(billRes.data.discount_percent) : discountPercent,
+      discountAmount: billRes.data ? Number(billRes.data.discount_amount) : 0,
+      medicineTotal: Number(row.medicine_total),
+      grandTotal: Number(row.grand_total),
+      createdAt: billRes.data ? (billRes.data.created_at as string) : new Date().toISOString(),
+    };
     // Addendum 22, item 5: derive amountReceived/pending from THIS visit's
     // own ledger rows (get_visit_ledger_summary), not the patient's overall
     // medicine balance (get_balance) — a patient with an older visit's own
@@ -575,26 +682,39 @@ export const supabaseAdapter: DataContract = {
     // figures. dispenseVisit is pharmacy-only, so this call is always
     // allowed. These fields describe billing-time state, not necessarily
     // the patient's current live balance — see Bill.pending's doc comment.
+    // This read, too, is enrichment-only: a failure here must not turn an
+    // already-successful dispense into a reported error.
     const { data: ledgerRows } = await supabase.rpc("get_visit_ledger_summary", { p_visit_id: visitId, p_scope: "medicine" });
     const ledgerRow = Array.isArray(ledgerRows) ? ledgerRows[0] : ledgerRows;
-    const pending = ledgerRow ? Number(ledgerRow.pending) : 0;
-    const amountReceivedFromLedger = ledgerRow ? Number(ledgerRow.total_paid) : 0;
-    const bill: Bill = {
-      id: billRes.data.id,
-      billNumber: Number(billRes.data.bill_number),
-      visitId,
-      consultationFee: Number(billRes.data.consultation_fee),
-      medicineSubtotal: Number(billRes.data.medicine_subtotal),
-      discountPercent: Number(billRes.data.discount_percent),
-      discountAmount: Number(billRes.data.discount_amount),
-      medicineTotal: Number(billRes.data.medicine_total),
-      grandTotal: Number(billRes.data.grand_total),
-      createdAt: billRes.data.created_at,
-      amountReceived: amountReceivedFromLedger,
-      pending,
-    };
+    if (ledgerRow) {
+      bill.pending = Number(ledgerRow.pending);
+      bill.amountReceived = Number(ledgerRow.total_paid);
+    }
     const billItemsRes = await supabaseAdapter.getBillItems(bill.id);
-    return ok({ visit: await mapVisit(visitRes.data), bill, billItems: billItemsRes.ok ? billItemsRes.data : [] });
+    // Degraded fallback (per the comment above): the dispense already
+    // committed even if this enrichment read failed, so a minimal stand-in
+    // visit — built from nothing but the id the caller already gave us — is
+    // returned rather than failing the whole call. The UI only needs this to
+    // confirm the dispense succeeded; a fresh getVisit/getPharmacyQueue call
+    // will pick up the real patient/status fields moments later.
+    const visit: Visit = visitRes.data
+      ? await mapVisit(visitRes.data, "pharmacy")
+      : {
+          id: visitId,
+          patientId: "",
+          patientName: "",
+          patientCode: "",
+          doctorId: null,
+          createdBy: "",
+          status: "dispensed",
+          consultationFee: 0,
+          symptomIds: [],
+          diagnosisIds: [],
+          testIds: [],
+          medicines: [],
+          createdAt: new Date().toISOString(),
+        };
+    return ok({ visit, bill, billItems: billItemsRes.ok ? billItemsRes.data : [] });
   },
 
   async getBillItems(billId) {
@@ -604,13 +724,21 @@ export const supabaseAdapter: DataContract = {
       (data ?? []).map((row) => ({
         id: row.id as string,
         billId: row.bill_id as string,
-        medicineId: row.medicine_id as string,
-        medicineName: (row.medicines as unknown as { name: string } | null)?.name ?? "",
+        medicineId: (row.medicine_id as string | null) ?? null,
+        // Addendum 23, Phase 2, Stage 5.3: `line_name` is the only name a
+        // 'service' (non-inventory custom-text) row has — medicine_id/the
+        // medicines join are both null for it. `(row.medicines as unknown as
+        // { name: string } | null)?.name` was never populated by this
+        // plain `select("*")` to begin with (no explicit embed syntax) —
+        // line_name is a real column and the reliable source either way.
+        medicineName: (row.line_name as string) ?? "",
         quantity: Number(row.quantity_base_units),
         isPack: false,
         pricePerUnit: Number(row.price_per_unit),
         lineTotal: Number(row.line_total),
         source: (row.source as BillItem["source"]) ?? "prescribed",
+        kind: (row.kind as BillItem["kind"]) ?? "stock",
+        lineName: (row.line_name as string) ?? "",
       })),
     );
   },
@@ -710,6 +838,40 @@ export const supabaseAdapter: DataContract = {
     return ok(undefined);
   },
 
+  async updateMedicinePackSizes(rows) {
+    const { data, error } = await supabase.rpc("update_medicine_pack_sizes", {
+      p_rows: rows.map((r) => ({ code: r.code, unitsPerPack: r.unitsPerPack ?? null, pricePerUnit: r.pricePerUnit ?? null })),
+    });
+    if (error) return mapPostgresError(error);
+    const resultRows = (data ?? []) as Array<{ updated_code: string | null; updated_name: string | null; rejected_code: string | null; rejected_reason: string | null }>;
+    const updated = resultRows.filter((r) => r.updated_code !== null).map((r) => ({ code: r.updated_code!, name: r.updated_name! }));
+    const rejected = resultRows.filter((r) => r.rejected_code !== null).map((r) => ({ code: r.rejected_code!, reason: r.rejected_reason! }));
+    return ok({ updated, rejected });
+  },
+
+  async importTests(rows) {
+    const { data, error } = await supabase.rpc("import_tests", {
+      p_rows: rows.map((r) => ({ name: r.name, code: r.code ?? null, pricePerTest: r.pricePerTest ?? null })),
+    });
+    if (error) return mapPostgresError(error);
+    const resultRows = (data ?? []) as Array<{
+      outcome: "inserted" | "price_changed" | "unchanged";
+      test_code: string;
+      test_name: string;
+      old_price: number | null;
+      new_price: number | null;
+    }>;
+    return ok(
+      resultRows.map((r) => ({
+        outcome: r.outcome,
+        code: r.test_code,
+        name: r.test_name,
+        oldPrice: r.old_price !== null ? Number(r.old_price) : null,
+        newPrice: r.new_price !== null ? Number(r.new_price) : null,
+      })),
+    );
+  },
+
   // -------------------------------------------------------------------
   // Settings
   // -------------------------------------------------------------------
@@ -759,9 +921,33 @@ export const supabaseAdapter: DataContract = {
   },
 
   async getActiveDoctors() {
-    const { data, error } = await supabase.from("profiles").select("id, full_name, designation").eq("role", "doctor").eq("is_active", true);
+    // Addendum 23, Stage 1.1: was a direct `profiles` query, which
+    // profiles_select_own_or_admin (0011) RLS-filters down to nothing for a
+    // receptionist/doctor caller (own-row-or-admin only) — silently returned
+    // an empty list, breaking the doctor-selection dropdown. list_doctors()
+    // is a SECURITY DEFINER RPC that's explicitly allowed for
+    // admin/receptionist/doctor.
+    const { data, error } = await supabase.rpc("list_doctors", { p_include_inactive: false });
     if (error) return mapPostgresError(error);
-    return ok((data ?? []).map((d) => ({ id: d.id as string, fullName: d.full_name as string, designation: (d.designation as string) ?? undefined })));
+    return ok((data ?? []).map((d: Record<string, unknown>) => ({ id: d.id as string, fullName: d.full_name as string, designation: (d.designation as string) ?? undefined })));
+  },
+
+  async getAllDoctors() {
+    // Addendum 23, Stage 1.1/Amendment G5: used wherever a doctor's name is
+    // displayed for an EXISTING visit (reassign-dropdown stays on
+    // getActiveDoctors instead), so a since-deactivated doctor still
+    // resolves to a name instead of "-" — unlike getActiveDoctors, this
+    // includes inactive doctors.
+    const { data, error } = await supabase.rpc("list_doctors", { p_include_inactive: true });
+    if (error) return mapPostgresError(error);
+    return ok(
+      (data ?? []).map((d: Record<string, unknown>) => ({
+        id: d.id as string,
+        fullName: d.full_name as string,
+        designation: (d.designation as string) ?? undefined,
+        isActive: d.is_active as boolean,
+      })),
+    );
   },
 
   async createUser(input) {
@@ -806,7 +992,7 @@ export const supabaseAdapter: DataContract = {
     if (filters.toDate) builder = builder.lte("created_at", filters.toDate);
     const { data, error, count } = await builder.order("created_at", { ascending: false }).range(from, to);
     if (error) return mapPostgresError(error);
-    const items = await Promise.all((data ?? []).map(mapVisit));
+    const items = await mapVisitListItems(data ?? [], false); // admin only — never pharmacy
     return ok(toPaginated(items, count ?? items.length, page, pageSize));
   },
 
@@ -829,6 +1015,41 @@ export const supabaseAdapter: DataContract = {
       createdAt: r.created_at,
     }));
     return ok(toPaginated(items, count ?? items.length, page, pageSize));
+  },
+
+  async listAuditLogReadable(filters = {}, limit) {
+    const { data, error } = await supabase.rpc("list_audit_log_readable", {
+      p_from: filters.fromDate ?? null,
+      p_to: filters.toDate ?? null,
+      p_actor: filters.actorId ?? null,
+      p_action: filters.action ?? null,
+      p_limit: limit ?? 200,
+    });
+    if (error) return mapPostgresError(error);
+    const rows = (data ?? []) as Array<{
+      id: string;
+      created_at: string;
+      actor_id: string;
+      actor_name: string;
+      action: string;
+      entity_type: string;
+      entity_id: string;
+      entity_description: string;
+      details: unknown;
+    }>;
+    return ok(
+      rows.map((r) => ({
+        id: r.id,
+        actorId: r.actor_id,
+        actorName: r.actor_name,
+        action: r.action,
+        entityType: r.entity_type,
+        entityId: r.entity_id,
+        entityDescription: r.entity_description,
+        details: r.details,
+        createdAt: r.created_at,
+      })),
+    );
   },
 
   // -------------------------------------------------------------------
@@ -1133,6 +1354,31 @@ export const supabaseAdapter: DataContract = {
     return ok(undefined);
   },
 
+  async listDoctorSeenPatients(doctorId) {
+    const { data, error } = await supabase.rpc("list_doctor_seen_patients", { p_doctor_id: doctorId ?? null });
+    if (error) return mapPostgresError(error);
+    const rows: DoctorSeenPatient[] = (data ?? []).map(
+      (row: {
+        patient_id: string;
+        patient_code: string;
+        patient_name: string;
+        patient_phone_display: string;
+        doctor_id: string;
+        last_visit_at: string;
+        visit_count: number;
+      }) => ({
+        patientId: row.patient_id,
+        patientCode: row.patient_code,
+        patientName: row.patient_name,
+        patientPhoneDisplay: row.patient_phone_display,
+        doctorId: row.doctor_id,
+        lastVisitAt: row.last_visit_at,
+        visitCount: Number(row.visit_count),
+      }),
+    );
+    return ok(rows);
+  },
+
   async getDoctorVisitStats(period, doctorId) {
     const { data, error } = await supabase.rpc("doctor_visit_stats", { p_period: period, p_doctor_id: doctorId ?? null });
     if (error) return mapPostgresError(error);
@@ -1243,6 +1489,22 @@ export const supabaseAdapter: DataContract = {
         lastActivityAt: row.last_activity_at,
         patientId: row.patient_id ?? undefined,
         customerPhone: row.customer_phone ?? undefined,
+      }),
+    );
+    return ok(rows);
+  },
+
+  async listChargesReceivables() {
+    const { data, error } = await supabase.rpc("list_charges_receivables");
+    if (error) return mapPostgresError(error);
+    const rows: ChargesReceivableRow[] = (data ?? []).map(
+      (row: { patient_id: string; patient_name: string; patient_code: string; phone_display: string; balance: number; last_visit_at: string | null }) => ({
+        patientId: row.patient_id,
+        patientName: row.patient_name,
+        patientCode: row.patient_code,
+        phoneDisplay: row.phone_display,
+        balance: Number(row.balance),
+        lastVisitAt: row.last_visit_at,
       }),
     );
     return ok(rows);

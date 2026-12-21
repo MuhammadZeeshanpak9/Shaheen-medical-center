@@ -1,5 +1,6 @@
 import type {
   AppSettings,
+  AuditLogReadableRow,
   AuditLogRow,
   Bill,
   BillItem,
@@ -16,10 +17,12 @@ import type {
   PaginationParams,
   Patient,
   PatientHistoryVisit,
+  DoctorSeenPatient,
   PharmacyPatientView,
   ReceivableBalance,
   ReceivableEntryRow,
   ReceivableListRow,
+  ChargesReceivableRow,
   ReceivableScope,
   Result,
   Role,
@@ -36,7 +39,7 @@ import type {
   WhatsappReminder,
 } from "@/lib/data/contract";
 import { isValidTransition, canCancel, canReopen } from "@/lib/visit-status";
-import { karachiDateKey, karachiDayBounds, karachiWeekBounds, karachiMonthBounds } from "@/lib/datetime";
+import { karachiDateKey, karachiDayBounds, karachiWeekBounds, karachiMonthBounds, isSameKarachiDay } from "@/lib/datetime";
 import { normalizePkPhone } from "@/lib/phone";
 import { packToBaseUnits, lineTotal, sumTotals, roundMoney } from "@/lib/money";
 import { getState, mutateState, resetDemoData } from "./store";
@@ -407,6 +410,50 @@ export const mockAdapter: DataContract = {
     });
   },
 
+  // Addendum 23, Phase 2, Stage 4: the doctor portal's "Seen patients" tab.
+  // Mirrors getDoctorVisitStats' ownership-scoping precedent exactly — a
+  // doctor caller is forced onto their own id (never another doctor's
+  // patients), admin may pass any doctorId or omit it for every doctor's
+  // seen patients combined. Never a money field.
+  async listDoctorSeenPatients(doctorId) {
+    return withCaller((caller) => {
+      if (caller.role !== "doctor" && caller.role !== "admin") return forbidden<DoctorSeenPatient[]>();
+      const targetDoctorId = caller.role === "doctor" ? caller.id : (doctorId ?? null);
+
+      const state = getState();
+      const finished = state.visits.filter(
+        (v) => (v.status === "prescribed" || v.status === "dispensed") && (!targetDoctorId || v.doctorId === targetDoctorId),
+      );
+
+      const byPatientAndDoctor = new Map<string, { visits: typeof finished }>();
+      for (const v of finished) {
+        const key = `${v.patientId}:${v.doctorId}`;
+        const entry = byPatientAndDoctor.get(key);
+        if (entry) entry.visits.push(v);
+        else byPatientAndDoctor.set(key, { visits: [v] });
+      }
+
+      const rows: DoctorSeenPatient[] = [...byPatientAndDoctor.entries()]
+        .map(([key, { visits }]) => {
+          const [patientId, docId] = key.split(":");
+          const patient = state.patients.find((p) => p.id === patientId);
+          const lastVisitAt = visits.map((v) => v.prescribedAt ?? v.createdAt).sort().at(-1)!;
+          return {
+            patientId,
+            patientCode: patient?.patientCode ?? "",
+            patientName: patient?.fullName ?? "Unknown patient",
+            patientPhoneDisplay: patient?.phoneDisplay ?? "",
+            doctorId: docId,
+            lastVisitAt,
+            visitCount: visits.length,
+          };
+        })
+        .sort((a, b) => b.lastVisitAt.localeCompare(a.lastVisitAt));
+
+      return ok(rows);
+    });
+  },
+
   // Addendum 17, Part C: mirrors doctor_visit_stats' SQL semantics exactly —
   // FINISHED visits only, bucketed by prescribedAt in Asia/Karachi, Monday-
   // start weeks, calendar months, current + previous-equivalent period.
@@ -550,16 +597,19 @@ export const mockAdapter: DataContract = {
       const visit = getState().visits.find((v) => v.id === visitId);
       if (!visit) return fail<Visit>("NOT_FOUND", "Visit not found.");
       if (!visitVisibleToCaller(visit, caller)) return forbidden<Visit>();
-      return ok(scopeVisitForRole(withPatientInfo(visit), caller.role) as Visit);
+      const patientPhone = getState().patients.find((p) => p.id === visit.patientId)?.phone;
+      return ok(scopeVisitForRole(withPatientInfo(visit), caller.role, patientPhone) as Visit);
     });
   },
 
   async getTodayVisits(pagination) {
     return withCaller((caller) => {
       if (caller.role === "doctor" || caller.role === "pharmacy") return forbidden<Paginated<Visit>>();
-      const todayStr = new Date().toDateString();
+      // Addendum 23, 1.2c/G6: today (Asia/Karachi boundary) PLUS every still-open
+      // visit regardless of creation date — mirrors the Supabase adapter's fix.
+      const now = new Date();
       const visits = getState()
-        .visits.filter((v) => new Date(v.createdAt).toDateString() === todayStr)
+        .visits.filter((v) => isSameKarachiDay(new Date(v.createdAt), now) || v.status === "waiting" || v.status === "in_consultation" || v.status === "prescribed")
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
       return ok(paginate(withPatientInfoMany(visits), pagination));
     });
@@ -989,7 +1039,8 @@ export const mockAdapter: DataContract = {
       // Pharmacy sees a visit as soon as the doctor finishes it — in parallel with
       // reception, not gated on reception having finalized charges first.
       const visits = getState().visits.filter((v) => v.status === "prescribed");
-      return ok(withPatientInfoMany(visits).map((v) => scopeVisitForRole(v, caller.role) as Visit));
+      const patientsById = new Map(getState().patients.map((p) => [p.id, p]));
+      return ok(withPatientInfoMany(visits).map((v) => scopeVisitForRole(v, caller.role, patientsById.get(v.patientId)?.phone) as Visit));
     });
   },
 
@@ -1023,13 +1074,41 @@ export const mockAdapter: DataContract = {
         source: "prescribed" | "pharmacy_added";
       }
       const aggregated = new Map<string, DispenseEntry>();
+      // Addendum 23, Phase 2, Stage 5.1/5.2: per-medicine price override, in
+      // list price units (not per-base-unit) — same semantics as the 0036
+      // migration's v_overrides: a medicine appearing with conflicting
+      // unitPrice values across lines/addedLines fails safe to list price
+      // (no override) rather than guessing which one should win.
+      const overrides = new Map<string, number | "CONFLICT">();
+      // Custom (non-inventory, medicineId === null) prescribed lines billed
+      // with an explicit price as a 'service'-kind bill item — mirrors the
+      // 0036 migration's handling instead of always rejecting as before.
+      const customLines: { visitMedicineId: string; customText: string; price: number }[] = [];
 
       for (const line of lines) {
         const vm = visit.medicines.find((m) => m.id === line.visitMedicineId);
         if (!vm) return fail("VALIDATION_ERROR", "A line does not belong to this visit.", { visitMedicineId: line.visitMedicineId });
-        if (!vm.medicineId) return fail("VALIDATION_ERROR", "Free-text medicines cannot be dispensed.", { visitMedicineId: line.visitMedicineId });
+        if (!vm.medicineId) {
+          if (line.price === undefined || line.price === null) continue; // unpriced custom line: silently excluded, same as before
+          if (line.price <= 0 || Math.round(line.price * 100) !== line.price * 100) {
+            return fail("VALIDATION_ERROR", "Custom medicine price must be a positive amount with at most 2 decimal places.", { visitMedicineId: line.visitMedicineId });
+          }
+          customLines.push({ visitMedicineId: line.visitMedicineId, customText: vm.customText ?? "", price: line.price });
+          continue;
+        }
         const medicine = getState().medicines.find((m) => m.id === vm.medicineId);
         if (!medicine) return fail("NOT_FOUND", "Medicine not found.");
+        if (line.unitPrice !== undefined && line.unitPrice !== null) {
+          if (line.unitPrice < 0 || Math.round(line.unitPrice * 100) !== line.unitPrice * 100 || line.unitPrice > medicine.pricePerUnit * 10) {
+            return fail("VALIDATION_ERROR", `Price override for ${medicine.name} must be between 0 and 10x the list price.`, { medicineId: medicine.id });
+          }
+          const existingOverride = overrides.get(medicine.id);
+          if (existingOverride !== undefined && existingOverride !== "CONFLICT" && existingOverride !== line.unitPrice) {
+            overrides.set(medicine.id, "CONFLICT");
+          } else if (existingOverride === undefined) {
+            overrides.set(medicine.id, line.unitPrice);
+          }
+        }
         const baseUnits = packToBaseUnits(line.quantity, medicine.unitsPerPack, line.isPack);
         const existing = aggregated.get(medicine.id);
         aggregated.set(medicine.id, { medicineId: medicine.id, baseUnits: (existing?.baseUnits ?? 0) + baseUnits, source: "prescribed" });
@@ -1042,6 +1121,17 @@ export const mockAdapter: DataContract = {
         const medicine = getState().medicines.find((m) => m.id === added.medicineId);
         if (!medicine) return fail("NOT_FOUND", "Medicine not found.", { medicineId: added.medicineId });
         if (!medicine.isActive) return fail("VALIDATION_ERROR", "Medicine is not active.", { medicineId: added.medicineId });
+        if (added.unitPrice !== undefined && added.unitPrice !== null) {
+          if (added.unitPrice < 0 || Math.round(added.unitPrice * 100) !== added.unitPrice * 100 || added.unitPrice > medicine.pricePerUnit * 10) {
+            return fail("VALIDATION_ERROR", `Price override for ${medicine.name} must be between 0 and 10x the list price.`, { medicineId: medicine.id });
+          }
+          const existingOverride = overrides.get(medicine.id);
+          if (existingOverride !== undefined && existingOverride !== "CONFLICT" && existingOverride !== added.unitPrice) {
+            overrides.set(medicine.id, "CONFLICT");
+          } else if (existingOverride === undefined) {
+            overrides.set(medicine.id, added.unitPrice);
+          }
+        }
         const baseUnits = packToBaseUnits(added.quantity, medicine.unitsPerPack, added.isPack);
         const existing = aggregated.get(medicine.id);
         // A medicine already present via a prescribed line keeps "prescribed" provenance
@@ -1082,6 +1172,7 @@ export const mockAdapter: DataContract = {
       let createdBillItems: BillItem[] = [];
       let validationError: Result<unknown> | undefined;
       let received = 0;
+      const appliedOverrides: { medicineId: string; medicineName: string; listPrice: number; chargedPrice: number }[] = [];
       mutateState((draft) => {
         const v = draft.visits.find((x) => x.id === visitId)!;
         const lineTotals: number[] = [];
@@ -1089,7 +1180,12 @@ export const mockAdapter: DataContract = {
         for (const medId of medicineIdsSorted) {
           const medicine = draft.medicines.find((m) => m.id === medId)!;
           const entry = aggregated.get(medId)!;
-          const total = lineTotal(entry.baseUnits, medicine.pricePerUnit);
+          const override = overrides.get(medId);
+          const effectivePrice = typeof override === "number" ? override : medicine.pricePerUnit;
+          if (typeof override === "number") {
+            appliedOverrides.push({ medicineId: medicine.id, medicineName: medicine.name, listPrice: medicine.pricePerUnit, chargedPrice: effectivePrice });
+          }
+          const total = lineTotal(entry.baseUnits, effectivePrice);
           lineTotals.push(total);
           items.push({
             id: mockId("billitem"),
@@ -1098,9 +1194,28 @@ export const mockAdapter: DataContract = {
             medicineName: medicine.name,
             quantity: entry.baseUnits,
             isPack: false, // billItems record base units — the pack/unit choice at entry time doesn't change what was actually dispensed
-            pricePerUnit: medicine.pricePerUnit,
+            pricePerUnit: effectivePrice,
             lineTotal: total,
             source: entry.source,
+            kind: "stock",
+            lineName: medicine.name,
+          });
+        }
+        for (const custom of customLines) {
+          const total = roundMoney(custom.price);
+          lineTotals.push(total);
+          items.push({
+            id: mockId("billitem"),
+            billId: "",
+            medicineId: null,
+            medicineName: custom.customText,
+            quantity: 1,
+            isPack: false,
+            pricePerUnit: custom.price,
+            lineTotal: total,
+            source: "prescribed",
+            kind: "service",
+            lineName: custom.customText,
           });
         }
         const medicineSubtotal = sumTotals(lineTotals);
@@ -1174,6 +1289,12 @@ export const mockAdapter: DataContract = {
           medicines: pharmacyAdded.map((i) => ({ medicineId: i.medicineId, medicineName: i.medicineName, quantity: i.quantity })),
         });
       }
+      if (appliedOverrides.length > 0) {
+        addAudit(caller, "dispense_price_override", "visit", visitId, {
+          billId: bill!.id,
+          overrides: appliedOverrides,
+        });
+      }
       // WhatsApp follow-up reminders: BOTH measured from the same anchor,
       // dispensedAt — reminder 1 at +1h, reminder 2 at +24h (not stacked
       // on top of reminder 1). In the mock these are just rows; nothing
@@ -1203,7 +1324,8 @@ export const mockAdapter: DataContract = {
         });
       }
       publishVisitEvent({ type: "visit_changed", visitId, recipients: { roles: ["receptionist"] } });
-      return ok({ visit: withPatientInfo(updatedVisit), bill: bill!, billItems: createdBillItems });
+      const patientPhone = getState().patients.find((p) => p.id === updatedVisit.patientId)?.phone;
+      return ok({ visit: { ...withPatientInfo(updatedVisit), patientPhone }, bill: bill!, billItems: createdBillItems });
     });
   },
 
@@ -1269,13 +1391,17 @@ export const mockAdapter: DataContract = {
   // Lists
   // -------------------------------------------------------------------
   async getSymptoms() {
-    return withCaller(() => ok(getState().symptoms));
+    // A fresh array copy, not the live state.symptoms reference — otherwise
+    // a later mutateState push/splice silently resizes an array a consumer
+    // already holds as React state, breaking useContractQuery's reference
+    // equality check and skipping the re-render.
+    return withCaller(() => ok([...getState().symptoms]));
   },
   async getDiagnoses() {
-    return withCaller(() => ok(getState().diagnoses));
+    return withCaller(() => ok([...getState().diagnoses]));
   },
   async getTests() {
-    return withCaller(() => ok(getState().tests));
+    return withCaller(() => ok([...getState().tests]));
   },
   async getMedicinesList(pagination) {
     return withCaller(() => ok(paginate(getState().medicines, pagination)));
@@ -1385,6 +1511,106 @@ export const mockAdapter: DataContract = {
     });
   },
 
+  async updateMedicinePackSizes(rows) {
+    return withCallerMutation((caller) => {
+      if (caller.role !== "admin") return forbidden<{ updated: Array<{ code: string; name: string }>; rejected: Array<{ code: string; reason: string }> }>();
+      if (rows.length === 0) return fail("VALIDATION_ERROR", "No rows to apply.");
+      if (rows.length > 2000) return fail("VALIDATION_ERROR", "Too many rows (max 2000).");
+
+      const seenCodes = new Set<string>();
+      for (const row of rows) {
+        if (seenCodes.has(row.code)) return fail("VALIDATION_ERROR", `Duplicate code in file: ${row.code}`);
+        seenCodes.add(row.code);
+        if (row.unitsPerPack !== undefined && (!Number.isInteger(row.unitsPerPack) || row.unitsPerPack < 1)) {
+          return fail("VALIDATION_ERROR", `Invalid units_per_pack for ${row.code}: must be an integer ≥ 1.`);
+        }
+        if (row.pricePerUnit !== undefined) {
+          if (row.pricePerUnit < 0) return fail("VALIDATION_ERROR", `Invalid price_per_unit for ${row.code}: must be ≥ 0.`);
+          if (Math.round(row.pricePerUnit * 100) !== row.pricePerUnit * 100) {
+            return fail("VALIDATION_ERROR", `Invalid price_per_unit for ${row.code}: at most 2 decimal places.`);
+          }
+        }
+      }
+
+      const updated: Array<{ code: string; name: string }> = [];
+      const rejected: Array<{ code: string; reason: string }> = [];
+      mutateState((draft) => {
+        for (const row of rows) {
+          const med = draft.medicines.find((m) => m.code === row.code);
+          if (!med) {
+            rejected.push({ code: row.code, reason: "Unknown code — medicines are never created by this tool." });
+            continue;
+          }
+          if (row.unitsPerPack !== undefined) med.unitsPerPack = row.unitsPerPack;
+          if (row.pricePerUnit !== undefined) med.pricePerUnit = row.pricePerUnit;
+          updated.push({ code: med.code, name: med.name });
+        }
+      });
+
+      addAudit(caller, "medicine_pack_sizes_updated", "medicine", "batch", { count: updated.length, rejected: rejected.length });
+      for (const u of updated) {
+        const med = getState().medicines.find((m) => m.code === u.code);
+        if (med) addAudit(caller, "medicine_repriced", "medicine", med.id, { code: u.code });
+      }
+      return ok({ updated, rejected });
+    });
+  },
+
+  async importTests(rows) {
+    type ImportTestsRow = { outcome: "inserted" | "price_changed" | "unchanged"; code: string; name: string; oldPrice: number | null; newPrice: number | null };
+    return withCallerMutation((caller) => {
+      if (caller.role !== "admin") return forbidden<ImportTestsRow[]>();
+      if (rows.length === 0) return fail("VALIDATION_ERROR", "No rows to apply.");
+      if (rows.length > 2000) return fail("VALIDATION_ERROR", "Too many rows (max 2000).");
+
+      const seenCodes = new Set<string>();
+      const seenNames = new Set<string>();
+      for (const row of rows) {
+        if (!row.name.trim()) return fail("VALIDATION_ERROR", "A row is missing its name.");
+        if (row.code) {
+          if (seenCodes.has(row.code)) return fail("VALIDATION_ERROR", `Duplicate code in file: ${row.code}`);
+          seenCodes.add(row.code);
+        } else {
+          const key = row.name.trim().toLowerCase();
+          if (seenNames.has(key)) return fail("VALIDATION_ERROR", `Duplicate name in file: ${row.name}`);
+          seenNames.add(key);
+        }
+        if (row.pricePerTest !== undefined) {
+          if (row.pricePerTest < 0) return fail("VALIDATION_ERROR", `Invalid price for ${row.name}: must be >= 0.`);
+          if (Math.round(row.pricePerTest * 100) !== row.pricePerTest * 100) {
+            return fail("VALIDATION_ERROR", `Invalid price for ${row.name}: at most 2 decimal places.`);
+          }
+        }
+      }
+
+      const results: ImportTestsRow[] = [];
+      mutateState((draft) => {
+        for (const row of rows) {
+          const name = row.name.trim();
+          const existing = row.code ? draft.tests.find((t) => t.code === row.code) : draft.tests.find((t) => t.name.toLowerCase() === name.toLowerCase());
+
+          if (!existing) {
+            const code = row.code || `TEST${String(draft.tests.length + 1).padStart(4, "0")}`;
+            const created = { id: mockId("test"), code, name, isActive: true, pricePerTest: row.pricePerTest ?? null };
+            draft.tests.push(created);
+            addAudit(caller, "list_item_added", "test", created.id, { name, via: "csv_import" });
+            results.push({ outcome: "inserted", code, name, oldPrice: null, newPrice: row.pricePerTest ?? null });
+          } else if (row.pricePerTest !== undefined && row.pricePerTest !== existing.pricePerTest) {
+            const oldPrice = existing.pricePerTest ?? null;
+            existing.pricePerTest = row.pricePerTest;
+            addAudit(caller, "test_price_changed", "test", existing.id, { oldPrice, newPrice: row.pricePerTest, via: "csv_import" });
+            results.push({ outcome: "price_changed", code: existing.code, name: existing.name, oldPrice, newPrice: row.pricePerTest });
+          } else {
+            results.push({ outcome: "unchanged", code: existing.code, name: existing.name, oldPrice: existing.pricePerTest ?? null, newPrice: existing.pricePerTest ?? null });
+          }
+        }
+      });
+
+      addAudit(caller, "tests_imported", "test", "batch", { rowCount: rows.length });
+      return ok(results);
+    });
+  },
+
   // -------------------------------------------------------------------
   // Settings
   // -------------------------------------------------------------------
@@ -1418,10 +1644,25 @@ export const mockAdapter: DataContract = {
 
   async getActiveDoctors() {
     return withCaller((caller) => {
-      if (caller.role !== "receptionist" && caller.role !== "admin") return forbidden();
+      // Addendum 23, Stage 1.1: the mock previously forbade a doctor caller
+      // here, the opposite of the real list_doctors() RPC (admin/
+      // receptionist/doctor all allowed, matching docs/ROLE_ACCESS_MATRIX.md) —
+      // this was never caught because the contract test suite only ever
+      // exercised the mock's own hand-coded rule, not real RLS.
+      if (caller.role !== "receptionist" && caller.role !== "admin" && caller.role !== "doctor") return forbidden();
       const doctors = getState()
         .users.filter((u) => u.role === "doctor" && u.isActive)
         .map((u) => ({ id: u.id, fullName: u.fullName, designation: u.designation }));
+      return ok(doctors);
+    });
+  },
+
+  async getAllDoctors() {
+    return withCaller((caller) => {
+      if (caller.role !== "receptionist" && caller.role !== "admin" && caller.role !== "doctor") return forbidden();
+      const doctors = getState()
+        .users.filter((u) => u.role === "doctor")
+        .map((u) => ({ id: u.id, fullName: u.fullName, designation: u.designation, isActive: u.isActive }));
       return ok(doctors);
     });
   },
@@ -1528,6 +1769,59 @@ export const mockAdapter: DataContract = {
       if (filters.toDate) rows = rows.filter((r) => r.createdAt <= filters.toDate!);
       if (filters.actorId) rows = rows.filter((r) => r.actorId === filters.actorId);
       return ok(paginate(rows.slice(0, 200), pagination));
+    });
+  },
+
+  // Addendum 23, Phase 2, Stage 6: readable audit log — mirrors
+  // list_audit_log_readable's entity_description CASE mapping exactly
+  // (same entity_type literals, same fallback `entityType entityId` shape).
+  async listAuditLogReadable(filters = {}, limit = 200) {
+    return withCaller((caller) => {
+      if (caller.role !== "admin") return forbidden<AuditLogReadableRow[]>();
+      if (limit < 1 || limit > 200) return fail("VALIDATION_ERROR", "Limit must be between 1 and 200.", { field: "limit" });
+      let rows = getState().auditLog;
+      if (filters.fromDate) rows = rows.filter((r) => r.createdAt >= filters.fromDate!);
+      if (filters.toDate) rows = rows.filter((r) => r.createdAt < filters.toDate!);
+      if (filters.actorId) rows = rows.filter((r) => r.actorId === filters.actorId);
+      if (filters.action) rows = rows.filter((r) => r.action === filters.action);
+      const state = getState();
+      const describe = (row: AuditLogRow): string => {
+        switch (row.entityType) {
+          case "visit": {
+            const visit = state.visits.find((v) => v.id === row.entityId);
+            const patient = visit ? state.patients.find((p) => p.id === visit.patientId) : undefined;
+            return patient ? `Visit — ${patient.fullName} (${patient.patientCode})` : `Visit ${row.entityId}`;
+          }
+          case "patient": {
+            const patient = state.patients.find((p) => p.id === row.entityId);
+            return patient ? `Patient — ${patient.fullName} (${patient.patientCode})` : `Patient ${row.entityId}`;
+          }
+          case "bill": {
+            const bill = state.walkinBills.find((b) => b.id === row.entityId);
+            return bill ? `Walk-in bill ${bill.walkinBillCode}` : `Bill ${row.entityId}`;
+          }
+          case "medicine": {
+            const medicine = state.medicines.find((m) => m.id === row.entityId);
+            return medicine ? `Medicine — ${medicine.name} (${medicine.code})` : `Medicine ${row.entityId}`;
+          }
+          case "test": {
+            const test = state.tests.find((t) => t.id === row.entityId);
+            return test ? `Test — ${test.name} (${test.code})` : `Test ${row.entityId}`;
+          }
+          case "walkin_service": {
+            const service = state.walkinServices.find((s) => s.id === row.entityId);
+            return service ? `Service — ${service.name}` : `Service ${row.entityId}`;
+          }
+          case "settings":
+            return "Clinic settings";
+          case "receivable_entries":
+            return "Payment/write-off entry";
+          default:
+            return `${row.entityType} ${row.entityId}`;
+        }
+      };
+      const readable: AuditLogReadableRow[] = rows.slice(0, limit).map((row) => ({ ...row, entityDescription: describe(row) }));
+      return ok(readable);
     });
   },
 
@@ -2300,6 +2594,37 @@ export const mockAdapter: DataContract = {
       }
       rows.sort((a, b) => b.lastActivityAt.localeCompare(a.lastActivityAt));
       return ok(rows);
+    });
+  },
+
+  async listChargesReceivables() {
+    return withCaller((caller) => {
+      if (caller.role !== "receptionist" && caller.role !== "admin") return forbidden<ChargesReceivableRow[]>();
+      const state = getState();
+      const balanceByPatient = new Map<string, number>();
+      for (const e of state.receivableEntries) {
+        if (e.scope !== "charges" || !e.patientId) continue;
+        if (!balanceByPatient.has(e.patientId)) balanceByPatient.set(e.patientId, balanceFor("charges", { patientId: e.patientId }));
+      }
+      const rows: ChargesReceivableRow[] = [];
+      for (const [patientId, balance] of balanceByPatient) {
+        if (balance <= 0) continue;
+        const patient = state.patients.find((p) => p.id === patientId);
+        if (!patient) continue;
+        const lastVisit = state.visits
+          .filter((v) => v.patientId === patientId)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+        rows.push({
+          patientId,
+          patientName: patient.fullName,
+          patientCode: patient.patientCode,
+          phoneDisplay: patient.phoneDisplay,
+          balance,
+          lastVisitAt: lastVisit?.createdAt ?? null,
+        });
+      }
+      rows.sort((a, b) => (b.lastVisitAt ?? "").localeCompare(a.lastVisitAt ?? ""));
+      return ok(rows.slice(0, 200));
     });
   },
 

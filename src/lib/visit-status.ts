@@ -29,3 +29,20 @@ export function canReopen(status: VisitStatus): boolean {
 export function isTerminal(status: VisitStatus): boolean {
   return status === "dispensed" || status === "cancelled";
 }
+
+const STUCK_AGE_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Amendment G8: report-only marker, no behavior change. A `prescribed` visit
+ * whose charges are finalized can no longer be cancelled or reopened
+ * (CHARGES_LOCKED in cancel_visit/reopen_visit, migration 0006) — pharmacy
+ * dispensing it is still the one way out, so this isn't a true deadlock, but
+ * once it sits for over a day with nobody dispensing, it's worth flagging.
+ */
+export function isStuckVisit(
+  visit: { status: VisitStatus; chargesFinalizedAt?: string | null; dispensedAt?: string | null },
+  now: Date = new Date(),
+): boolean {
+  if (visit.status !== "prescribed" || !visit.chargesFinalizedAt || visit.dispensedAt) return false;
+  return now.getTime() - new Date(visit.chargesFinalizedAt).getTime() > STUCK_AGE_MS;
+}

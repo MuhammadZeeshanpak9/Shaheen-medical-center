@@ -6,13 +6,7 @@ import Logo from "@/components/ui/Logo";
 import PortalButton from "./PortalButton";
 import { data } from "@/lib/data";
 import type { UserProfile } from "@/lib/data/contract";
-
-const roleHome: Record<UserProfile["role"], string> = {
-  admin: "/portal/admin",
-  receptionist: "/portal/reception",
-  doctor: "/portal/doctor",
-  pharmacy: "/portal/pharmacy",
-};
+import { roleHome } from "@/lib/role-home";
 
 export default function TopBar({ user }: { user: UserProfile }) {
   const router = useRouter();

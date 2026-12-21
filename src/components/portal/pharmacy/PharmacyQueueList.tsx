@@ -2,6 +2,8 @@
 
 import { usePharmacyQueue } from "@/lib/data/hooks";
 import type { UserProfile, Visit } from "@/lib/data/contract";
+import { displayPkPhone } from "@/lib/phone";
+import VisitStatusBadge from "@/components/portal/VisitStatusBadge";
 
 export default function PharmacyQueueList({
   currentUser,
@@ -30,8 +32,15 @@ export default function PharmacyQueueList({
             <span className="font-medium text-navy">
               {v.patientName} ({v.patientCode})
             </span>
+            {v.patientPhone && <span className="text-navy/60"> · {displayPkPhone(v.patientPhone)}</span>}
             <br />
-            <span className="text-navy/60">{new Date(v.prescribedAt ?? v.createdAt).toLocaleTimeString()}</span>
+            <VisitStatusBadge
+              status={v.status}
+              elapsedFromIso={v.prescribedAt ?? v.createdAt}
+              createdAtIso={v.createdAt}
+              chargesFinalizedAt={v.chargesFinalizedAt}
+              dispensedAt={v.dispensedAt}
+            />
           </button>
         </li>
       ))}

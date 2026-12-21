@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCancel, canReopen, isTerminal, isValidTransition } from "@/lib/visit-status";
+import { canCancel, canReopen, isStuckVisit, isTerminal, isValidTransition } from "@/lib/visit-status";
 
 describe("visit-status transitions", () => {
   it("allows the happy path", () => {
@@ -42,5 +42,33 @@ describe("visit-status transitions", () => {
     expect(canCancel("dispensed")).toBe(false);
     expect(canReopen("prescribed")).toBe(true);
     expect(canReopen("waiting")).toBe(false);
+  });
+
+  describe("isStuckVisit (Amendment G8, report-only marker)", () => {
+    const now = new Date("2026-12-18T12:00:00Z");
+    const twoDaysAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000).toISOString();
+    const oneHourAgo = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
+
+    it("flags prescribed + charges finalized + not dispensed, once over a day old", () => {
+      expect(isStuckVisit({ status: "prescribed", chargesFinalizedAt: twoDaysAgo, dispensedAt: null }, now)).toBe(true);
+    });
+
+    it("does not flag it before the 1-day threshold", () => {
+      expect(isStuckVisit({ status: "prescribed", chargesFinalizedAt: oneHourAgo, dispensedAt: null }, now)).toBe(false);
+    });
+
+    it("does not flag a prescribed visit whose charges are not yet finalized", () => {
+      expect(isStuckVisit({ status: "prescribed", chargesFinalizedAt: null, dispensedAt: null }, now)).toBe(false);
+    });
+
+    it("does not flag it once dispensed", () => {
+      expect(isStuckVisit({ status: "prescribed", chargesFinalizedAt: twoDaysAgo, dispensedAt: twoDaysAgo }, now)).toBe(false);
+    });
+
+    it("does not flag any other status", () => {
+      expect(isStuckVisit({ status: "waiting", chargesFinalizedAt: null, dispensedAt: null }, now)).toBe(false);
+      expect(isStuckVisit({ status: "dispensed", chargesFinalizedAt: twoDaysAgo, dispensedAt: twoDaysAgo }, now)).toBe(false);
+      expect(isStuckVisit({ status: "cancelled", chargesFinalizedAt: null, dispensedAt: null }, now)).toBe(false);
+    });
   });
 });

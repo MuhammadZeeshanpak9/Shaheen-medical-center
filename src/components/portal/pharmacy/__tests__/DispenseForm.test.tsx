@@ -47,6 +47,48 @@ async function makeDispensableVisit(phone: string): Promise<Visit> {
   return getRes.data;
 }
 
+// Addendum 23, Phase 2, Stage 5.3: a visit with one real prescribed medicine
+// (MED001, Panadol 500mg, list price 2.5) plus one custom/non-inventory line
+// (customText, medicineId null) — the shape dispense_price_override and the
+// 'service'-kind billing path both need to exercise.
+async function makeDispensableVisitWithCustomLine(phone: string): Promise<Visit> {
+  await signIn("reception", "reception123");
+  const visitRes = await mockAdapter.registerPatientAndVisit({
+    fullName: "Custom Line Patient",
+    phone,
+    doctorId: "u-doctor1",
+    consultationFee: 500,
+  });
+  if (!visitRes.ok) throw new Error("expected ok");
+  const visitId = visitRes.data.visit.id;
+
+  const medicinesRes = await mockAdapter.getMedicinesList({ pageSize: 10 });
+  if (!medicinesRes.ok) throw new Error("expected ok");
+  const medicineId = medicinesRes.data.items.find((m) => m.code === "MED001")!.id;
+
+  await signIn("doctor1", "doctor123");
+  await mockAdapter.startConsultation(visitId);
+  const finishRes = await mockAdapter.finishVisit(visitId, {
+    symptomIds: [],
+    diagnosisIds: [],
+    testIds: [],
+    medicines: [
+      { medicineId, customText: null, quantity: 1, isPack: false },
+      { medicineId: null, customText: "Herbal cough syrup (not in inventory)", quantity: 1, isPack: false },
+    ],
+  });
+  if (!finishRes.ok) throw new Error(`finish failed: ${finishRes.message}`);
+
+  await signIn("reception", "reception123");
+  const finalizeRes = await mockAdapter.finalizeCharges(visitId, 0);
+  if (!finalizeRes.ok) throw new Error(`finalize failed: ${finalizeRes.message}`);
+
+  await signIn("pharmacy", "pharmacy123");
+  const getRes = await mockAdapter.getVisit(visitId);
+  if (!getRes.ok) throw new Error("expected ok");
+  return getRes.data;
+}
+
 beforeEach(() => {
   resetDemoData();
   document.cookie = "smc_mock_session=; path=/; max-age=0";
@@ -62,7 +104,7 @@ describe("DispenseForm (Addendum 21, item d/e — pharmacy balance badge + recei
     let dispensedBillId: string | null = null;
     render(<DispenseForm visit={visit} onDispensed={(billId) => (dispensedBillId = billId)} />);
 
-    await screen.findByText(/Dispense/);
+    await screen.findByRole("heading", { name: "Dispense" });
     const received = screen.getByLabelText(/Amount received/i);
     fireEvent.change(received, { target: { value: "1" } });
 
@@ -73,13 +115,154 @@ describe("DispenseForm (Addendum 21, item d/e — pharmacy balance badge + recei
     await waitFor(() => expect(screen.getByText(/Pending Rs/)).toBeInTheDocument());
   });
 
-  it("never shows the patient's phone, age, or address anywhere in the DOM", async () => {
+  // Addendum 23, Amendment C: pharmacy MAY now see phone (screen only) — age/
+  // address remain absent, and this is still the only extra field pharmacy gets.
+  it("shows the patient's phone (Amendment C) but never age or address", async () => {
     const visit = await makeDispensableVisit("0311-9100002");
     const { container } = render(<DispenseForm visit={visit} onDispensed={() => {}} />);
 
-    await screen.findByText(/Dispense/);
-    expect(container.textContent).not.toContain("0311-9100002");
+    await screen.findByRole("heading", { name: "Dispense" });
+    expect(container.textContent).toContain("0311-9100002");
     expect(container.textContent).not.toMatch(/Age:/);
+  });
+});
+
+describe("DispenseForm (Addendum 23, Amendment H1 — pharmacy-queue-selected visit must never render an empty form)", () => {
+  it("shows the prescribed medicine line when the visit comes from getPharmacyQueue (the same source PharmacyPage feeds this form from)", async () => {
+    await signIn("reception", "reception123");
+    const visitRes = await mockAdapter.registerPatientAndVisit({ fullName: "Queue-Sourced Patient", phone: "0311-9100003", doctorId: "u-doctor1", consultationFee: 500 });
+    if (!visitRes.ok) throw new Error("expected ok");
+    const visitId = visitRes.data.visit.id;
+    const medicinesRes = await mockAdapter.getMedicinesList({ pageSize: 10 });
+    if (!medicinesRes.ok) throw new Error("expected ok");
+    const medicineId = medicinesRes.data.items.find((m) => m.code === "MED001")!.id;
+
+    await signIn("doctor1", "doctor123");
+    await mockAdapter.startConsultation(visitId);
+    await mockAdapter.finishVisit(visitId, { symptomIds: [], diagnosisIds: [], testIds: [], medicines: [{ medicineId, customText: null, quantity: 2, isPack: false }] });
+
+    await signIn("reception", "reception123");
+    await mockAdapter.finalizeCharges(visitId, 0);
+
+    await signIn("pharmacy", "pharmacy123");
+    // Exactly PharmacyPage's data source: getPharmacyQueue()'s list item, fed
+    // straight into DispenseForm, never a separate getVisit(visitId) lookup.
+    const queueRes = await mockAdapter.getPharmacyQueue();
+    if (!queueRes.ok) throw new Error("expected ok");
+    const queueVisit = queueRes.data.find((v) => v.id === visitId);
+    expect(queueVisit).toBeDefined();
+    expect(queueVisit!.medicines.length).toBe(1); // the queue item itself must still carry its prescribed line
+
+    render(<DispenseForm visit={queueVisit!} onDispensed={() => {}} />);
+
+    await screen.findByRole("heading", { name: "Dispense" });
+    // The prescribed medicine's checkbox/line must be present, not an empty
+    // form — the medicine table renders only once getMedicinesList's async
+    // fetch resolves (a separate fetch from the one gating the heading), so
+    // this must wait rather than assert synchronously right after the heading.
+    await waitFor(() => expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0));
+  });
+});
+
+describe("DispenseForm (Addendum 23, Phase 2, Stage 5.1/5.4 — per-line price override)", () => {
+  it("defaults the price input to the list price and uses it (unchanged behavior) when left alone", async () => {
+    const visit = await makeDispensableVisit("0311-9100010");
+    render(<DispenseForm visit={visit} onDispensed={() => {}} />);
+    await screen.findByRole("heading", { name: "Dispense" });
+
+    // MED001 = Panadol 500mg, list price 2.5; quantity 1 => line total 2.50.
+    // The medicine table renders only once getMedicinesList's async fetch
+    // resolves, which is a separate fetch from the one gating the heading —
+    // findByPlaceholderText waits for it instead of racing it.
+    const priceInput = (await screen.findByPlaceholderText("2.5")) as HTMLInputElement;
+    expect(priceInput.value).toBe("");
+    expect(screen.getByText("Medicine subtotal: 2.50")).toBeInTheDocument();
+  });
+
+  it("recalculates the line total live when the pharmacist overrides the price, and marks it as overridden", async () => {
+    const visit = await makeDispensableVisit("0311-9100011");
+    render(<DispenseForm visit={visit} onDispensed={() => {}} />);
+    await screen.findByRole("heading", { name: "Dispense" });
+
+    const priceInput = await screen.findByPlaceholderText("2.5");
+    fireEvent.change(priceInput, { target: { value: "5" } });
+
+    await waitFor(() => expect(screen.getByText("Medicine subtotal: 5")).toBeInTheDocument());
+    expect(screen.getByText(/List: 2.50/)).toBeInTheDocument();
+  });
+
+  it("sends the override through dispenseVisit and the resulting bill item is charged at the overridden price, not the list price", async () => {
+    const visit = await makeDispensableVisit("0311-9100012");
+    render(<DispenseForm visit={visit} onDispensed={() => {}} />);
+    await screen.findByRole("heading", { name: "Dispense" });
+
+    const priceInput = await screen.findByPlaceholderText("2.5");
+    fireEvent.change(priceInput, { target: { value: "5" } });
+
+    const confirmButton = screen.getByRole("button", { name: /Confirm & print receipt/i });
+    fireEvent.click(confirmButton);
+
+    await waitFor(async () => {
+      const billRes = await mockAdapter.getBill(visit.id);
+      expect(billRes.ok && billRes.data?.medicineTotal).toBe(5);
+    });
+    const billRes = await mockAdapter.getBill(visit.id);
+    if (!billRes.ok || !billRes.data) throw new Error("expected bill");
+    const itemsRes = await mockAdapter.getBillItems(billRes.data.id);
+    if (!itemsRes.ok) throw new Error("expected ok");
+    const item = itemsRes.data.find((i) => i.medicineId !== null);
+    expect(item?.pricePerUnit).toBe(5);
+  });
+});
+
+describe("DispenseForm (Addendum 23, Phase 2, Stage 5.3 — non-inventory custom-text line billing)", () => {
+  it("shows the custom line with a disabled checkbox and a price input, disabled until a price is entered", async () => {
+    const visit = await makeDispensableVisitWithCustomLine("0311-9100013");
+    render(<DispenseForm visit={visit} onDispensed={() => {}} />);
+    await screen.findByRole("heading", { name: "Dispense" });
+
+    expect(await screen.findByText(/Herbal cough syrup/)).toBeInTheDocument();
+    expect(screen.getByText(/not in inventory — enter a price to bill/)).toBeInTheDocument();
+  });
+
+  it("bills the custom line as a service-kind bill item with no stock movement, once a price is entered", async () => {
+    const visit = await makeDispensableVisitWithCustomLine("0311-9100014");
+    render(<DispenseForm visit={visit} onDispensed={() => {}} />);
+    await screen.findByRole("heading", { name: "Dispense" });
+
+    const customPriceInput = await screen.findByPlaceholderText("Price");
+    fireEvent.change(customPriceInput, { target: { value: "150" } });
+
+    const confirmButton = screen.getByRole("button", { name: /Confirm & print receipt/i });
+    fireEvent.click(confirmButton);
+
+    let billId: string | null = null;
+    await waitFor(async () => {
+      const billRes = await mockAdapter.getBill(visit.id);
+      expect(billRes.ok).toBe(true);
+      if (billRes.ok && billRes.data) billId = billRes.data.id;
+      expect(billId).not.toBeNull();
+    });
+    const itemsRes = await mockAdapter.getBillItems(billId!);
+    if (!itemsRes.ok) throw new Error("expected ok");
+    const customItem = itemsRes.data.find((i) => i.medicineId === null);
+    expect(customItem).toBeDefined();
+    expect(customItem?.kind).toBe("service");
+    expect(customItem?.lineTotal).toBe(150);
+  });
+
+  // Doctor/reception must never see medicine prices anywhere, including the
+  // new price-override/custom-price inputs this stage adds — this is a
+  // pharmacy-only form, never rendered for those roles, but the data layer
+  // itself must also never leak prices to them (checked at the Visit/
+  // PharmacyVisitView type level, not here).
+  it("does not render any price-related text for the doctor-visible patient header area (prices are pharmacy-table-scoped only)", async () => {
+    const visit = await makeDispensableVisitWithCustomLine("0311-9100015");
+    const { container } = render(<DispenseForm visit={visit} onDispensed={() => {}} />);
+    await screen.findByRole("heading", { name: "Dispense" });
+
+    const header = container.querySelector(".mb-3.text-sm.text-navy\\/70");
+    expect(header?.textContent).not.toMatch(/Rs|price/i);
   });
 });
 

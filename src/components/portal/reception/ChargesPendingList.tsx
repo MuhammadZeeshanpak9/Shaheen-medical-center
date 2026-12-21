@@ -1,11 +1,14 @@
 "use client";
 
-import { useChargesPendingVisits, useActiveDoctors, useCurrentUser } from "@/lib/data/hooks";
+import { useChargesPendingVisits, useAllDoctors, useCurrentUser } from "@/lib/data/hooks";
+import VisitStatusBadge from "@/components/portal/VisitStatusBadge";
 
 export default function ChargesPendingList({ onSelect }: { onSelect: (visitId: string) => void }) {
   const { data: currentUser } = useCurrentUser();
   const { data: result, loading } = useChargesPendingVisits(currentUser);
-  const { data: doctors } = useActiveDoctors();
+  // Addendum 23, Stage 1.1/Amendment G5: inclusive so a since-deactivated
+  // doctor's name still resolves instead of "—".
+  const { data: doctors } = useAllDoctors();
 
   function doctorName(doctorId: string | null) {
     return doctors?.find((d) => d.id === doctorId)?.fullName ?? "—";
@@ -21,6 +24,7 @@ export default function ChargesPendingList({ onSelect }: { onSelect: (visitId: s
           <th className="py-2">Prescribed at</th>
           <th className="py-2">Patient</th>
           <th className="py-2">Doctor</th>
+          <th className="py-2">Status</th>
           <th className="py-2">Actions</th>
         </tr>
       </thead>
@@ -32,6 +36,15 @@ export default function ChargesPendingList({ onSelect }: { onSelect: (visitId: s
               {v.patientName} <span className="text-navy/50">({v.patientCode})</span>
             </td>
             <td className="py-2">{doctorName(v.doctorId)}</td>
+            <td className="py-2">
+              <VisitStatusBadge
+                status={v.status}
+                elapsedFromIso={v.prescribedAt ?? v.createdAt}
+                createdAtIso={v.createdAt}
+                chargesFinalizedAt={v.chargesFinalizedAt}
+                dispensedAt={v.dispensedAt}
+              />
+            </td>
             <td className="py-2">
               <button onClick={() => onSelect(v.id)} className="text-blue underline">
                 Review charges

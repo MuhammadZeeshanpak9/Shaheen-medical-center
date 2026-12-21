@@ -2,6 +2,7 @@
 
 import { useDoctorQueue } from "@/lib/data/hooks";
 import type { Visit } from "@/lib/data/contract";
+import VisitStatusBadge from "@/components/portal/VisitStatusBadge";
 
 export default function DoctorQueue({
   doctorId,
@@ -34,8 +35,13 @@ export default function DoctorQueue({
               {v.patientName} ({v.patientCode})
             </span>
             <br />
-            <span className="text-navy/60">{new Date(v.createdAt).toLocaleTimeString()}</span>{" "}
-            <span className="capitalize text-navy/60">{v.status.replace("_", " ")}</span>
+            <VisitStatusBadge
+              status={v.status}
+              elapsedFromIso={v.createdAt}
+              createdAtIso={v.createdAt}
+              chargesFinalizedAt={v.chargesFinalizedAt}
+              dispensedAt={v.dispensedAt}
+            />
           </button>
         </li>
       ))}

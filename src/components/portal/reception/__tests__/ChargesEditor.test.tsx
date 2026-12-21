@@ -40,17 +40,58 @@ async function makePrescribedVisit(phone: string) {
   return visitId;
 }
 
-describe("ChargesEditor (Addendum 21, item a/2b — re-finalize-aware received field)", () => {
-  it("state 1 (first finalize): shows a plain 'Amount received' field, not 'Additional received now'", async () => {
+describe("ChargesEditor (Addendum 21, item a/2b — re-finalize-aware received field; Addendum 23, Stage 2.1 — required 3-way choice)", () => {
+  it("state 1 (first finalize): shows the plain 'Payment received:' 3-way choice, not 'Additional payment now:'", async () => {
     const visitId = await makePrescribedVisit("0311-9400001");
     render(<ChargesEditor visitId={visitId} onFinalized={() => {}} />);
 
     await screen.findByText(/Running total/);
-    expect(screen.getByLabelText(/^Amount received/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Additional received now/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/^Payment received:/)).toBeInTheDocument();
+    expect(screen.queryByText(/Additional payment now:/i)).not.toBeInTheDocument();
   });
 
-  it("state 2 (re-finalize, higher total): shows 'Additional received now' and leaving it blank sends no amountReceived", async () => {
+  it("state 1: Finalize is disabled until a choice is made, and the choice is required (nothing preselected)", async () => {
+    const visitId = await makePrescribedVisit("0311-9400001b");
+    render(<ChargesEditor visitId={visitId} onFinalized={() => {}} />);
+    await screen.findByText(/Running total/);
+
+    const finalizeButton = screen.getByRole("button", { name: /Finalize and print receipt/i });
+    expect(finalizeButton).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Full amount" }));
+    expect(finalizeButton).not.toBeDisabled();
+  });
+
+  it("'Not yet' sends the literal amount 0, never undefined/null, as amountReceived on finalize", async () => {
+    const visitId = await makePrescribedVisit("0311-9400001c");
+    render(<ChargesEditor visitId={visitId} onFinalized={() => {}} />);
+    await screen.findByText(/Running total/);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Not yet" }));
+    window.open = vi.fn();
+    fireEvent.click(screen.getByRole("button", { name: /Finalize and print receipt/i }));
+
+    await waitFor(async () => {
+      const ledger = await mockAdapter.getVisitLedgerSummary(visitId, "charges");
+      if (!ledger.ok) throw new Error("expected ok");
+      expect(ledger.data.totalPaid).toBe(0);
+    });
+  });
+
+  it("'Partial' requires a non-empty amount before Finalize is enabled", async () => {
+    const visitId = await makePrescribedVisit("0311-9400001d");
+    render(<ChargesEditor visitId={visitId} onFinalized={() => {}} />);
+    await screen.findByText(/Running total/);
+
+    fireEvent.click(screen.getByRole("radio", { name: "Partial" }));
+    const finalizeButton = screen.getByRole("button", { name: /Finalize and print receipt/i });
+    expect(finalizeButton).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText(/Amount received now/i), { target: { value: "200" } });
+    expect(finalizeButton).not.toBeDisabled();
+  });
+
+  it("state 2 (re-finalize, higher total): shows 'Additional payment now:' and the choice is required again", async () => {
     const visitId = await makePrescribedVisit("0311-9400002");
     await mockAdapter.finalizeCharges(visitId, 0);
     const reopenRes = await mockAdapter.reopenCharges(visitId, "adding a procedure line");
@@ -67,7 +108,8 @@ describe("ChargesEditor (Addendum 21, item a/2b — re-finalize-aware received f
     const newLineAmountInput = amountInputs[amountInputs.length - 1];
     fireEvent.change(newLineAmountInput, { target: { value: "200" } });
 
-    await waitFor(() => expect(screen.getByLabelText(/Additional received now/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/^Additional payment now:/)).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: /Finalize and print receipt/i })).toBeDisabled();
   });
 
   it("state 3 (re-finalize, lower total): hides the received field entirely with explanatory text", async () => {
@@ -90,8 +132,9 @@ describe("ChargesEditor (Addendum 21, item a/2b — re-finalize-aware received f
     fireEvent.click(removeButtons[0]);
 
     await waitFor(() => expect(screen.getByText(/nothing new will be collected/i)).toBeInTheDocument());
-    expect(screen.queryByLabelText(/Amount received/i)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Additional received now/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Payment received:/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Additional payment now:/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Finalize and print receipt/i })).not.toBeDisabled();
   });
 });
 

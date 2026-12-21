@@ -26,7 +26,11 @@ export default function ChargesEditor({ visitId, onFinalized }: { visitId: strin
   const [saving, setSaving] = useState(false);
   const [reopening, setReopening] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const [amountReceived, setAmountReceived] = useState("");
+  // Addendum 23, Stage 2.1: required 3-way choice, nothing preselected.
+  // full -> p_amount_received omitted; partial -> the typed amount;
+  // not-yet -> the literal number 0 (never coerced to undefined/null).
+  const [paymentChoice, setPaymentChoice] = useState<"full" | "partial" | "not-yet" | null>(null);
+  const [partialAmount, setPartialAmount] = useState("");
   const [staleNotice, setStaleNotice] = useState(false);
 
   function seedLinesFrom(source: NonNullable<typeof charges>) {
@@ -134,7 +138,12 @@ export default function ChargesEditor({ visitId, onFinalized }: { visitId: strin
       setMessage(friendlyErrorMessage(saveRes));
       return;
     }
-    const received = isReduction || amountReceived.trim() === "" ? undefined : Number(amountReceived);
+    let received: number | undefined;
+    if (!isReduction) {
+      if (paymentChoice === "partial") received = Number(partialAmount);
+      else if (paymentChoice === "not-yet") received = 0;
+      // paymentChoice === "full" -> received stays undefined (full outstanding amount).
+    }
     const res = await data.finalizeCharges(visitId, received);
     setSaving(false);
     if (!res.ok) {
@@ -156,7 +165,8 @@ export default function ChargesEditor({ visitId, onFinalized }: { visitId: strin
         setMessage(friendlyErrorMessage(res));
         return;
       }
-      setAmountReceived("");
+      setPaymentChoice(null);
+      setPartialAmount("");
       setStaleNotice(false);
       // Charges after a reopen are a genuinely new editable draft (possibly
       // with different lines than what was last finalized) — re-seed from
@@ -174,6 +184,13 @@ export default function ChargesEditor({ visitId, onFinalized }: { visitId: strin
   // ADDITIONAL amount received now; a reduction has nothing new to collect.
   const isRefinalize = !!visit?.receiptNumber;
   const isReduction = isRefinalize && runningTotal < (charges.total ?? 0);
+  const canFinalize =
+    isReduction ||
+    (paymentChoice === "full" || paymentChoice === "not-yet"
+      ? true
+      : paymentChoice === "partial"
+        ? partialAmount.trim() !== "" && Number(partialAmount) >= 0
+        : false);
 
   return (
     <div className="rounded-md border border-line bg-white p-4">
@@ -238,20 +255,38 @@ export default function ChargesEditor({ visitId, onFinalized }: { visitId: strin
       </div>
 
       {!charges.finalized && !isReduction && (
-        <div className="mt-3 flex items-center justify-end gap-2 text-sm">
-          <label htmlFor="chargesAmountReceived" className="text-navy/70">
-            {isRefinalize ? "Additional received now (leave blank for the full outstanding amount)" : "Amount received (leave blank for full amount)"}
-          </label>
-          <input
-            id="chargesAmountReceived"
-            type="number"
-            min="0"
-            step="0.01"
-            value={amountReceived}
-            onChange={(e) => setAmountReceived(e.target.value)}
-            placeholder="Full amount"
-            className="w-28 rounded border border-line px-2 py-1 text-right"
-          />
+        <div className="mt-3 text-sm">
+          <p className="mb-1 text-right text-navy/70">{isRefinalize ? "Additional payment now:" : "Payment received:"}</p>
+          <div className="flex items-center justify-end gap-4">
+            <label className="flex items-center gap-1">
+              <input type="radio" name="paymentChoice" checked={paymentChoice === "full"} onChange={() => setPaymentChoice("full")} />
+              Full amount
+            </label>
+            <label className="flex items-center gap-1">
+              <input type="radio" name="paymentChoice" checked={paymentChoice === "partial"} onChange={() => setPaymentChoice("partial")} />
+              Partial
+            </label>
+            <label className="flex items-center gap-1">
+              <input type="radio" name="paymentChoice" checked={paymentChoice === "not-yet"} onChange={() => setPaymentChoice("not-yet")} />
+              Not yet
+            </label>
+          </div>
+          {paymentChoice === "partial" && (
+            <div className="mt-2 flex items-center justify-end gap-2">
+              <label htmlFor="chargesPartialAmount" className="text-navy/70">
+                Amount received now
+              </label>
+              <input
+                id="chargesPartialAmount"
+                type="number"
+                min="0"
+                step="0.01"
+                value={partialAmount}
+                onChange={(e) => setPartialAmount(e.target.value)}
+                className="w-28 rounded border border-line px-2 py-1 text-right"
+              />
+            </div>
+          )}
         </div>
       )}
       {!charges.finalized && isReduction && (
@@ -264,7 +299,7 @@ export default function ChargesEditor({ visitId, onFinalized }: { visitId: strin
             <button onClick={handleSave} disabled={saving} className="rounded-md border border-line px-4 py-2 text-sm font-semibold text-navy disabled:opacity-50">
               Save draft
             </button>
-            <button onClick={handleFinalize} disabled={saving} className="rounded-md bg-blue px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+            <button onClick={handleFinalize} disabled={saving || !canFinalize} className="rounded-md bg-blue px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
               Finalize and print receipt
             </button>
           </>

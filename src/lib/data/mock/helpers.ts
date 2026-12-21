@@ -1,8 +1,13 @@
 import type { Patient, PharmacyPatientView, PharmacyVisitView, Role, Visit } from "@/lib/data/contract";
 import { normalizePkPhone } from "@/lib/phone";
 
+/**
+ * Addendum 23, Amendment C: pharmacy may now see the patient's phone number
+ * (added here and to the real `pharmacy_patient_view`), but age/gender/
+ * address stay absent — only id/patientCode/fullName/phone are ever included.
+ */
 export function toPharmacyView(p: Patient): PharmacyPatientView {
-  return { id: p.id, patientCode: p.patientCode, fullName: p.fullName };
+  return { id: p.id, patientCode: p.patientCode, fullName: p.fullName, phone: p.phone };
 }
 
 /** Strips sensitive fields before the data ever reaches a pharmacy-role caller. */
@@ -14,14 +19,18 @@ export function scopePatientForRole<T extends Patient>(patient: T, role: Role): 
 /**
  * Strips money, vitals, and receipt fields before a Visit object ever reaches a
  * pharmacy-role caller (Addendum 8/9, correction C) — not just hidden in the UI.
+ * Addendum 23, Amendment C: adds `patientPhone` (looked up fresh here, never
+ * denormalized onto the stored visit) for pharmacy only, mirroring
+ * `pharmacy_patient_view`'s new phone column on the real adapter — every
+ * other role never has this field populated at all.
  */
-export function toPharmacyVisitView(v: Visit): PharmacyVisitView {
+export function toPharmacyVisitView(v: Visit, patientPhone: string | undefined): PharmacyVisitView {
   const { consultationFee, vitals, receiptNumber, receiptRevision, chargesFinalizedBy, cancelReason, ...rest } = v;
-  return rest;
+  return { ...rest, patientPhone };
 }
 
-export function scopeVisitForRole<T extends Visit>(visit: T, role: Role): Visit | PharmacyVisitView {
-  if (role === "pharmacy") return toPharmacyVisitView(visit);
+export function scopeVisitForRole<T extends Visit>(visit: T, role: Role, patientPhone?: string): Visit | PharmacyVisitView {
+  if (role === "pharmacy") return toPharmacyVisitView(visit, patientPhone);
   return visit;
 }
 
