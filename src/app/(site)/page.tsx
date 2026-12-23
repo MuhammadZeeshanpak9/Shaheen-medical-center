@@ -388,9 +388,6 @@ export default function HomePage() {
           <StaggerGroup className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2">
             {testimonials.map((testimonial, i) => (
               <Card key={i} className="flex flex-col gap-3">
-                <p className="font-mono text-[10px] tracking-wide text-teal uppercase">
-                  Placeholder testimonial
-                </p>
                 <p className="font-display text-base text-ink">
                   &ldquo;{testimonial.quote}&rdquo;
                 </p>

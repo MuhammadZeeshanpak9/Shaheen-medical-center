@@ -9,11 +9,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ use
 
   const { userId } = await params;
   const { newPassword } = (await request.json()) as { newPassword: string };
-  if (!newPassword || newPassword.length < 8) {
-    return NextResponse.json({ ok: false, code: "VALIDATION_ERROR", message: "Password must be at least 8 characters.", details: { field: "newPassword" } }, { status: 400 });
+  if (!newPassword || newPassword.length < 10) {
+    return NextResponse.json({ ok: false, code: "VALIDATION_ERROR", message: "Password must be at least 10 characters.", details: { field: "newPassword" } }, { status: 400 });
   }
 
   const admin = createAdminSupabaseClient();
+
+  const { data: profile } = await admin.from("profiles").select("username").eq("id", userId).single();
+  if (profile && newPassword.toLowerCase() === profile.username.toLowerCase()) {
+    return NextResponse.json({ ok: false, code: "VALIDATION_ERROR", message: "Password must not be the same as the username.", details: { field: "newPassword" } }, { status: 400 });
+  }
+
   const { error } = await admin.auth.admin.updateUserById(userId, { password: newPassword });
   if (error) return NextResponse.json({ ok: false, code: "UNKNOWN_ERROR", message: error.message }, { status: 400 });
 

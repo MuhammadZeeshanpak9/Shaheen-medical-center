@@ -1,13 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import Logo from "@/components/ui/Logo";
 import PortalButton from "@/components/portal/PortalButton";
-import { data, DATA_MODE } from "@/lib/data";
-
-const DemoCredentialsHint = dynamic(() => import("@/lib/data/mock/demo-credentials-hint"));
+import { data } from "@/lib/data";
 
 const roleHome: Record<string, string> = {
   admin: "/portal/admin",
@@ -71,8 +68,6 @@ export default function LoginPage() {
             {submitting ? "Signing in…" : "Sign in"}
           </PortalButton>
         </form>
-
-        {DATA_MODE === "mock" && <DemoCredentialsHint />}
       </div>
     </div>
   );

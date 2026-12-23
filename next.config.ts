@@ -16,19 +16,22 @@ const nextConfig: NextConfig = {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [{ protocol: "https", hostname: "images.unsplash.com" }],
   },
-  // Addendum 18, item 2 (amendment B): in a real (supabase-mode) production
-  // build, substitute a stub for the mock adapter at the bundler level so
-  // demo-fixtures.ts's literal demo password strings never ship — a runtime
-  // DATA_MODE branch or a dynamic import() both still left those strings in
-  // the built bundle (confirmed by a real build + bundle grep), since
-  // Turbopack bundles every reachable side of a dynamic import as its own
-  // loadable chunk regardless of which branch a literal condition picks.
+  // Addendum 18, item 2 (amendment B) + Addendum 26: in a real (supabase-mode)
+  // production build, substitute a stub for the mock adapter and any
+  // demo-only display component at the bundler level — a runtime DATA_MODE
+  // branch (or a dynamic import()) still left that component's literal text
+  // in the built bundle (confirmed by a real build + bundle grep for both
+  // the login page's old demo-credentials hint and, in Addendum 26, for
+  // DemoModeBanner/DevTestPanel), since Turbopack bundles every reachable
+  // side of a conditional/dynamic import as its own loadable chunk
+  // regardless of which branch a literal condition picks.
   ...(process.env.NEXT_PUBLIC_DATA_MODE === "supabase"
     ? {
         turbopack: {
           resolveAlias: {
             "@/lib/data/mock/adapter": "./src/lib/data/mock/adapter.excluded.ts",
-            "@/lib/data/mock/demo-credentials-hint": "./src/lib/data/mock/demo-credentials-hint.excluded.tsx",
+            "@/components/portal/DemoModeBanner": "./src/components/portal/DemoModeBanner.excluded.tsx",
+            "@/components/portal/DevTestPanel": "./src/components/portal/DevTestPanel.excluded.tsx",
           },
         },
       }

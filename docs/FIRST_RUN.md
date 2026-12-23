@@ -117,17 +117,37 @@ replacement.
 TODO: the test-data cleanup query is supplied separately and must be run
 (preview counts first) before go-live.
 
-## 9. Before deploying: scan the production bundle for demo credentials
+## 9. Before deploying: scan the production bundle for demo credentials and UI
 
 Run `npx tsx scripts/check-bundle-for-demo-credentials.ts` before every real
 deploy. It builds the app in supabase mode with placeholder env values and
-fails if any literal demo password string shows up anywhere in the shipped
-`.next/static` or `.next/server` output — re-run it after changing
-`src/lib/data/index.ts`, `next.config.ts`'s `turbopack.resolveAlias`,
-`DevTestPanel.tsx`, or `login/page.tsx`, since any of those are where a
+fails if any literal demo password string, or any demo/dev-only UI text
+(`DemoModeBanner`'s banner, `DevTestPanel`'s panel, "mock mode"/"Demo mode",
+`lorem ipsum`), shows up anywhere in the shipped `.next/static` or
+`.next/server` output — re-run it after changing `src/lib/data/index.ts`,
+`next.config.ts`'s `turbopack.resolveAlias`, `DevTestPanel.tsx`,
+`DemoModeBanner.tsx`, or `login/page.tsx`, since any of those are where a
 future change could reintroduce the leak this script exists to catch.
 
 The `resolveAlias` mock-exclusion protection only applies to the default
 Turbopack build — real deploys must never use `next build --webpack`. This
 scan script, not the `resolveAlias` config, is the final authority regardless
 of which build tool is used.
+
+## 10. Mock-mode login credentials — local development only
+
+The mock adapter (`NEXT_PUBLIC_DATA_MODE` unset or `mock`) seeds five
+fixture accounts for local UI development and the test suite —
+`src/lib/data/mock/demo-fixtures.ts`'s `DEMO_CREDENTIALS`: `admin`,
+`reception`, `doctor1`/`doctor2`, and `pharmacy`, each with a `*123`
+password. **These are fixture logins for local mock-mode development and
+the 330-test vitest suite only — never use them, or passwords shaped like
+them, on a real project.** They are structurally unreachable from a
+supabase-mode build (see `next.config.ts`'s `turbopack.resolveAlias` and
+`src/lib/data/mock/__tests__/demo-credentials-unreachable.test.ts`), are no
+longer shown anywhere in the UI (the login page's old "Demo credentials"
+hint box was removed in Addendum 26), and `check-bundle-for-demo-credentials.ts`
+fails the build if any of them ever leaks into shipped output. Real staff
+accounts are created only via **Admin → Users** (or
+`scripts/create-first-admin.ts` for the very first admin) with a password
+you choose yourself — see section 2 above.

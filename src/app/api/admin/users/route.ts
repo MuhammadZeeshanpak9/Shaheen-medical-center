@@ -17,8 +17,11 @@ export async function POST(request: Request) {
   if (!username) {
     return NextResponse.json({ ok: false, code: "VALIDATION_ERROR", message: "Username is required.", details: { field: "username" } }, { status: 400 });
   }
-  if (!input.password || input.password.length < 8) {
-    return NextResponse.json({ ok: false, code: "VALIDATION_ERROR", message: "Password must be at least 8 characters.", details: { field: "password" } }, { status: 400 });
+  if (!input.password || input.password.length < 10) {
+    return NextResponse.json({ ok: false, code: "VALIDATION_ERROR", message: "Password must be at least 10 characters.", details: { field: "password" } }, { status: 400 });
+  }
+  if (input.password.toLowerCase() === username.toLowerCase()) {
+    return NextResponse.json({ ok: false, code: "VALIDATION_ERROR", message: "Password must not be the same as the username.", details: { field: "password" } }, { status: 400 });
   }
 
   const admin = createAdminSupabaseClient();

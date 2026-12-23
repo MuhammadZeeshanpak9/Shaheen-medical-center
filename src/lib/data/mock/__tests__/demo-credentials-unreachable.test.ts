@@ -72,10 +72,13 @@ describe("demo credentials are unreachable outside the mock adapter (Addendum 18
     expect(importers.every((f) => f.startsWith("src/lib/data/mock/"))).toBe(true);
   });
 
-  it("next.config.ts aliases both demo-credential-bearing modules away in a supabase-mode build", () => {
+  it("next.config.ts aliases every demo-only module away in a supabase-mode build", () => {
     // A runtime `DATA_MODE === "mock"` check around a static import or inline
     // JSX text still ships the unreached branch's content into the bundle —
-    // confirmed by a real build + bundle grep during this addendum's work.
+    // confirmed by a real build + bundle grep during this addendum's work,
+    // and again in Addendum 26 for DemoModeBanner/DevTestPanel ("DEMO MODE —
+    // not real patient data" / "Dev test panel" literally appeared in a
+    // supabase-mode .next/static and .next/server build before this fix).
     // The only fix that actually worked: resolveAlias substituting a stub
     // module at the bundler level for a NEXT_PUBLIC_DATA_MODE=supabase build.
     // See scripts/check-bundle-for-demo-credentials.ts for the standing,
@@ -83,17 +86,35 @@ describe("demo credentials are unreachable outside the mock adapter (Addendum 18
     const configSource = readFileSync(join(REPO_ROOT, "next.config.ts"), "utf8");
     expect(configSource).toContain('"@/lib/data/mock/adapter": "./src/lib/data/mock/adapter.excluded.ts"');
     expect(configSource).toContain(
-      '"@/lib/data/mock/demo-credentials-hint": "./src/lib/data/mock/demo-credentials-hint.excluded.tsx"',
+      '"@/components/portal/DemoModeBanner": "./src/components/portal/DemoModeBanner.excluded.tsx"',
+    );
+    expect(configSource).toContain(
+      '"@/components/portal/DevTestPanel": "./src/components/portal/DevTestPanel.excluded.tsx"',
     );
 
     const excludedAdapter = readFileSync(join(REPO_ROOT, "src", "lib", "data", "mock", "adapter.excluded.ts"), "utf8");
-    const excludedHint = readFileSync(
-      join(REPO_ROOT, "src", "lib", "data", "mock", "demo-credentials-hint.excluded.tsx"),
+    const excludedBanner = readFileSync(
+      join(REPO_ROOT, "src", "components", "portal", "DemoModeBanner.excluded.tsx"),
+      "utf8",
+    );
+    const excludedPanel = readFileSync(
+      join(REPO_ROOT, "src", "components", "portal", "DevTestPanel.excluded.tsx"),
       "utf8",
     );
     for (const password of Object.values(DEMO_CREDENTIALS).map((c) => c.password)) {
       expect(excludedAdapter).not.toContain(password);
-      expect(excludedHint).not.toContain(password);
+      expect(excludedBanner).not.toContain(password);
+      expect(excludedPanel).not.toContain(password);
     }
+    // Strip comment lines first: the explanatory header comments in these
+    // stub files legitimately quote the banner/panel text they replace, but
+    // the actual code (what a bundler ships) must never contain it.
+    const stripComments = (src: string) =>
+      src
+        .split("\n")
+        .filter((line) => !line.trim().startsWith("//"))
+        .join("\n");
+    expect(stripComments(excludedBanner)).not.toMatch(/DEMO MODE/i);
+    expect(stripComments(excludedPanel)).not.toMatch(/Dev test panel/i);
   });
 });
