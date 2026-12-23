@@ -150,18 +150,25 @@ async function main() {
     record("item 1: a DIFFERENT doctor calling start_consultation on an already-in_consultation visit still gets FORBIDDEN (no silent no-op across doctors)", threw);
   }
 
-  // finish_visit with one ordered test — correction A sync should create consultation + test lines.
+  // finish_visit with one ordered test — Addendum 27: the charges draft sync
+  // creates a consultation line only; tests are billed at pharmacy, never at
+  // reception, so no 'test' visit_charges row is created at all, even though
+  // the test is (correctly) recorded in visit_tests for pharmacy to bill later.
   await asRole(doctorUserId, () =>
     db.query(`select finish_visit('${visitId}'::uuid, '{"temperatureC": 38.2}'::jsonb, '{}'::uuid[], '{}'::uuid[], array['${testId}']::uuid[], '[]'::jsonb)`),
   );
   {
     const res = await asRole(receptionUserId, () => db.query(`select * from visit_charges where visit_id = '${visitId}'::uuid order by sort_order`));
     const hasConsultation = res.rows.some((r) => r.line_type === "consultation" && Number(r.amount) === 1200);
-    const hasTest = res.rows.some((r) => r.line_type === "test" && r.test_id === testId);
-    record("finish_visit syncs charges draft: consultation + test lines (Addendum 8, correction A)", hasConsultation && hasTest, JSON.stringify(res.rows));
+    const hasNoTestLine = !res.rows.some((r) => r.line_type === "test");
+    record("Addendum 27: finish_visit's charges draft sync creates a consultation line but NO test line (tests are billed at pharmacy)", hasConsultation && hasNoTestLine, JSON.stringify(res.rows));
+  }
+  {
+    const res = await asRole(doctorUserId, () => db.query(`select test_id from visit_tests where visit_id = '${visitId}'::uuid`));
+    record("Addendum 27: the test is still recorded in visit_tests despite not being charged at reception", res.rows.some((r) => r.test_id === testId), JSON.stringify(res.rows));
   }
 
-  // Doctor reopen, remove the test, finish again — line should be dropped, no duplicates.
+  // Doctor reopen, remove the test, finish again — still only a consultation line, no duplicates.
   await asRole(doctorUserId, () => db.query(`select reopen_visit('${visitId}'::uuid)`));
   await asRole(doctorUserId, () =>
     db.query(`select finish_visit('${visitId}'::uuid, '{"temperatureC": 38.2}'::jsonb, '{}'::uuid[], '{}'::uuid[], '{}'::uuid[], '[]'::jsonb)`),
@@ -169,7 +176,27 @@ async function main() {
   {
     const res = await asRole(receptionUserId, () => db.query(`select * from visit_charges where visit_id = '${visitId}'::uuid`));
     const onlyConsultation = res.rows.length === 1 && res.rows[0].line_type === "consultation";
-    record("finish_visit sync removes de-ordered test lines, no duplicates", onlyConsultation, JSON.stringify(res.rows));
+    record("finish_visit sync removes de-ordered test lines, no duplicates (none ever created)", onlyConsultation, JSON.stringify(res.rows));
+  }
+
+  // Addendum 27: re-finishing a visit that has a STALE 'test' visit_charges
+  // row (simulating pre-migration data, or a re-finish racing a legacy row)
+  // must remove it, never leave it or duplicate it.
+  // Direct superuser insert (simulating a pre-migration row already in the
+  // table) — visit_charges has no direct INSERT privilege for `authenticated`
+  // (migration 0017), so this must bypass asRole, same as the medicine/test
+  // seed rows above.
+  await db.query(
+    `insert into visit_charges (visit_id, line_type, description, amount, test_id, sort_order) values ('${visitId}'::uuid, 'test', 'Stale Test Row', 500, '${testId}'::uuid, 99)`,
+  );
+  await asRole(doctorUserId, () => db.query(`select reopen_visit('${visitId}'::uuid)`));
+  await asRole(doctorUserId, () =>
+    db.query(`select finish_visit('${visitId}'::uuid, '{"temperatureC": 38.2}'::jsonb, '{}'::uuid[], '{}'::uuid[], array['${testId}']::uuid[], '[]'::jsonb)`),
+  );
+  {
+    const res = await asRole(receptionUserId, () => db.query(`select * from visit_charges where visit_id = '${visitId}'::uuid`));
+    const noTestLines = !res.rows.some((r) => r.line_type === "test");
+    record("Addendum 27: finish_visit removes a stale pre-migration 'test' visit_charges row on re-finish", noTestLines, JSON.stringify(res.rows));
   }
 
   // Addendum 19, item 1: start_consultation's no-op path must NOT swallow a
@@ -3052,6 +3079,273 @@ async function main() {
       asRole(pharmacyUserId, () => db.query(`select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false, "price": 0}]'::jsonb)`)),
     );
     record("dispense_visit rejects a custom line with a zero/non-positive price", threw && message.includes("VALIDATION_ERROR"), message);
+  }
+
+  // =======================================================================
+  // Addendum 27: pharmacy_visit_tests RPC + dispense_visit's p_test_lines.
+  // =======================================================================
+  {
+    const testWithPriceRes = await db.query(`insert into tests (code, name, price_per_test) values ('TEST900', 'A27 Priced Test', 300) returning id`);
+    const testWithPriceId = testWithPriceRes.rows[0].id;
+    const testNoPriceRes = await db.query(`insert into tests (code, name, price_per_test) values ('TEST901', 'A27 Unpriced Test', null) returning id`);
+    const testNoPriceId = testNoPriceRes.rows[0].id;
+    const a27MedRes = await db.query(`insert into medicines (code, name, units_per_pack, price_per_unit, stock_on_hand) values ('MED960', 'A27 Med', 1, 50, 100) returning id`);
+    const a27MedId = a27MedRes.rows[0].id;
+
+    // --- Visit with 1 medicine + 2 prescribed tests (one priced, one not). ---
+    const visitRes = await asRole(receptionUserId, () =>
+      db.query(`select * from register_patient_and_visit('A27 Patient', '0305-1234580', 40, 'male', 'Z9', '${doctorUserId}'::uuid, 1000)`),
+    );
+    const vId = visitRes.rows[0].visit_id;
+    await asRole(doctorUserId, () => db.query(`select start_consultation('${vId}'::uuid)`));
+    await asRole(doctorUserId, () =>
+      db.query(
+        `select finish_visit('${vId}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], array['${testWithPriceId}','${testNoPriceId}']::uuid[], '[{"medicineId": "${a27MedId}", "customText": null, "quantity": 1, "isPack": false}]'::jsonb)`,
+      ),
+    );
+    const vmId = (await db.query(`select id from visit_medicines where visit_id = '${vId}'::uuid`)).rows[0].id;
+
+    // pharmacy_visit_tests: forbidden for reception/doctor.
+    {
+      const { threw } = await expectThrow(() => asRole(receptionUserId, () => db.query(`select * from pharmacy_visit_tests('${vId}'::uuid)`)));
+      record("Addendum 27: pharmacy_visit_tests FORBIDDEN for reception", threw);
+    }
+    {
+      const { threw } = await expectThrow(() => asRole(doctorUserId, () => db.query(`select * from pharmacy_visit_tests('${vId}'::uuid)`)));
+      record("Addendum 27: pharmacy_visit_tests FORBIDDEN for doctor", threw);
+    }
+    // pharmacy_visit_tests: succeeds for pharmacy, returns both tests with correct list prices.
+    {
+      const res = await asRole(pharmacyUserId, () => db.query(`select * from pharmacy_visit_tests('${vId}'::uuid)`));
+      const priced = res.rows.find((r) => r.test_id === testWithPriceId);
+      const unpriced = res.rows.find((r) => r.test_id === testNoPriceId);
+      record(
+        "Addendum 27: pharmacy_visit_tests returns both prescribed tests with correct list_price (300 and null)",
+        res.rows.length === 2 && Number(priced?.list_price) === 300 && unpriced?.list_price === null,
+        JSON.stringify(res.rows),
+      );
+    }
+    // pharmacy_visit_tests: NOT_FOUND for a non-prescribed-status visit (still waiting/in_consultation — use a fresh one).
+    {
+      const freshVisitRes = await asRole(receptionUserId, () =>
+        db.query(`select * from register_patient_and_visit('A27 Fresh Patient', '0305-1234581', 22, 'female', 'Z10', '${doctorUserId}'::uuid, 500)`),
+      );
+      const freshVisitId = freshVisitRes.rows[0].visit_id;
+      const { threw, message } = await expectThrow(() => asRole(pharmacyUserId, () => db.query(`select * from pharmacy_visit_tests('${freshVisitId}'::uuid)`)));
+      record("Addendum 27: pharmacy_visit_tests raises NOT_FOUND for a visit not yet prescribed/dispensed", threw && message.includes("NOT_FOUND"), message);
+    }
+    // The TS adapter never falls back to a direct visit_tests/visits join for
+    // pharmacy — proving that path silently returns nothing (not an error),
+    // exactly the trap the RPC exists to avoid.
+    {
+      const { threw } = await expectThrow(() => asRole(pharmacyUserId, () => db.query(`select * from visits where id = '${vId}'::uuid`)));
+      const directRes = threw ? { rows: [] } : await asRole(pharmacyUserId, () => db.query(`select vt.* from visit_tests vt join visits v on v.id = vt.visit_id where vt.visit_id = '${vId}'::uuid`));
+      record(
+        "Addendum 27: a pharmacy caller's direct visit_tests/visits join returns nothing (not an error) — the RPC-only rule this guards against",
+        threw || directRes.rows.length === 0,
+        threw ? "threw (base table read denied outright)" : `rows=${directRes.rows.length}`,
+      );
+    }
+
+    // dispense_visit: duplicate test line -> VALIDATION_ERROR.
+    {
+      const testLines = `[{"testId":"${testWithPriceId}"},{"testId":"${testWithPriceId}"}]`;
+      const { threw, message } = await expectThrow(() =>
+        asRole(pharmacyUserId, () =>
+          db.query(
+            `select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false}]'::jsonb, '[]'::jsonb, 0, null, '${testLines}'::jsonb)`,
+          ),
+        ),
+      );
+      record("Addendum 27: dispense_visit rejects a duplicate test line", threw && message.includes("VALIDATION_ERROR"), message);
+    }
+    // dispense_visit: a test not prescribed for this visit -> VALIDATION_ERROR.
+    {
+      const unrelatedTestRes = await db.query(`insert into tests (code, name, price_per_test) values ('TEST902', 'A27 Unrelated Test', 100) returning id`);
+      const unrelatedTestId = unrelatedTestRes.rows[0].id;
+      const testLines = `[{"testId":"${unrelatedTestId}"}]`;
+      const { threw, message } = await expectThrow(() =>
+        asRole(pharmacyUserId, () =>
+          db.query(
+            `select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false}]'::jsonb, '[]'::jsonb, 0, null, '${testLines}'::jsonb)`,
+          ),
+        ),
+      );
+      record("Addendum 27: dispense_visit rejects a test not prescribed for this visit", threw && message.includes("VALIDATION_ERROR"), message);
+    }
+    // dispense_visit: override exceeding 10x list price -> VALIDATION_ERROR.
+    {
+      const testLines = `[{"testId":"${testWithPriceId}","unitPrice":3001}]`;
+      const { threw, message } = await expectThrow(() =>
+        asRole(pharmacyUserId, () =>
+          db.query(
+            `select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false}]'::jsonb, '[]'::jsonb, 0, null, '${testLines}'::jsonb)`,
+          ),
+        ),
+      );
+      record("Addendum 27: dispense_visit rejects a test unitPrice exceeding 10x the list price", threw && message.includes("VALIDATION_ERROR"), message);
+    }
+    // dispense_visit: real success path — list price used by default for the
+    // priced test, unpriced test skipped (no error, no bill_items row), test
+    // + medicine totals combined, stock untouched for the test line, a
+    // tests-only "no medicines dispensed" guard is never tripped by tests.
+    {
+      const testLines = `[{"testId":"${testWithPriceId}"},{"testId":"${testNoPriceId}"}]`;
+      const stockBefore = (await db.query(`select stock_on_hand from medicines where id = '${a27MedId}'::uuid`)).rows[0].stock_on_hand;
+      const res = await asRole(pharmacyUserId, () =>
+        db.query(
+          `select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false}]'::jsonb, '[]'::jsonb, 0, null, '${testLines}'::jsonb)`,
+        ),
+      );
+      const billId = res.rows[0].bill_id;
+      // medicine 50 + test 300 = 350.
+      record("Addendum 27: dispense_visit's medicine_total includes the priced test's 300 on top of the medicine's 50 (350 total)", Number(res.rows[0].medicine_total) === 350, JSON.stringify(res.rows[0]));
+
+      const items = await db.query(`select kind, test_id, line_total from bill_items where bill_id = '${billId}'::uuid order by kind`);
+      const testItems = items.rows.filter((r) => r.kind === "test");
+      record("Addendum 27: exactly one bill_items row of kind='test' is created (the unpriced test produces none)", testItems.length === 1 && testItems[0].test_id === testWithPriceId && Number(testItems[0].line_total) === 300, JSON.stringify(items.rows));
+
+      // The medicine line itself legitimately decrements stock by 1 (100 ->
+      // 99) — what this proves is that the TEST line contributes nothing
+      // additional on top of that expected, already-accounted-for decrement
+      // (i.e. no stock_movements/stock_on_hand write keyed off a test_id).
+      const stockAfter = (await db.query(`select stock_on_hand from medicines where id = '${a27MedId}'::uuid`)).rows[0].stock_on_hand;
+      const stockMovementsForVisit = await db.query(`select medicine_id from stock_movements where visit_id = '${vId}'::uuid`);
+      record(
+        "Addendum 27: a test line never touches medicines/stock_on_hand (only the medicine's own 1-unit decrement happened, 100->99, and every stock_movements row for this visit is keyed to the medicine, never a test)",
+        Number(stockBefore) - Number(stockAfter) === 1 && stockMovementsForVisit.rows.every((r) => r.medicine_id === a27MedId),
+        `before=${stockBefore} after=${stockAfter} movements=${JSON.stringify(stockMovementsForVisit.rows)}`,
+      );
+
+      const auditRes = await db.query(`select details from audit_log where action = 'visit_dispensed' and entity_id = '${vId}'::text order by created_at desc limit 1`);
+      const details = auditRes.rows[0].details;
+      record(
+        "Addendum 27: visit_dispensed audit details carry testsBilledCount=1, testsTotal=300, and testsNotBilled listing the unpriced test",
+        details.testsBilledCount === 1 &&
+          Number(details.testsTotal) === 300 &&
+          Array.isArray(details.testsNotBilled) &&
+          details.testsNotBilled.length === 1 &&
+          details.testsNotBilled[0].testId === testNoPriceId,
+        JSON.stringify(details),
+      );
+    }
+
+    // dispense_visit: null list price + an override IS billed (mirrors the
+    // existing custom-medicine-line / create_walkin_bill idiom).
+    {
+      const visitRes2 = await asRole(receptionUserId, () =>
+        db.query(`select * from register_patient_and_visit('A27 Override Patient', '0305-1234582', 33, 'male', 'Z11', '${doctorUserId}'::uuid, 100)`),
+      );
+      const vId2 = visitRes2.rows[0].visit_id;
+      await asRole(doctorUserId, () => db.query(`select start_consultation('${vId2}'::uuid)`));
+      await asRole(doctorUserId, () =>
+        db.query(`select finish_visit('${vId2}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], array['${testNoPriceId}']::uuid[], '[]'::jsonb)`),
+      );
+      // Tests-only visit: zero prescribed medicines. Must dispense fine with only p_test_lines.
+      const testLines = `[{"testId":"${testNoPriceId}","unitPrice":275}]`;
+      const res = await asRole(pharmacyUserId, () =>
+        db.query(`select * from dispense_visit('${vId2}'::uuid, '[]'::jsonb, '[]'::jsonb, 0, null, '${testLines}'::jsonb)`),
+      );
+      record("Addendum 27: a tests-only visit (zero prescribed medicines) dispenses successfully", Number(res.rows[0].medicine_total) === 275, JSON.stringify(res.rows[0]));
+      const items = await db.query(`select price_per_unit from bill_items where bill_id = '${res.rows[0].bill_id}'::uuid and kind = 'test'`);
+      record("Addendum 27: a NULL list price WITH an override is billed at the override price (275)", Number(items.rows[0].price_per_unit) === 275, JSON.stringify(items.rows[0]));
+
+      const overrideAudit = await db.query(`select details from audit_log where action = 'dispense_price_override' and entity_id = '${vId2}'::text order by created_at desc limit 1`);
+      const overrides = overrideAudit.rows[0]?.details?.overrides ?? [];
+      record(
+        "Addendum 27: a charged test price differing from (null) list price appends to the same dispense_price_override audit action with testId/testName/listPrice/chargedPrice",
+        overrides.some((o) => o.testId === testNoPriceId && o.chargedPrice === 275),
+        JSON.stringify(overrides),
+      );
+    }
+
+    // bill_items_kind_shape satisfied: a direct insert attempt with a
+    // mismatched shape for kind='test' must still fail the CHECK constraint
+    // (proves this migration didn't loosen it).
+    {
+      const { threw, message } = await expectThrow(() =>
+        db.query(
+          `insert into bill_items (bill_id, kind, medicine_id, test_id, line_name, quantity_base_units, price_per_unit, line_total, source) select id, 'test', '${a27MedId}'::uuid, '${testWithPriceId}'::uuid, 'Bad Shape', 1, 1, 1, 'prescribed' from bills limit 1`,
+        ),
+      );
+      record("Addendum 27: bill_items_kind_shape still rejects a 'test' row with a non-null medicine_id", threw && /bill_items_kind_shape|constraint/i.test(message ?? ""), message);
+    }
+
+    // --- The one-time cleanup (migration 0037, step 1.b) only ran ONCE, at
+    // migration-apply time, against whatever existed in the database then —
+    // this PGlite harness had no visit_charges rows at all yet at that
+    // point, so it's a no-op here by construction. What we CAN prove here,
+    // post-migration, is the "legacy rule" itself: finish_visit's own sync
+    // (not the one-time cleanup) only ever removes a stale 'test' row while
+    // charges are NOT YET finalized (already proven above) — a FINALIZED
+    // legacy visit's 'test' row is never touched by anything in this
+    // migration, because finish_visit cannot even run again once a visit is
+    // dispensed/charges are finalized, and the one-time cleanup itself is
+    // scoped to `charges_finalized_at is null`. Simulate a legacy row on an
+    // already-finalized visit directly (the shape 0037's one-time DELETE
+    // would have skipped) and confirm no code path in this migration removes it.
+    const legacyVisitRes = await asRole(receptionUserId, () =>
+      db.query(`select * from register_patient_and_visit('A27 Legacy Patient', '0305-1234583', 50, 'female', 'Z12', '${doctorUserId}'::uuid, 1000)`),
+    );
+    const legacyVisitId = legacyVisitRes.rows[0].visit_id;
+    await asRole(doctorUserId, () => db.query(`select start_consultation('${legacyVisitId}'::uuid)`));
+    await asRole(doctorUserId, () =>
+      db.query(`select finish_visit('${legacyVisitId}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], '{}'::uuid[], '[]'::jsonb)`),
+    );
+    await asRole(receptionUserId, () => db.query(`select finalize_charges('${legacyVisitId}'::uuid)`));
+    // Direct superuser insert simulating a pre-migration legacy test-charge
+    // row that survived because its visit was already finalized before 0037 ran.
+    await db.query(
+      `insert into visit_charges (visit_id, line_type, description, amount, test_id, sort_order) values ('${legacyVisitId}'::uuid, 'test', 'Legacy Finalized Test Row', 500, '${testWithPriceId}'::uuid, 99)`,
+    );
+    {
+      const res = await db.query(`select * from visit_charges where visit_id = '${legacyVisitId}'::uuid and line_type = 'test'`);
+      record(
+        "Addendum 27 edge case: a legacy FINALIZED visit's 'test' visit_charges row is left untouched (the legacy rule — its issued receipt/ledger stays as-is)",
+        res.rows.length === 1 && Number(res.rows[0].amount) === 500,
+        JSON.stringify(res.rows),
+      );
+    }
+
+    // --- Full scenario: 2 prescribed tests (one billed 300, one skipped,
+    // unpriced) + 1 medicine (50) + consultation 1000. Prove each figure is
+    // counted exactly once, nowhere double-counted. ---
+    {
+      const scenarioVisitRes = await asRole(receptionUserId, () =>
+        db.query(`select * from register_patient_and_visit('A27 Scenario Patient', '0305-1234584', 29, 'male', 'Z13', '${doctorUserId}'::uuid, 1000)`),
+      );
+      const sVisitId = scenarioVisitRes.rows[0].visit_id;
+      await asRole(doctorUserId, () => db.query(`select start_consultation('${sVisitId}'::uuid)`));
+      await asRole(doctorUserId, () =>
+        db.query(
+          `select finish_visit('${sVisitId}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], array['${testWithPriceId}','${testNoPriceId}']::uuid[], '[{"medicineId": "${a27MedId}", "customText": null, "quantity": 1, "isPack": false}]'::jsonb)`,
+        ),
+      );
+      const sVmId = (await db.query(`select id from visit_medicines where visit_id = '${sVisitId}'::uuid`)).rows[0].id;
+      await asRole(receptionUserId, () => db.query(`select finalize_charges('${sVisitId}'::uuid)`));
+
+      const sTestLines = `[{"testId":"${testWithPriceId}"},{"testId":"${testNoPriceId}"}]`;
+      const dispenseRes = await asRole(pharmacyUserId, () =>
+        db.query(
+          `select * from dispense_visit('${sVisitId}'::uuid, '[{"visitMedicineId": "${sVmId}", "quantity": 1, "isPack": false}]'::jsonb, '[]'::jsonb, 0, null, '${sTestLines}'::jsonb)`,
+        ),
+      );
+      const sBillId = dispenseRes.rows[0].bill_id;
+
+      const chargesRes = await asRole(receptionUserId, () => db.query(`select coalesce(sum(amount), 0) as total from visit_charges where visit_id = '${sVisitId}'::uuid`));
+      const receptionTotal = Number(chargesRes.rows[0].total);
+      record("Addendum 27 scenario: reception charges total = consultation only (1000) — tests never counted there", receptionTotal === 1000, `receptionTotal=${receptionTotal}`);
+
+      record("Addendum 27 scenario: pharmacy bill medicine_total = medicine (50) + billed test (300) = 350", Number(dispenseRes.rows[0].medicine_total) === 350, JSON.stringify(dispenseRes.rows[0]));
+      record("Addendum 27 scenario: grand_total = reception (1000) + pharmacy (350) = 1350", Number(dispenseRes.rows[0].grand_total) === 1350, JSON.stringify(dispenseRes.rows[0]));
+
+      const billItemsRes = await db.query(`select kind, line_total from bill_items where bill_id = '${sBillId}'::uuid`);
+      const testLineCount = billItemsRes.rows.filter((r) => r.kind === "test").length;
+      record("Addendum 27 scenario: exactly one bill_items 'test' row (the billed test), never one per prescribed test", testLineCount === 1, JSON.stringify(billItemsRes.rows));
+
+      const ledgerRes = await asRole(pharmacyUserId, () => db.query(`select * from get_visit_ledger_summary('${sVisitId}'::uuid, 'medicine')`));
+      record("Addendum 27 scenario: the 'medicine'-scope ledger due amount (350) includes the test, counted once", Number(ledgerRes.rows[0].total_due) === 350, JSON.stringify(ledgerRes.rows[0]));
+    }
   }
 
   // =======================================================================

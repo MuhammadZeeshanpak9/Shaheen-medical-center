@@ -89,6 +89,41 @@ async function makeDispensableVisitWithCustomLine(phone: string): Promise<Visit>
   return getRes.data;
 }
 
+// Addendum 27: a visit with prescribed tests and ZERO prescribed medicines —
+// dispensing must not be blocked by an empty medicines table, since the
+// "at least one billable line" guard only ever counted medicines/custom
+// lines, never tests.
+async function makeTestsOnlyVisit(phone: string): Promise<Visit> {
+  await signIn("reception", "reception123");
+  const visitRes = await mockAdapter.registerPatientAndVisit({
+    fullName: "Tests Only Patient",
+    phone,
+    doctorId: "u-doctor1",
+    consultationFee: 500,
+  });
+  if (!visitRes.ok) throw new Error("expected ok");
+  const visitId = visitRes.data.visit.id;
+
+  await signIn("doctor1", "doctor123");
+  await mockAdapter.startConsultation(visitId);
+  const finishRes = await mockAdapter.finishVisit(visitId, {
+    symptomIds: [],
+    diagnosisIds: [],
+    testIds: ["t-TEST001"], // CBC, priced 800
+    medicines: [],
+  });
+  if (!finishRes.ok) throw new Error(`finish failed: ${finishRes.message}`);
+
+  await signIn("reception", "reception123");
+  const finalizeRes = await mockAdapter.finalizeCharges(visitId, 0);
+  if (!finalizeRes.ok) throw new Error(`finalize failed: ${finalizeRes.message}`);
+
+  await signIn("pharmacy", "pharmacy123");
+  const getRes = await mockAdapter.getVisit(visitId);
+  if (!getRes.ok) throw new Error("expected ok");
+  return getRes.data;
+}
+
 beforeEach(() => {
   resetDemoData();
   document.cookie = "smc_mock_session=; path=/; max-age=0";
@@ -176,7 +211,7 @@ describe("DispenseForm (Addendum 23, Phase 2, Stage 5.1/5.4 — per-line price o
     // findByPlaceholderText waits for it instead of racing it.
     const priceInput = (await screen.findByPlaceholderText("2.5")) as HTMLInputElement;
     expect(priceInput.value).toBe("");
-    expect(screen.getByText("Medicine subtotal: 2.50")).toBeInTheDocument();
+    expect(screen.getByText("Medicines subtotal: 2.50")).toBeInTheDocument();
   });
 
   it("recalculates the line total live when the pharmacist overrides the price, and marks it as overridden", async () => {
@@ -187,7 +222,7 @@ describe("DispenseForm (Addendum 23, Phase 2, Stage 5.1/5.4 — per-line price o
     const priceInput = await screen.findByPlaceholderText("2.5");
     fireEvent.change(priceInput, { target: { value: "5" } });
 
-    await waitFor(() => expect(screen.getByText("Medicine subtotal: 5")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Medicines subtotal: 5")).toBeInTheDocument());
     expect(screen.getByText(/List: 2.50/)).toBeInTheDocument();
   });
 
@@ -263,6 +298,39 @@ describe("DispenseForm (Addendum 23, Phase 2, Stage 5.3 — non-inventory custom
 
     const header = container.querySelector(".mb-3.text-sm.text-navy\\/70");
     expect(header?.textContent).not.toMatch(/Rs|price/i);
+  });
+});
+
+describe("DispenseForm (Addendum 27 — a visit with prescribed tests and zero prescribed medicines)", () => {
+  it("confirm button is not blocked by the empty medicines table, and dispenseVisit is called with an empty medicine-lines array plus a populated testLines array", async () => {
+    const visit = await makeTestsOnlyVisit("0311-9100016");
+    render(<DispenseForm visit={visit} onDispensed={() => {}} />);
+    await screen.findByRole("heading", { name: "Dispense" });
+
+    expect(await screen.findByText("CBC")).toBeInTheDocument();
+
+    const confirmButton = screen.getByRole("button", { name: /Confirm & print receipt/i });
+    expect(confirmButton).not.toBeDisabled();
+    fireEvent.click(confirmButton);
+
+    let billId: string | null = null;
+    await waitFor(async () => {
+      const billRes = await mockAdapter.getBill(visit.id);
+      expect(billRes.ok).toBe(true);
+      if (billRes.ok && billRes.data) billId = billRes.data.id;
+      expect(billId).not.toBeNull();
+    });
+
+    const itemsRes = await mockAdapter.getBillItems(billId!);
+    if (!itemsRes.ok) throw new Error("expected ok");
+    expect(itemsRes.data.every((i) => i.medicineId === null)).toBe(true);
+    const testItem = itemsRes.data.find((i) => i.kind === "test");
+    expect(testItem).toBeDefined();
+    expect(testItem?.lineTotal).toBe(800);
+
+    const billRes = await mockAdapter.getBill(visit.id);
+    if (!billRes.ok || !billRes.data) throw new Error("expected bill");
+    expect(billRes.data.medicineTotal).toBe(800);
   });
 });
 

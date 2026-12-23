@@ -23,7 +23,10 @@ function toSelectedItems(ids: string[], source: Array<{ id: string; name: string
 export default function ConsultationForm({ visit, onFinished, onReopened }: { visit: Visit; onFinished: () => void; onReopened: () => void }) {
   const { data: symptoms } = useContractQuery(() => data.getSymptoms(), undefined);
   const { data: diagnoses } = useContractQuery(() => data.getDiagnoses(), undefined);
-  const { data: tests } = useContractQuery(() => data.getTests(), undefined);
+  // Addendum 27: tests are billed at pharmacy, never at reception — the
+  // doctor must never see a test's price, so this uses getTestsForOrdering()
+  // (no price_per_test in the network response) instead of getTests().
+  const { data: tests } = useContractQuery(() => data.getTestsForOrdering(), undefined);
   const { data: medicinesList } = useContractQuery(() => data.getMedicinesList({ pageSize: 1000 }), undefined);
 
   const [vitals, setVitals] = useState<Record<string, number>>(visit.vitals ?? {});

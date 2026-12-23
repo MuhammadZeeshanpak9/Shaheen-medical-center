@@ -341,7 +341,7 @@ function TestsPanel() {
           <li key={item.id} className={`flex items-center justify-between px-3 py-2 text-sm ${!item.isActive ? "opacity-50" : ""}`}>
             <span>
               {item.name} {!item.isActive && <span className="text-xs text-navy/40">(deactivated)</span>} —{" "}
-              {item.pricePerTest != null ? `price: ${item.pricePerTest}` : "no price set (reception enters manually)"}
+              {item.pricePerTest != null ? `price: ${item.pricePerTest}` : "no price set (pharmacy enters it at billing)"}
             </span>
             {item.isActive && renamingId === item.id && (
               <InlineRenamePrompt initialValue={item.name} onSubmit={(name) => handleRename(item, name)} onCancel={() => setRenamingId(null)} />

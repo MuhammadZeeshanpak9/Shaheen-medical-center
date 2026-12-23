@@ -207,16 +207,11 @@ export function buildDemoVisits(patients: Patient[], medicines: Medicine[]): { v
       customText: null,
       sortOrder: 0,
     },
-    {
-      id: "vc-demo-3",
-      visitId: pendingVisit.id,
-      lineType: "test",
-      description: "CBC",
-      amount: 800,
-      testId: "t-TEST001",
-      customText: null,
-      sortOrder: 1,
-    },
+    // Addendum 27: tests are billed at pharmacy, never at reception — no
+    // 'test' visit_charges seed line for pendingVisit (a non-finalized
+    // visit) any more. Its prescribed CBC test (t-TEST001, still in
+    // testIds above) now shows up only via ChargesSummary.prescribedTestNames,
+    // names-only, and gets billed when pharmacy dispenses this visit.
   ];
 
   return { visits: [finalizedVisit, pendingVisit], charges };

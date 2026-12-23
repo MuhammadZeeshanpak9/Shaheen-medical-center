@@ -254,6 +254,12 @@ export default function ChargesEditor({ visitId, onFinalized }: { visitId: strin
         <span>{runningTotal}</span>
       </div>
 
+      {charges.prescribedTestNames.length > 0 && (
+        <p className="mt-2 text-sm text-navy/60">
+          Tests ({charges.prescribedTestNames.join(", ")}) — billed at pharmacy, not shown here.
+        </p>
+      )}
+
       {!charges.finalized && !isReduction && (
         <div className="mt-3 text-sm">
           <p className="mb-1 text-right text-navy/70">{isRefinalize ? "Additional payment now:" : "Payment received:"}</p>

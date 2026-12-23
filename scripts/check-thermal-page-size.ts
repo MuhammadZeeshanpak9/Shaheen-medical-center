@@ -110,6 +110,7 @@ async function buildSeedData(): Promise<{ stateJson: string; ids: Record<string,
     medicineQueries: string[];
     discountPercent?: number;
     amountReceived?: number;
+    testIds?: string[];
   }): Promise<string> {
     await signIn("reception", "reception123");
     const reg = await mockAdapter.registerPatientAndVisit({ fullName: opts.patientName, phone: opts.phone, doctorId: "u-doctor1", consultationFee: 500 });
@@ -119,7 +120,7 @@ async function buildSeedData(): Promise<{ stateJson: string; ids: Record<string,
     await signIn("doctor1", "doctor123");
     const started = await mockAdapter.startConsultation(visitId);
     if (!started.ok) throw new Error(`startConsultation failed: ${started.message}`);
-    const finished = await mockAdapter.finishVisit(visitId, { symptomIds: [], diagnosisIds: [], testIds: [], medicines: [] });
+    const finished = await mockAdapter.finishVisit(visitId, { symptomIds: [], diagnosisIds: [], testIds: opts.testIds ?? [], medicines: [] });
     if (!finished.ok) throw new Error(`finishVisit failed: ${finished.message}`);
 
     await signIn("reception", "reception123");
@@ -133,7 +134,8 @@ async function buildSeedData(): Promise<{ stateJson: string; ids: Record<string,
       if (!search.ok || search.data.items.length === 0) throw new Error(`No medicine found for "${query}"`);
       addedLines.push({ medicineId: search.data.items[0].id, quantity: 1, isPack: false });
     }
-    const dispensed = await mockAdapter.dispenseVisit(visitId, [], addedLines, opts.discountPercent ?? 0, opts.amountReceived);
+    const testLines = (opts.testIds ?? []).map((testId) => ({ testId }));
+    const dispensed = await mockAdapter.dispenseVisit(visitId, [], addedLines, opts.discountPercent ?? 0, opts.amountReceived, testLines);
     if (!dispensed.ok) throw new Error(`dispenseVisit failed: ${dispensed.message}`);
     return visitId;
   }
@@ -161,6 +163,15 @@ async function buildSeedData(): Promise<{ stateJson: string; ids: Record<string,
     phone: "0311-9700004",
     medicineQueries: ["Panadol 500", "Brufen"],
     discountPercent: 10,
+  });
+  // Addendum 27: a bill with both medicines and prescribed tests billed at
+  // pharmacy, to prove the receipt's new Medicines/Tests split still fits
+  // one page.
+  ids.receiptMedicinesAndTests = await makeDispensedReceiptVisit({
+    patientName: "Thermal Check Medicines And Tests",
+    phone: "0311-9700005",
+    medicineQueries: ["Panadol 500", "Brufen"],
+    testIds: ["t-TEST001", "t-TEST002"],
   });
 
   await signIn("admin", "admin123");
@@ -293,6 +304,7 @@ async function main() {
     await measureAndAssert(page, `${BASE_URL}/portal/print/receipt/${ids.receiptTenItemsLongName}`, "receipt-10items-longname.pdf", "Receipt (10 items, 60-char name)");
     await measureAndAssert(page, `${BASE_URL}/portal/print/receipt/${ids.receiptPending}`, "receipt-pending.pdf", "Receipt (pending balance)");
     await measureAndAssert(page, `${BASE_URL}/portal/print/receipt/${ids.receiptDiscount}`, "receipt-discount.pdf", "Receipt (discount)");
+    await measureAndAssert(page, `${BASE_URL}/portal/print/receipt/${ids.receiptMedicinesAndTests}`, "receipt-medicines-and-tests.pdf", "Receipt (medicines + tests)");
 
     await measureAndAssert(page, `${BASE_URL}/portal/print/walkin-bill/${ids.walkinOneItem}?format=thermal`, "walkin-1item.pdf", "Walk-in (1 item)");
     await measureAndAssert(

@@ -19,6 +19,7 @@ import type {
   PatientHistoryVisit,
   DoctorSeenPatient,
   PharmacyPatientView,
+  PharmacyVisitTestLine,
   ReceivableBalance,
   ReceivableEntryRow,
   ReceivableListRow,
@@ -178,7 +179,18 @@ function chargesSummaryFor(visitId: string): ChargesSummary {
     .visitCharges.filter((c) => c.visitId === visitId)
     .sort((a, b) => a.sortOrder - b.sortOrder);
   const total = roundMoney(lines.reduce((sum, l) => sum + (l.amount ?? 0), 0));
-  return { visitId, lines, total, finalized: !!visit?.chargesFinalizedAt };
+  // Addendum 27: names only, no prices — dedup against any legacy 'test'
+  // visit_charges lines (a pre-Addendum-27 finalized visit) by testId, so a
+  // legacy visit never double-lists the same test.
+  const legacyTestIds = new Set(lines.filter((l) => l.lineType === "test" && l.testId).map((l) => l.testId!));
+  const testsState = getState().tests;
+  const prescribedTestNames = visit
+    ? visit.testIds
+        .filter((id) => !legacyTestIds.has(id))
+        .map((id) => testsState.find((t) => t.id === id)?.name)
+        .filter((n): n is string => !!n)
+    : [];
+  return { visitId, lines, total, finalized: !!visit?.chargesFinalizedAt, prescribedTestNames };
 }
 
 // -------------------------------------------------------------------
@@ -216,16 +228,17 @@ function pushReceivableEntry(entry: Omit<MockReceivableEntry, "id" | "createdAt"
  * Runs every time finishVisit runs (first Finish, or after a doctor reopen),
  * never once charges are finalized (Addendum 8, correction A):
  *  - consultation line: created once; existing amount is left untouched.
- *  - test lines: added for newly-ordered tests, removed for de-ordered tests,
- *    existing lines (and their edited amounts) are preserved.
  *  - "other" lines: never touched.
- * Idempotent — running it twice in a row with no test changes is a no-op.
+ * Addendum 27: tests are billed at pharmacy, never at reception — this sync
+ * no longer creates 'test' lines for ordered tests at all. It still removes
+ * any EXISTING 'test' line (stale data from before this migration, or from
+ * re-finishing a visit that has one) while charges are not yet finalized,
+ * mirroring the SQL migration's finish_visit replacement exactly.
+ * Idempotent — running it twice in a row is a no-op.
  */
 function syncChargesDraft(visit: StoredVisit): void {
   mutateState((draft) => {
     const existing = draft.visitCharges.filter((c) => c.visitId === visit.id);
-    const maxSortOrder = existing.length ? Math.max(...existing.map((c) => c.sortOrder)) : -1;
-    let nextSortOrder = maxSortOrder + 1;
 
     const hasConsultationLine = existing.some((c) => c.lineType === "consultation");
     if (!hasConsultationLine) {
@@ -241,32 +254,12 @@ function syncChargesDraft(visit: StoredVisit): void {
       });
     }
 
-    const testsState = getState().tests;
-    const orderedTestIds = new Set(visit.testIds);
-    const existingTestLines = existing.filter((c) => c.lineType === "test");
-
-    // Remove lines for tests no longer ordered.
-    const linesToRemove = existingTestLines.filter((line) => !line.testId || !orderedTestIds.has(line.testId));
-    for (const line of linesToRemove) {
+    // Remove any existing 'test' line — stale pre-Addendum-27 data, or a
+    // leftover from a prior finish of this same visit.
+    const testLines = existing.filter((c) => c.lineType === "test");
+    for (const line of testLines) {
       const idx = draft.visitCharges.findIndex((c) => c.id === line.id);
       if (idx !== -1) draft.visitCharges.splice(idx, 1);
-    }
-
-    // Add lines for newly-ordered tests that have no line yet.
-    const existingTestIds = new Set(existingTestLines.filter((l) => !linesToRemove.includes(l)).map((l) => l.testId));
-    for (const testId of visit.testIds) {
-      if (existingTestIds.has(testId)) continue;
-      const test = testsState.find((t) => t.id === testId);
-      draft.visitCharges.push({
-        id: mockId("vc"),
-        visitId: visit.id,
-        lineType: "test",
-        description: test?.name ?? "Test",
-        amount: test?.pricePerTest ?? undefined,
-        testId,
-        customText: null,
-        sortOrder: nextSortOrder++,
-      });
     }
     // "other" lines are never touched by this sync — nothing to do for them.
   });
@@ -1044,7 +1037,7 @@ export const mockAdapter: DataContract = {
     });
   },
 
-  async dispenseVisit(visitId, lines, addedLines = [], discountPercent = 0, amountReceived) {
+  async dispenseVisit(visitId, lines, addedLines = [], discountPercent = 0, amountReceived, testLines = []) {
     return withCallerMutation((caller) => {
       if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden();
       if (discountPercent === null || discountPercent === undefined || Number.isNaN(discountPercent)) {
@@ -1149,6 +1142,49 @@ export const mockAdapter: DataContract = {
         return fail("VALIDATION_ERROR", "At least one medicine must be dispensed when billable lines exist.");
       }
 
+      // Addendum 27: validate test lines — mirrors dispense_visit's SQL
+      // exactly (duplicate check, prescribed-only check, 10x override
+      // bound, skip-when-unpriced). Reads visit.testIds/tests the same way
+      // the SQL function reads visit_tests/tests from inside its own
+      // SECURITY DEFINER body — this mock adapter has no RLS to bypass, but
+      // keeps the same validation semantics for parity.
+      const testsState = getState().tests;
+      const seenTestIds = new Set<string>();
+      const billedTests: { testId: string; testName: string; listPrice: number | null; chargedPrice: number }[] = [];
+      const testsNotBilled: { testId: string; testName: string }[] = [];
+      const testOverrides: { testId: string; testName: string; listPrice: number | null; chargedPrice: number }[] = [];
+      for (const testLine of testLines) {
+        if (seenTestIds.has(testLine.testId)) {
+          return fail("VALIDATION_ERROR", `Duplicate test line for test ${testLine.testId}.`, { testId: testLine.testId });
+        }
+        seenTestIds.add(testLine.testId);
+        if (!visit.testIds.includes(testLine.testId)) {
+          return fail("VALIDATION_ERROR", `Test ${testLine.testId} is not prescribed for this visit.`, { testId: testLine.testId });
+        }
+        const test = testsState.find((t) => t.id === testLine.testId);
+        const testName = test?.name ?? "Unknown test";
+        const listPrice = test?.pricePerTest ?? null;
+        const hasOverride = testLine.unitPrice !== undefined && testLine.unitPrice !== null;
+        if (hasOverride) {
+          if (testLine.unitPrice! < 0 || Math.round(testLine.unitPrice! * 100) !== testLine.unitPrice! * 100) {
+            return fail("VALIDATION_ERROR", "Test unit price must be a non-negative number with at most 2 decimals.", { testId: testLine.testId });
+          }
+          if (listPrice !== null && listPrice > 0 && testLine.unitPrice! > listPrice * 10) {
+            return fail("VALIDATION_ERROR", `Unit price (${testLine.unitPrice}) cannot exceed 10x the list price (${listPrice}) for ${testName}.`, { testId: testLine.testId });
+          }
+        }
+        const effectivePrice = hasOverride ? testLine.unitPrice! : listPrice;
+        if (effectivePrice === null) {
+          testsNotBilled.push({ testId: testLine.testId, testName });
+          continue;
+        }
+        billedTests.push({ testId: testLine.testId, testName, listPrice, chargedPrice: effectivePrice });
+        if (hasOverride && effectivePrice !== listPrice) {
+          testOverrides.push({ testId: testLine.testId, testName, listPrice, chargedPrice: effectivePrice });
+        }
+      }
+      const testsTotal = sumTotals(billedTests.map((t) => t.chargedPrice));
+
       // Check stock sufficiency (ascending medicine id order, same as the real lock ordering would use).
       const medicineIdsSorted = Array.from(aggregated.keys()).sort();
       for (const medId of medicineIdsSorted) {
@@ -1199,6 +1235,7 @@ export const mockAdapter: DataContract = {
             source: entry.source,
             kind: "stock",
             lineName: medicine.name,
+            displayName: medicine.name,
           });
         }
         for (const custom of customLines) {
@@ -1216,6 +1253,27 @@ export const mockAdapter: DataContract = {
             source: "prescribed",
             kind: "service",
             lineName: custom.customText,
+            displayName: custom.customText,
+          });
+        }
+        // Addendum 27: one bill_items row per billed test (never for a
+        // skipped, unpriced one — those produce no row at all).
+        for (const test of billedTests) {
+          const total = roundMoney(test.chargedPrice);
+          lineTotals.push(total);
+          items.push({
+            id: mockId("billitem"),
+            billId: "",
+            medicineId: null,
+            medicineName: test.testName,
+            quantity: 1,
+            isPack: false,
+            pricePerUnit: test.chargedPrice,
+            lineTotal: total,
+            source: "prescribed",
+            kind: "test",
+            lineName: test.testName,
+            displayName: test.testName,
           });
         }
         const medicineSubtotal = sumTotals(lineTotals);
@@ -1281,6 +1339,10 @@ export const mockAdapter: DataContract = {
         medicineTotal: bill!.medicineTotal,
         amountReceived: received,
         pending: bill!.medicineTotal - received,
+        // Addendum 27.
+        testsBilledCount: billedTests.length,
+        testsTotal,
+        testsNotBilled,
       });
       const pharmacyAdded = createdBillItems.filter((i) => i.source === "pharmacy_added");
       if (pharmacyAdded.length > 0) {
@@ -1289,10 +1351,14 @@ export const mockAdapter: DataContract = {
           medicines: pharmacyAdded.map((i) => ({ medicineId: i.medicineId, medicineName: i.medicineName, quantity: i.quantity })),
         });
       }
-      if (appliedOverrides.length > 0) {
+      // Addendum 27: a charged test price that differs from list price
+      // appends to the SAME dispense_price_override audit action medicines
+      // already use, not a new action string.
+      const allOverrides = [...appliedOverrides, ...testOverrides];
+      if (allOverrides.length > 0) {
         addAudit(caller, "dispense_price_override", "visit", visitId, {
           billId: bill!.id,
-          overrides: appliedOverrides,
+          overrides: allOverrides,
         });
       }
       // WhatsApp follow-up reminders: BOTH measured from the same anchor,
@@ -1332,9 +1398,29 @@ export const mockAdapter: DataContract = {
   async getBillItems(billId) {
     return withCaller((caller) => {
       if (caller.role === "pharmacy" || caller.role === "receptionist" || caller.role === "admin") {
-        return ok(getState().billItems.filter((i) => i.billId === billId));
+        return ok(getState().billItems.filter((i) => i.billId === billId).map((i) => ({ ...i, displayName: i.lineName })));
       }
       return forbidden<BillItem[]>();
+    });
+  },
+
+  async getPharmacyVisitTests(visitId) {
+    return withCaller((caller) => {
+      if (caller.role !== "pharmacy" && caller.role !== "admin") return forbidden<PharmacyVisitTestLine[]>();
+      const visit = getState().visits.find((v) => v.id === visitId);
+      if (!visit || (visit.status !== "prescribed" && visit.status !== "dispensed")) {
+        return fail<PharmacyVisitTestLine[]>("NOT_FOUND", "Visit not found.");
+      }
+      const testsState = getState().tests;
+      const lines: PharmacyVisitTestLine[] = visit.testIds
+        .map((testId) => {
+          const test = testsState.find((t) => t.id === testId);
+          if (!test) return null;
+          return { testId: test.id, testName: test.name, listPrice: test.pricePerTest ?? null };
+        })
+        .filter((l): l is PharmacyVisitTestLine => l !== null)
+        .sort((a, b) => a.testName.localeCompare(b.testName));
+      return ok(lines);
     });
   },
 
@@ -1402,6 +1488,11 @@ export const mockAdapter: DataContract = {
   },
   async getTests() {
     return withCaller(() => ok([...getState().tests]));
+  },
+  async getTestsForOrdering() {
+    // Addendum 27: matches the real network-shape fix — pricePerTest is
+    // actually absent from the returned objects, not merely omitted by a type.
+    return withCaller(() => ok(getState().tests.map(({ id, code, name, isActive }) => ({ id, code, name, isActive }))));
   },
   async getMedicinesList(pagination) {
     return withCaller(() => ok(paginate(getState().medicines, pagination)));
@@ -1869,22 +1960,34 @@ export const mockAdapter: DataContract = {
         const bill = getState().bills.find((b) => b.visitId === visit.id);
         const receptionTotal = chargesSummaryFor(visit.id).total;
         const medicineTotal = bill?.medicineTotal ?? 0;
+        // Addendum 27: split medicineTotal by bill_items.kind, scoped to
+        // THIS visit's own bill only (never an unscoped read across every
+        // bill_items row, which would silently pull in a walk-in bill's own
+        // kind='test' rows).
+        const billItems = bill ? getState().billItems.filter((i) => i.billId === bill.id) : [];
+        const testsTotal = roundMoney(billItems.filter((i) => i.kind === "test").reduce((sum, i) => sum + i.lineTotal, 0));
+        const medicinesTotal = roundMoney(medicineTotal - testsTotal);
         const { key, label } = salesPeriodFor(new Date(visit.dispensedAt!), groupBy);
-        const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 };
+        const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, medicinesTotal: 0, testsTotal: 0, grandTotal: 0, walkinTotal: 0 };
         row.visitCount += 1;
         row.receptionTotal = roundMoney(row.receptionTotal + receptionTotal);
         row.medicineTotal = roundMoney(row.medicineTotal + medicineTotal);
+        row.medicinesTotal = roundMoney(row.medicinesTotal + medicinesTotal);
+        row.testsTotal = roundMoney(row.testsTotal + testsTotal);
         row.grandTotal = roundMoney(row.receptionTotal + row.medicineTotal);
         buckets.set(key, row);
       }
 
       // Walk-in revenue is bucketed and totalled SEPARATELY from visit revenue
       // (Addendum 11) — it is never folded into grandTotal above, which stays
-      // visit-only in meaning. Only active (non-voided) bills count.
+      // visit-only in meaning. Only active (non-voided) bills count. A
+      // walk-in bill's own kind='test' bill_items rows stay inside this
+      // separate walkinTotal bucket — never merged into testsTotal above
+      // (Addendum 27).
       const walkinBills = getState().walkinBills.filter((b) => b.status === "active" && b.createdAt >= fromDate && b.createdAt <= toDate);
       for (const wb of walkinBills) {
         const { key, label } = salesPeriodFor(new Date(wb.createdAt), groupBy);
-        const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 };
+        const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, medicinesTotal: 0, testsTotal: 0, grandTotal: 0, walkinTotal: 0 };
         row.walkinTotal = roundMoney(row.walkinTotal + wb.grandTotal);
         buckets.set(key, row);
       }
@@ -1895,10 +1998,12 @@ export const mockAdapter: DataContract = {
           visitCount: acc.visitCount + r.visitCount,
           receptionTotal: roundMoney(acc.receptionTotal + r.receptionTotal),
           medicineTotal: roundMoney(acc.medicineTotal + r.medicineTotal),
+          medicinesTotal: roundMoney(acc.medicinesTotal + r.medicinesTotal),
+          testsTotal: roundMoney(acc.testsTotal + r.testsTotal),
           grandTotal: roundMoney(acc.grandTotal + r.grandTotal),
           walkinTotal: roundMoney(acc.walkinTotal + r.walkinTotal),
         }),
-        { visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 },
+        { visitCount: 0, receptionTotal: 0, medicineTotal: 0, medicinesTotal: 0, testsTotal: 0, grandTotal: 0, walkinTotal: 0 },
       );
 
       return ok({ groupBy, rows, totals });

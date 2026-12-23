@@ -15,7 +15,12 @@ export const TABLE_ALLOWLIST: Record<string, Role[]> = {
   pharmacy_visit_view: ["pharmacy", "admin"],
   visit_symptoms: ["receptionist", "admin", "doctor", "pharmacy"], // readable by whoever can read the parent visit
   visit_diagnoses: ["receptionist", "admin", "doctor", "pharmacy"],
-  visit_tests: ["receptionist", "admin", "doctor", "pharmacy"],
+  // Addendum 27 correction: pharmacy has NO base-table SELECT on visit_tests
+  // — migration 0017 dropped visits_select_pharmacy_scoped, and visit_tests
+  // was never given its own pharmacy-scoped policy the way visit_medicines
+  // was. Pharmacy reads a visit's prescribed tests only through the new
+  // pharmacy_visit_tests RPC (see RPC_ALLOWLIST below), never this table.
+  visit_tests: ["receptionist", "admin", "doctor"],
   visit_medicines: ["receptionist", "admin", "doctor", "pharmacy"],
   visit_charges: ["receptionist", "admin", "doctor"], // pharmacy has NO select grant on visit_charges
   bills: ["receptionist", "admin", "pharmacy"], // narrowed by bill_type inside real RLS; the fake treats role-eligibility only
@@ -95,4 +100,8 @@ export const RPC_ALLOWLIST: Record<string, Role[]> = {
   // p_actor, p_action, p_limit) — admin-only, same role set as audit_log
   // itself.
   list_audit_log_readable: ["admin"],
+  // Addendum 27: a brand-new, deliberately narrow read path — pharmacy has
+  // no other way to read visit_tests at all (see the TABLE_ALLOWLIST
+  // correction above). Self-contained SECURITY DEFINER, own role+scope check.
+  pharmacy_visit_tests: ["pharmacy", "admin"],
 };

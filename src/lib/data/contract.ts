@@ -76,8 +76,21 @@ export interface ListItem {
   code: string;
   name: string;
   isActive: boolean;
-  /** Only meaningful for listType "test". Null means reception must enter the amount manually when charges are drafted. */
+  /** Only meaningful for listType "test". Null means pharmacy must enter the amount when dispensing (Addendum 27 — tests are billed at pharmacy, not reception). */
   pricePerTest?: number | null;
+}
+
+/**
+ * Addendum 27: a visit's prescribed tests as pharmacy may read them —
+ * NEVER a direct visit_tests/visits table read (pharmacy has no base-table
+ * SELECT access to either; see pharmacy_visit_tests's own migration
+ * comment). testId doubles as this row's identity since visit_tests has a
+ * composite primary key (visit_id, test_id), no own id column.
+ */
+export interface PharmacyVisitTestLine {
+  testId: string;
+  testName: string;
+  listPrice: number | null;
 }
 
 export interface Medicine {
@@ -195,6 +208,14 @@ export interface ChargesSummary {
   /** Set once finalized (Addendum 17, A2a). Receipts show Total/Received/Pending only when pending > 0. */
   amountReceived?: number;
   pending?: number;
+  /**
+   * Addendum 27: names only, no prices — this visit's prescribed tests,
+   * billed at pharmacy, never at reception. Deduplicated against any
+   * legacy `lines` test entries (a pre-Addendum-27 finalized visit that
+   * still has its own 'test' visit_charges rows) by testId, so a legacy
+   * visit never double-lists the same test.
+   */
+  prescribedTestNames: string[];
 }
 
 /** Visit shape returned to a pharmacy-role caller — strips money, vitals, and receipt fields (Addendum 8/9). */
@@ -249,7 +270,16 @@ export interface SalesReportRow {
   periodLabel: string;
   visitCount: number;
   receptionTotal: number;
+  /** medicinesTotal + testsTotal — kept for backward compat; bills.medicine_total folds tests in too (Addendum 27). */
   medicineTotal: number;
+  /**
+   * Addendum 27: medicineTotal split by bill_items.kind, scoped strictly to
+   * bill_type='visit' bills — NEVER includes a walk-in bill's own kind='test'
+   * rows (those stay in walkinTotal below, completely separate). medicinesTotal
+   * + testsTotal === medicineTotal for every row.
+   */
+  medicinesTotal: number;
+  testsTotal: number;
   grandTotal: number;
   /** Walk-in bill revenue in this period — ALWAYS reported as a separate line from visit revenue (Addendum 11), never folded into grandTotal above. Active (non-voided) bills only. */
   walkinTotal: number;
@@ -258,7 +288,7 @@ export interface SalesReportRow {
 export interface SalesReport {
   groupBy: SalesReportGroupBy;
   rows: SalesReportRow[];
-  totals: { visitCount: number; receptionTotal: number; medicineTotal: number; grandTotal: number; walkinTotal: number };
+  totals: { visitCount: number; receptionTotal: number; medicineTotal: number; medicinesTotal: number; testsTotal: number; grandTotal: number; walkinTotal: number };
 }
 
 /**
@@ -270,8 +300,9 @@ export interface SalesReport {
 export interface BillItem {
   id: string;
   billId: string;
-  /** Null for a Stage-5/'service' line (a non-inventory custom-text prescribed medicine) — see `kind`. */
+  /** Null for a Stage-5/'service' line or an Addendum-27 'test' line — see `kind`. */
   medicineId: string | null;
+  /** @deprecated Kept for backward compatibility — only correct for 'stock' rows. Use `displayName` instead, which is correct for every kind. */
   medicineName: string;
   quantity: number;
   isPack: boolean;
@@ -282,12 +313,16 @@ export interface BillItem {
    * Addendum 23, Phase 2, Stage 5.3: 'stock' is a real-medicine line (same as
    * every bill_items row before this addendum); 'service' is a non-inventory
    * custom-text prescribed medicine, billed by quantity + a required
-   * line-level price, with no stock movement. Defaults to 'stock' for any
-   * row that predates this field (every pre-Stage-5 bill_items row).
+   * line-level price, with no stock movement. Addendum 27 adds 'test': a
+   * doctor-prescribed test billed at pharmacy, quantity always 1, no stock
+   * movement. Defaults to 'stock' for any row that predates this field
+   * (every pre-Stage-5 bill_items row).
    */
-  kind: "stock" | "service";
-  /** Snapshot of the medicine/custom-text name at bill time — set for every row; redundant with medicineName for 'stock' rows, the only name available for 'service' rows. */
+  kind: "stock" | "service" | "test";
+  /** Snapshot of the medicine/custom-text/test name at bill time — set for every row; redundant with medicineName for 'stock' rows, the only name available for 'service'/'test' rows. */
   lineName: string;
+  /** Correct display name for every kind — always equal to lineName. Prefer this over medicineName, which is wrong for 'service'/'test' rows despite happening to also hold the right value today. */
+  displayName: string;
 }
 
 export interface AppSettings {
@@ -610,6 +645,14 @@ export interface DataContract {
    * `price` for such a line leaves it excluded from the bill, unchanged from
    * today's behavior. `addedLines` entries may also carry `unitPrice`, same
    * rules, since a pharmacy-added medicine is always a real inventory item.
+   *
+   * Addendum 27: `testLines` bills this visit's doctor-prescribed tests on
+   * the SAME bill as medicines. Each entry is `{ testId, unitPrice? }` —
+   * `unitPrice` omitted uses the test's own list price; if neither a list
+   * price nor an override exists, that test is silently skipped (not
+   * billed, no error) and recorded in the `visit_dispensed` audit row's
+   * `testsNotBilled`. A `testId` not prescribed for this visit, or
+   * duplicated, is rejected.
    */
   dispenseVisit(
     visitId: string,
@@ -617,8 +660,17 @@ export interface DataContract {
     addedLines?: Array<{ medicineId: string; quantity: number; isPack: boolean; unitPrice?: number }>,
     discountPercent?: number,
     amountReceived?: number,
+    testLines?: Array<{ testId: string; unitPrice?: number }>,
   ): Promise<Result<{ visit: Visit; bill: Bill; billItems: BillItem[] }>>;
   getBillItems(billId: string): Promise<Result<BillItem[]>>;
+  /**
+   * Addendum 27: this visit's doctor-prescribed tests, for pharmacy to
+   * price and bill at dispense time. Pharmacy-role callers must never fall
+   * back to a direct `visit_tests`/`visits` read — pharmacy has no
+   * base-table SELECT access to either (see `pharmacy_visit_tests`'s own
+   * migration comment); the Supabase adapter must call the RPC only.
+   */
+  getPharmacyVisitTests(visitId: string): Promise<Result<PharmacyVisitTestLine[]>>;
   searchMedicines(query: string, pagination?: PaginationParams): Promise<Result<Paginated<Medicine>>>;
   stockIn(medicineId: string, quantity: number, isPack: boolean, pricePerUnit: number): Promise<Result<Medicine>>;
   adjustStock(medicineId: string, deltaBaseUnits: number, reason: string): Promise<Result<Medicine>>;
@@ -627,6 +679,17 @@ export interface DataContract {
   getSymptoms(): Promise<Result<ListItem[]>>;
   getDiagnoses(): Promise<Result<ListItem[]>>;
   getTests(): Promise<Result<ListItem[]>>;
+  /**
+   * Addendum 27: for callers that only need to let someone pick/view which
+   * tests exist — never the price. The Supabase implementation selects
+   * explicit columns excluding `price_per_test`, so the network response
+   * itself never carries the price (not just a type-level omission). Use
+   * this instead of `getTests()` in the doctor's ConsultationForm,
+   * reception's VisitDetailsPanel, and the prescription print page — every
+   * other caller (admin Lists, the walk-in bill form) genuinely needs the
+   * price and must stay on `getTests()`.
+   */
+  getTestsForOrdering(): Promise<Result<ListItem[]>>;
   getMedicinesList(pagination?: PaginationParams): Promise<Result<Paginated<Medicine>>>;
   createMedicine(input: { name: string; company?: string; unitsPerPack: number; pricePerUnit: number }): Promise<Result<Medicine>>;
   addListItem(listType: "symptom" | "diagnosis" | "test" | "medicine", name: string, pricePerTest?: number | null): Promise<Result<ListItem>>;

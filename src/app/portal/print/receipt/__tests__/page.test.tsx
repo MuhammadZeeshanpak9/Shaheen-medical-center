@@ -101,14 +101,16 @@ describe("Pharmacy thermal receipt page (Addendum 22, item 4 — restricted to p
     expect(document.body.textContent).not.toMatch(/\bAge\b/i);
   });
 
-  it("pharmacy's pending block (if shown) is labelled 'Medicine pending at billing', not just 'Pending'", async () => {
+  it("Addendum 27: pharmacy's pending block (if shown) is labelled 'Pending at billing'/'Received', not 'Medicine pending at billing' (the ledger total now includes tests, not medicines alone)", async () => {
     currentVisitId = await makeDispensedVisitWithPendingMedicine("0311-9600003");
     await signIn("pharmacy", "pharmacy123");
 
     const ReceiptPrintPage = (await import("@/app/portal/print/receipt/[visitId]/page")).default;
     render(<ReceiptPrintPage />);
 
-    await screen.findByText(/Medicine pending at billing/i);
-    expect(screen.getByText(/Medicine received/i)).toBeInTheDocument();
+    await screen.findByText(/^Pending at billing$/i);
+    expect(screen.getByText(/^Received$/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Medicine pending at billing/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Medicine received/i)).not.toBeInTheDocument();
   });
 });

@@ -188,6 +188,38 @@ describe("RLS-faithful guard (Addendum 23, Stage 0b)", () => {
       const rpcCalls = recorded.filter((r) => r.kind === "rpc").map((r) => r.name);
       expect(rpcCalls).toContain("dispense_visit");
     });
+
+    // Addendum 27: the brand-new, deliberately narrow read path. Pharmacy has
+    // no other way to read a visit's prescribed tests — getPharmacyVisitTests
+    // must call pharmacy_visit_tests ONLY, never a direct visit_tests/visits
+    // read (which TABLE_ALLOWLIST now correctly denies pharmacy, per the
+    // Context correction: migration 0017 dropped pharmacy's only base-table
+    // SELECT on visits, and visit_tests was never given its own
+    // pharmacy-scoped policy).
+    it("getPharmacyVisitTests calls the pharmacy_visit_tests RPC, never a direct visit_tests/visits read", async () => {
+      asRole("pharmacy");
+      fixtures = { rowsFor: () => [], rpcResultFor: (name) => (name === "pharmacy_visit_tests" ? [{ test_id: "t-1", test_name: "CBC", list_price: 300 }] : null) };
+      const adapter = await freshAdapter();
+      const res = await adapter.getPharmacyVisitTests("v-1");
+      expect(res.ok).toBe(true);
+      const rpcCalls = recorded.filter((r) => r.kind === "rpc").map((r) => r.name);
+      const tables = recorded.filter((r) => r.kind === "table").map((r) => r.name);
+      expect(rpcCalls).toContain("pharmacy_visit_tests");
+      expect(tables).not.toContain("visit_tests");
+      expect(tables).not.toContain("visits");
+    });
+
+    // The trap the RPC-only rule exists to guard against: a pharmacy caller
+    // attempting a direct visit_tests/visits base-table read is denied by
+    // this fake (mirroring real RLS, which would silently return ZERO rows,
+    // not throw — see migration 0037's own Context note for why that silent-
+    // empty failure mode is worse than an explicit FORBIDDEN).
+    it("a pharmacy caller's direct visit_tests/visits read is denied (the trap pharmacy_visit_tests exists to avoid)", async () => {
+      asRole("pharmacy");
+      const { createRlsFakeClient } = await import("./rls-fake-client");
+      const client = createRlsFakeClient("pharmacy", "u-test", recorded, emptyFixtures);
+      expect(() => client.from("visit_tests")).toThrow(/permission denied/);
+    });
   });
 
   describe("admin", () => {

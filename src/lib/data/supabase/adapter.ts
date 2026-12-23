@@ -16,6 +16,7 @@ import type {
   PatientHistoryVisit,
   DoctorSeenPatient,
   PharmacyPatientView,
+  PharmacyVisitTestLine,
   ReceivableBalance,
   ReceivableEntryRow,
   ReceivableListRow,
@@ -138,10 +139,18 @@ async function mapVisit(row: Record<string, unknown>, callerRole?: UserProfile["
   const isPharmacy = callerRole === "pharmacy";
   const patientTable = isPharmacy ? "pharmacy_patient_view" : "patients";
   const patientSelect = isPharmacy ? "full_name, patient_code, phone" : "full_name, patient_code";
+  // Addendum 27: pharmacy has no base-table SELECT on `visit_tests` either
+  // (migration 0017 dropped pharmacy's only policy on `visits`, and
+  // `visit_tests` never got its own pharmacy-scoped policy). Querying it
+  // directly for pharmacy would RLS-filter to zero rows silently. Pharmacy
+  // must read prescribed tests via the `pharmacy_visit_tests` RPC instead
+  // (see getPharmacyVisitTests) — `testIds` is left empty here for pharmacy.
   const [symptomsRes, diagnosesRes, testsRes, medicinesRes, patientRes] = await Promise.all([
     supabase.from("visit_symptoms").select("symptom_id").eq("visit_id", visitId),
     supabase.from("visit_diagnoses").select("diagnosis_id").eq("visit_id", visitId),
-    supabase.from("visit_tests").select("test_id").eq("visit_id", visitId),
+    isPharmacy
+      ? Promise.resolve({ data: [] as Array<{ test_id: string }> })
+      : supabase.from("visit_tests").select("test_id").eq("visit_id", visitId),
     supabase.from("visit_medicines").select("*, medicines(name)").eq("visit_id", visitId),
     supabase.from(patientTable).select(patientSelect).eq("id", patientId).maybeSingle(),
   ]);
@@ -314,11 +323,23 @@ async function chargesSummaryFor(visitId: string): Promise<Result<ChargesSummary
   if (error) return mapPostgresError(error);
   const { data: visitRow } = await supabase.from("visits").select("charges_finalized_at").eq("id", visitId).maybeSingle();
   const mapped = (lines ?? []).map(mapChargeLine);
+  // Addendum 27: names only, no prices — reception can already read
+  // visit_tests/tests through its existing visit access (no RLS change
+  // needed for this read, unlike pharmacy's). Dedup against any legacy
+  // 'test' visit_charges lines by testId, so a pre-Addendum-27 finalized
+  // visit never double-lists the same test.
+  const { data: visitTestRows } = await supabase.from("visit_tests").select("test_id, tests(name)").eq("visit_id", visitId);
+  const legacyTestIds = new Set(mapped.filter((l) => l.lineType === "test" && l.testId).map((l) => l.testId!));
+  const prescribedTestNames = (visitTestRows ?? [])
+    .filter((row) => !legacyTestIds.has(row.test_id as string))
+    .map((row) => (row.tests as unknown as { name: string } | null)?.name)
+    .filter((n): n is string => !!n);
   return ok({
     visitId,
     lines: mapped,
     total: Math.round(mapped.reduce((sum, l) => sum + (l.amount ?? 0), 0) * 100) / 100,
     finalized: !!visitRow?.charges_finalized_at,
+    prescribedTestNames,
   });
 }
 
@@ -627,7 +648,7 @@ export const supabaseAdapter: DataContract = {
     return ok(await Promise.all((data ?? []).map((row) => mapVisit(row, "pharmacy"))));
   },
 
-  async dispenseVisit(visitId, lines, addedLines = [], discountPercent = 0, amountReceived) {
+  async dispenseVisit(visitId, lines, addedLines = [], discountPercent = 0, amountReceived, testLines = []) {
     const { data, error } = await supabase.rpc("dispense_visit", {
       p_visit_id: visitId,
       p_lines: lines.map((l) => ({
@@ -645,6 +666,10 @@ export const supabaseAdapter: DataContract = {
       })),
       p_discount_percent: discountPercent,
       p_amount_received: amountReceived ?? null,
+      p_test_lines: testLines.map((l) => ({
+        testId: l.testId,
+        ...(l.unitPrice !== undefined ? { unitPrice: l.unitPrice } : {}),
+      })),
     });
     if (error) return mapPostgresError(error);
     const row = Array.isArray(data) ? data[0] : data;
@@ -725,12 +750,12 @@ export const supabaseAdapter: DataContract = {
         id: row.id as string,
         billId: row.bill_id as string,
         medicineId: (row.medicine_id as string | null) ?? null,
-        // Addendum 23, Phase 2, Stage 5.3: `line_name` is the only name a
-        // 'service' (non-inventory custom-text) row has — medicine_id/the
-        // medicines join are both null for it. `(row.medicines as unknown as
-        // { name: string } | null)?.name` was never populated by this
-        // plain `select("*")` to begin with (no explicit embed syntax) —
-        // line_name is a real column and the reliable source either way.
+        // Addendum 23, Phase 2, Stage 5.3 / Addendum 27: `line_name` is the
+        // only name a 'service' or 'test' row has — medicine_id/the
+        // medicines join are both null for either. `(row.medicines as
+        // unknown as { name: string } | null)?.name` was never populated by
+        // this plain `select("*")` to begin with (no explicit embed syntax)
+        // — line_name is a real column and the reliable source either way.
         medicineName: (row.line_name as string) ?? "",
         quantity: Number(row.quantity_base_units),
         isPack: false,
@@ -739,7 +764,24 @@ export const supabaseAdapter: DataContract = {
         source: (row.source as BillItem["source"]) ?? "prescribed",
         kind: (row.kind as BillItem["kind"]) ?? "stock",
         lineName: (row.line_name as string) ?? "",
+        displayName: (row.line_name as string) ?? "",
       })),
+    );
+  },
+
+  async getPharmacyVisitTests(visitId) {
+    // Addendum 27: RPC only — pharmacy has no base-table SELECT on
+    // visit_tests/visits at all (see pharmacy_visit_tests's own migration
+    // comment). A direct .from("visit_tests") read here would silently
+    // return zero rows, not an error — never do that.
+    const { data, error } = await supabase.rpc("pharmacy_visit_tests", { p_visit_id: visitId });
+    if (error) return mapPostgresError(error);
+    return ok(
+      (data ?? []).map((row: { test_id: string; test_name: string; list_price: number | null }) => ({
+        testId: row.test_id,
+        testName: row.test_name,
+        listPrice: row.list_price === null ? null : Number(row.list_price),
+      })) as PharmacyVisitTestLine[],
     );
   },
 
@@ -788,6 +830,14 @@ export const supabaseAdapter: DataContract = {
     const { data, error } = await supabase.from("tests").select("*").order("code");
     if (error) return mapPostgresError(error);
     return ok((data ?? []).map(mapListItem));
+  },
+  async getTestsForOrdering() {
+    // Addendum 27: explicit columns only — price_per_test is never
+    // requested, so it never appears in the network response for the
+    // doctor/reception callers that use this instead of getTests().
+    const { data, error } = await supabase.from("tests").select("id, code, name, is_active").order("code");
+    if (error) return mapPostgresError(error);
+    return ok((data ?? []).map((row) => ({ id: row.id as string, code: row.code as string, name: row.name as string, isActive: row.is_active as boolean })));
   },
   async getMedicinesList(pagination) {
     const { from, to, page, pageSize } = paginationRange(pagination);
@@ -1130,15 +1180,30 @@ export const supabaseAdapter: DataContract = {
     if (walkinRes.error) return mapPostgresError(walkinRes.error);
 
     if (visitIds.length === 0 && (walkinRes.data ?? []).length === 0) {
-      return ok({ groupBy, rows: [], totals: { visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 } });
+      return ok({ groupBy, rows: [], totals: { visitCount: 0, receptionTotal: 0, medicineTotal: 0, medicinesTotal: 0, testsTotal: 0, grandTotal: 0, walkinTotal: 0 } });
     }
 
     const [chargesRes, billsRes] = await Promise.all([
       supabase.from("visit_charges").select("visit_id, amount").in("visit_id", visitIds.length > 0 ? visitIds : [""]),
-      supabase.from("bills").select("visit_id, medicine_total").eq("bill_type", "visit").in("visit_id", visitIds.length > 0 ? visitIds : [""]),
+      supabase.from("bills").select("id, visit_id, medicine_total").eq("bill_type", "visit").in("visit_id", visitIds.length > 0 ? visitIds : [""]),
     ]);
     if (chargesRes.error) return mapPostgresError(chargesRes.error);
     if (billsRes.error) return mapPostgresError(billsRes.error);
+
+    // Addendum 27: split medicine_total by bill_items.kind, scoped STRICTLY
+    // to these visit bills' own ids (never an unscoped bill_items read
+    // across every bill, which would silently pull a walk-in bill's own
+    // kind='test' rows into this visit-bills testsTotal figure).
+    const visitBillIds = (billsRes.data ?? []).map((b) => b.id as string);
+    const billItemsRes =
+      visitBillIds.length > 0 ? await supabase.from("bill_items").select("bill_id, kind, line_total").in("bill_id", visitBillIds) : { data: [], error: null };
+    if (billItemsRes.error) return mapPostgresError(billItemsRes.error);
+    const testsTotalByBillId = new Map<string, number>();
+    for (const row of billItemsRes.data ?? []) {
+      if (row.kind !== "test") continue;
+      const billId = row.bill_id as string;
+      testsTotalByBillId.set(billId, (testsTotalByBillId.get(billId) ?? 0) + Number(row.line_total ?? 0));
+    }
 
     const receptionByVisit = new Map<string, number>();
     for (const row of chargesRes.data ?? []) {
@@ -1146,8 +1211,11 @@ export const supabaseAdapter: DataContract = {
       receptionByVisit.set(visitId, (receptionByVisit.get(visitId) ?? 0) + Number(row.amount ?? 0));
     }
     const medicineByVisit = new Map<string, number>();
+    const testsByVisit = new Map<string, number>();
     for (const row of billsRes.data ?? []) {
-      medicineByVisit.set(row.visit_id as string, Number(row.medicine_total ?? 0));
+      const visitId = row.visit_id as string;
+      medicineByVisit.set(visitId, Number(row.medicine_total ?? 0));
+      testsByVisit.set(visitId, testsTotalByBillId.get(row.id as string) ?? 0);
     }
 
     const buckets = new Map<string, SalesReportRow>();
@@ -1156,10 +1224,14 @@ export const supabaseAdapter: DataContract = {
       const { key, label } = salesPeriodFor(dispensedAt, groupBy);
       const receptionTotal = receptionByVisit.get(v.id as string) ?? 0;
       const medicineTotal = medicineByVisit.get(v.id as string) ?? 0;
-      const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 };
+      const testsTotal = testsByVisit.get(v.id as string) ?? 0;
+      const medicinesTotal = medicineTotal - testsTotal;
+      const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, medicinesTotal: 0, testsTotal: 0, grandTotal: 0, walkinTotal: 0 };
       row.visitCount += 1;
       row.receptionTotal += receptionTotal;
       row.medicineTotal += medicineTotal;
+      row.medicinesTotal += medicinesTotal;
+      row.testsTotal += testsTotal;
       row.grandTotal = row.receptionTotal + row.medicineTotal;
       buckets.set(key, row);
     }
@@ -1168,7 +1240,7 @@ export const supabaseAdapter: DataContract = {
     // (Addendum 11) — never folded into grandTotal above, which stays visit-only.
     for (const wb of walkinRes.data ?? []) {
       const { key, label } = salesPeriodFor(new Date(wb.created_at as string), groupBy);
-      const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 };
+      const row = buckets.get(key) ?? { periodStart: key, periodLabel: label, visitCount: 0, receptionTotal: 0, medicineTotal: 0, medicinesTotal: 0, testsTotal: 0, grandTotal: 0, walkinTotal: 0 };
       row.walkinTotal += Number(wb.grand_total ?? 0);
       buckets.set(key, row);
     }
@@ -1179,10 +1251,12 @@ export const supabaseAdapter: DataContract = {
         visitCount: acc.visitCount + r.visitCount,
         receptionTotal: acc.receptionTotal + r.receptionTotal,
         medicineTotal: acc.medicineTotal + r.medicineTotal,
+        medicinesTotal: acc.medicinesTotal + r.medicinesTotal,
+        testsTotal: acc.testsTotal + r.testsTotal,
         grandTotal: acc.grandTotal + r.grandTotal,
         walkinTotal: acc.walkinTotal + r.walkinTotal,
       }),
-      { visitCount: 0, receptionTotal: 0, medicineTotal: 0, grandTotal: 0, walkinTotal: 0 },
+      { visitCount: 0, receptionTotal: 0, medicineTotal: 0, medicinesTotal: 0, testsTotal: 0, grandTotal: 0, walkinTotal: 0 },
     );
 
     return ok({ groupBy, rows, totals });

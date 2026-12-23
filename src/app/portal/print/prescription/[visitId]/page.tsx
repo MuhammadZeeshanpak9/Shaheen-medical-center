@@ -17,10 +17,12 @@ export default function PrescriptionPrintPage() {
     if (!visitRes.ok) return visitRes as Result<never>;
     const patientRes = await data.getPatient(visitRes.data.patientId);
     if (!patientRes.ok) return patientRes as Result<never>;
+    // Addendum 27: this printout never shows a test's price — getTestsForOrdering()
+    // never requests price_per_test, unlike getTests().
     const [symptomsRes, diagnosesRes, testsRes, doctorsRes] = await Promise.all([
       data.getSymptoms(),
       data.getDiagnoses(),
-      data.getTests(),
+      data.getTestsForOrdering(),
       data.getActiveDoctors(),
     ]);
     return {

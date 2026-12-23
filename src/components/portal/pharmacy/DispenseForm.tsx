@@ -36,10 +36,23 @@ interface AddedLineState {
   unitPriceOverride: string;
 }
 
+// Addendum 27: a prescribed test's price input, prefilled from the list
+// price (or empty if none). A test is billed iff this holds a valid
+// positive number when the form is submitted — no separate include toggle,
+// matching the custom-medicine-line convention.
+interface TestLineState {
+  testId: string;
+  testName: string;
+  listPrice: number | null;
+  priceInput: string;
+}
+
 export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onDispensed: (billId: string) => void }) {
   const { data: medicinesList } = useContractQuery(() => data.getMedicinesList({ pageSize: 1000 }), undefined);
   const { data: settings } = useContractQuery(() => data.getSettings(), undefined);
   const maxDiscountPercent = settings?.maxDiscountPercent ?? 100;
+  const fetchVisitTests = useCallback(() => data.getPharmacyVisitTests(visit.id), [visit.id]);
+  const { data: visitTests } = useContractQuery(fetchVisitTests, undefined);
 
   const [lines, setLines] = useState<LineState[]>(
     visit.medicines.map((m) => ({
@@ -61,6 +74,26 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const [balanceRefreshToken, setBalanceRefreshToken] = useState(0);
+
+  // Addendum 27: seeded once per visit, from the prescribed tests. Price
+  // input prefilled with the list price, or left empty when there is none.
+  const [testLines, setTestLines] = useState<TestLineState[]>([]);
+  const testLinesSeededRef = useRef(false);
+  if (visitTests && !testLinesSeededRef.current) {
+    testLinesSeededRef.current = true;
+    setTestLines(
+      visitTests.map((t) => ({
+        testId: t.testId,
+        testName: t.testName,
+        listPrice: t.listPrice,
+        priceInput: t.listPrice != null ? String(t.listPrice) : "",
+      })),
+    );
+  }
+
+  function updateTestLinePrice(testId: string, priceInput: string) {
+    setTestLines((prev) => prev.map((t) => (t.testId === testId ? { ...t, priceInput } : t)));
+  }
 
   const fetchVisitMedicineBalance = useCallback(() => data.getVisitMedicineBalance(visit.id), [visit.id]);
 
@@ -106,8 +139,8 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
     return n;
   }
 
-  const { lineTotals, addedLineTotals, medicineTotal } = useMemo(() => {
-    if (!medicinesList) return { lineTotals: [] as number[], addedLineTotals: [] as number[], medicineTotal: 0 };
+  const { lineTotals, addedLineTotals, medicinesSubtotal } = useMemo(() => {
+    if (!medicinesList) return { lineTotals: [] as number[], addedLineTotals: [] as number[], medicinesSubtotal: 0 };
     const totals = lines.map((l) => {
       if (!l.include) return 0;
       if (!l.medicineId) {
@@ -125,8 +158,25 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
       const baseUnits = packToBaseUnits(l.quantity, med.unitsPerPack, l.isPack);
       return lineTotal(baseUnits, effectivePrice(med.pricePerUnit, l.unitPriceOverride));
     });
-    return { lineTotals: totals, addedLineTotals: addedTotals, medicineTotal: sumTotals([...totals, ...addedTotals]) };
+    return { lineTotals: totals, addedLineTotals: addedTotals, medicinesSubtotal: sumTotals([...totals, ...addedTotals]) };
   }, [lines, addedLines, medicinesList]);
+
+  // Addendum 27: a test is billed iff its price input currently holds a
+  // valid positive number — this always matches what's about to happen,
+  // since the per-row "Not billed" label and the summary line above the
+  // confirm button are both computed from this same state.
+  const { testsSubtotal, testsNotBilled } = useMemo(() => {
+    const billed: number[] = [];
+    const notBilled: TestLineState[] = [];
+    for (const t of testLines) {
+      const price = Number(t.priceInput);
+      if (t.priceInput.trim() !== "" && Number.isFinite(price) && price > 0) billed.push(price);
+      else notBilled.push(t);
+    }
+    return { testsSubtotal: sumTotals(billed), testsNotBilled: notBilled };
+  }, [testLines]);
+
+  const medicineTotal = sumTotals([medicinesSubtotal, testsSubtotal]);
 
   async function handleDispense() {
     if (submittingRef.current) return;
@@ -157,8 +207,17 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
           ...(override !== undefined ? { unitPrice: override } : {}),
         };
       });
+      // Addendum 27: only tests with a currently-valid, positive price are
+      // sent — an unpriced/invalid row is simply omitted, never billed,
+      // matching the per-row "Not billed" label shown for the same state.
+      const dispenseTestLines = testLines
+        .filter((t) => {
+          const price = Number(t.priceInput);
+          return t.priceInput.trim() !== "" && Number.isFinite(price) && price > 0;
+        })
+        .map((t) => ({ testId: t.testId, unitPrice: Number(t.priceInput) }));
       const received = amountReceived.trim() === "" ? undefined : Number(amountReceived);
-      const res = await data.dispenseVisit(visit.id, dispenseLines, dispenseAddedLines, discountPercent, received);
+      const res = await data.dispenseVisit(visit.id, dispenseLines, dispenseAddedLines, discountPercent, received, dispenseTestLines);
       if (!res.ok) {
         if (res.code === "INSUFFICIENT_STOCK") {
           const details = res.details as { medicineName: string; available: number; requested: number };
@@ -343,6 +402,44 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
         </table>
       )}
 
+      {testLines.length > 0 && (
+        <div className="mt-4">
+          <h4 className="mb-1 text-sm font-semibold text-navy">Tests</h4>
+          <table className="w-full text-left text-sm">
+            <thead>
+              <tr className="border-b border-line text-navy/60">
+                <th className="py-1">Test</th>
+                <th className="py-1">Price</th>
+                <th className="py-1">Line total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {testLines.map((t) => {
+                const price = Number(t.priceInput);
+                const billed = t.priceInput.trim() !== "" && Number.isFinite(price) && price > 0;
+                return (
+                  <tr key={t.testId} className="border-b border-line/60">
+                    <td className="py-1">{t.testName}</td>
+                    <td className="py-1">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={t.priceInput}
+                        onChange={(e) => updateTestLinePrice(t.testId, e.target.value)}
+                        placeholder={t.listPrice != null ? String(t.listPrice) : "No price in the list — enter the price to bill this test"}
+                        className="w-56 rounded border border-line px-2 py-1"
+                      />
+                    </td>
+                    <td className="py-1">{billed ? formatMoney(price) : <span className="font-semibold text-red-600">Not billed</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       <div className="relative mt-3">
         <input
           type="text"
@@ -380,13 +477,14 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
             className="w-20 rounded border border-line px-2 py-1 text-right"
           />
         </div>
-        <div className="text-navy/70">Medicine subtotal: {formatMoney(medicineTotal)}</div>
+        <div className="text-navy/70">Medicines subtotal: {formatMoney(medicinesSubtotal)}</div>
+        {testLines.length > 0 && <div className="text-navy/70">Tests subtotal: {formatMoney(testsSubtotal)}</div>}
         {discountPercent > 0 && (
           <div className="text-navy/70">
             Discount ({discountPercent}%): -{formatMoney(medicineTotal * (discountPercent / 100))}
           </div>
         )}
-        <div className="font-semibold text-navy">Medicine total after discount: {formatMoney(medicineTotal - medicineTotal * (discountPercent / 100))}</div>
+        <div className="font-semibold text-navy">Total after discount: {formatMoney(medicineTotal - medicineTotal * (discountPercent / 100))}</div>
         <p className="text-xs text-navy/50">Reception charges are not shown here — the full receipt total prints after dispensing.</p>
         <div className="flex items-center gap-2">
           <label htmlFor="amountReceived" className="text-navy/70">
@@ -404,6 +502,12 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
           />
         </div>
       </div>
+
+      {testsNotBilled.length > 0 && (
+        <p className="mt-2 text-sm font-semibold text-red-600">
+          {testsNotBilled.length} test{testsNotBilled.length > 1 ? "s" : ""} will NOT be billed: {testsNotBilled.map((t) => t.testName).join(", ")}
+        </p>
+      )}
 
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
 

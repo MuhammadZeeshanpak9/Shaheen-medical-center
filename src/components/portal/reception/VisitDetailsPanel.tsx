@@ -25,7 +25,9 @@ export default function VisitDetailsPanel({ visitId }: { visitId: string }) {
   const { data: visit, loading, error } = useContractQuery(fetchVisit, { queryKey: visitId });
   const { data: symptoms } = useContractQuery(() => data.getSymptoms(), undefined);
   const { data: diagnoses } = useContractQuery(() => data.getDiagnoses(), undefined);
-  const { data: tests } = useContractQuery(() => data.getTests(), undefined);
+  // Addendum 27: reception must never see a test's price — getTestsForOrdering()
+  // never requests price_per_test, unlike getTests().
+  const { data: tests } = useContractQuery(() => data.getTestsForOrdering(), undefined);
   const { data: doctors } = useAllDoctors();
 
   const symptomNames = useMemo(

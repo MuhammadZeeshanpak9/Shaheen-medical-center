@@ -69,7 +69,7 @@ export default function AdminSalesPage() {
 
       {report && (
         <>
-          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-6">
             <div className="rounded-md border border-line bg-white p-3">
               <p className="text-xs text-navy/50">Visits</p>
               <p className="text-lg font-semibold text-navy">{report.totals.visitCount}</p>
@@ -79,8 +79,16 @@ export default function AdminSalesPage() {
               <p className="text-lg font-semibold text-navy">{currency.format(report.totals.receptionTotal)}</p>
             </div>
             <div className="rounded-md border border-line bg-white p-3">
-              <p className="text-xs text-navy/50">Medicine total</p>
-              <p className="text-lg font-semibold text-navy">{currency.format(report.totals.medicineTotal)}</p>
+              <p className="text-xs text-navy/50">Medicines</p>
+              <p className="text-lg font-semibold text-navy">{currency.format(report.totals.medicinesTotal)}</p>
+            </div>
+            <div className="rounded-md border border-line bg-white p-3">
+              {/* Addendum 27: tests are billed at pharmacy, folded into the
+                  same bill as medicines — split out here via bill_items.kind,
+                  scoped strictly to visit bills (never a walk-in bill's own
+                  test line, which stays in its own walkinTotal bucket below). */}
+              <p className="text-xs text-navy/50">Tests</p>
+              <p className="text-lg font-semibold text-navy">{currency.format(report.totals.testsTotal)}</p>
             </div>
             <div className="rounded-md border border-blue bg-sky/20 p-3">
               <p className="text-xs text-navy/50">Grand total (visits)</p>
@@ -91,7 +99,9 @@ export default function AdminSalesPage() {
               <p className="text-lg font-semibold text-navy">{currency.format(report.totals.walkinTotal)}</p>
             </div>
           </div>
-          <p className="mb-4 text-xs text-navy/50">Walk-in bill revenue is reported separately — it is never included in the visit grand total above.</p>
+          <p className="mb-4 text-xs text-navy/50">
+            Walk-in bill revenue (including any test line on a walk-in bill) is reported separately in its own total — never included in the visit Medicines/Tests/grand total figures above.
+          </p>
 
           {report.rows.length === 0 ? (
             <p className="text-navy/60">No dispensed visits in this range.</p>
@@ -102,7 +112,8 @@ export default function AdminSalesPage() {
                   <th className="py-2">Period</th>
                   <th className="py-2">Visits</th>
                   <th className="py-2">Reception total</th>
-                  <th className="py-2">Medicine total</th>
+                  <th className="py-2">Medicines</th>
+                  <th className="py-2">Tests</th>
                   <th className="py-2">Grand total (visits)</th>
                   <th className="py-2">Walk-in bills total</th>
                 </tr>
@@ -113,7 +124,8 @@ export default function AdminSalesPage() {
                     <td className="py-2">{r.periodLabel}</td>
                     <td className="py-2">{r.visitCount}</td>
                     <td className="py-2">{currency.format(r.receptionTotal)}</td>
-                    <td className="py-2">{currency.format(r.medicineTotal)}</td>
+                    <td className="py-2">{currency.format(r.medicinesTotal)}</td>
+                    <td className="py-2">{currency.format(r.testsTotal)}</td>
                     <td className="py-2 font-semibold">{currency.format(r.grandTotal)}</td>
                     <td className="py-2 font-semibold text-teal">{currency.format(r.walkinTotal)}</td>
                   </tr>

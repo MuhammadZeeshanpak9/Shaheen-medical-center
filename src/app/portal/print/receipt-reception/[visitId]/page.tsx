@@ -99,6 +99,13 @@ export default function ReceptionReceiptPrintPage() {
         </tbody>
       </table>
 
+      {charges.prescribedTestNames.length > 0 && (
+        <div className="mt-2 text-sm">
+          <p className="font-semibold">Tests (billed at pharmacy)</p>
+          <p>{charges.prescribedTestNames.join(", ")}</p>
+        </div>
+      )}
+
       <div className="mt-2 flex justify-end border-t border-black pt-1 text-sm font-bold">
         <span className="mr-8">Total</span>
         <span>{formatMoney(charges.total)}</span>

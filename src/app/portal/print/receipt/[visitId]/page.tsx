@@ -57,6 +57,11 @@ export default function ReceiptPrintPage() {
 
   const { bill, patient, billItems, ledger } = result;
   const isPharmacy = currentUser?.role === "pharmacy";
+  // Addendum 27.
+  const medicineBillItems = billItems.filter((i) => i.kind !== "test");
+  const testBillItems = billItems.filter((i) => i.kind === "test");
+  const testsSubtotal = testBillItems.reduce((sum, i) => sum + i.lineTotal, 0);
+  const medicinesSubtotal = bill.medicineSubtotal - testsSubtotal;
 
   return (
     <ThermalPage
@@ -83,19 +88,46 @@ export default function ReceiptPrintPage() {
           {patient.fullName} ({patient.patientCode})
         </p>
       </div>
-      <table className="w-full border-t border-dashed border-black pt-1">
-        <tbody>
-          {billItems.map((item) => (
-            <tr key={item.id}>
-              <td>
-                {item.medicineName}
-                {item.source === "pharmacy_added" && <span className="ml-1">*</span>}
-              </td>
-              <td className="text-right">{item.quantity} u</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {/* Addendum 27: split by kind — Medicines ('stock'/'service') and
+          Tests ('test'). Both sections now show a per-line amount (medicines
+          previously showed only name+quantity, with no line amount at all).
+          Tests have no separate quantity concept (always 1), so that column
+          is omitted for them. Skipped/unpriced tests never produce a
+          bill_items row at all, so they can never appear here. */}
+      {medicineBillItems.length > 0 && (
+        <>
+          <p className="mt-1 font-semibold">Medicines</p>
+          <table className="w-full border-t border-dashed border-black pt-1">
+            <tbody>
+              {medicineBillItems.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    {item.displayName}
+                    {item.source === "pharmacy_added" && <span className="ml-1">*</span>}
+                  </td>
+                  <td className="text-right">{item.quantity} u</td>
+                  <td className="text-right">{formatMoney(item.lineTotal)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+      {testBillItems.length > 0 && (
+        <>
+          <p className="mt-1 font-semibold">Tests</p>
+          <table className="w-full border-t border-dashed border-black pt-1">
+            <tbody>
+              {testBillItems.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.displayName}</td>
+                  <td className="text-right">{formatMoney(item.lineTotal)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
       {billItems.some((i) => i.source === "pharmacy_added") && <p className="mt-1 text-[10px]">* added by pharmacy</p>}
       <div className="mt-2 border-t border-dashed border-black pt-1">
         {/* Addendum 22, item 4: pharmacy's view is medicine-only — omit the
@@ -109,9 +141,15 @@ export default function ReceiptPrintPage() {
           </div>
         )}
         <div className="flex justify-between">
-          <span>Medicines</span>
-          <span>{formatMoney(bill.medicineSubtotal)}</span>
+          <span>Medicines subtotal</span>
+          <span>{formatMoney(medicinesSubtotal)}</span>
         </div>
+        {testBillItems.length > 0 && (
+          <div className="flex justify-between">
+            <span>Tests subtotal</span>
+            <span>{formatMoney(testsSubtotal)}</span>
+          </div>
+        )}
         {bill.discountPercent > 0 && (
           <div className="flex justify-between">
             <span>Discount ({bill.discountPercent}%)</span>
@@ -125,15 +163,16 @@ export default function ReceiptPrintPage() {
         {ledger.pending > 0 && (
           <>
             <div className="flex justify-between">
-              <span>{isPharmacy ? "Medicine received" : "Received"}</span>
+              {/* Addendum 27: reworded from "Medicine received"/"Medicine
+                  pending at billing" to plain "Received"/"Pending at
+                  billing" — the ledger total now includes tests, not
+                  medicines alone. Local to this pharmacy-role branch only;
+                  reception's own receipt already used "Received"/"Pending". */}
+              <span>Received</span>
               <span>{formatMoney(ledger.totalPaid)}</span>
             </div>
             <div className="flex justify-between font-bold">
-              {/* "at billing" makes explicit this is the ledger state as of
-                  this bill's own rows, not the patient's current live
-                  balance (Addendum 22, item 5 — see getVisitLedgerSummary's
-                  own header note in 0029 for why those can diverge). */}
-              <span>{isPharmacy ? "Medicine pending at billing" : "Pending"}</span>
+              <span>Pending at billing</span>
               <span>{formatMoney(ledger.pending)}</span>
             </div>
           </>

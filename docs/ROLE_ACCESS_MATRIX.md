@@ -138,3 +138,43 @@ No other adapter method was found reading a table/view its calling role lacks RL
 | `listAuditLogReadable` (new, Phase 2 Stage 6) | RPC `list_audit_log_readable` (0034) | A only | RPC-internal (`current_profile_role() <> 'admin'` raises `FORBIDDEN`) — same boundary as the existing `audit_log` table (admin-only `audit_log` RLS policy) and `getAuditLog`. Adds a `safe_uuid(text)` helper (internal use only, revoked from every role including `authenticated`) to avoid a Postgres cast-failure-inside-AND/CASE crash when resolving heterogeneous `entity_id` text values (e.g. `'singleton'` for `entity_type='settings'`) into joins against `visits`/`patients`/`bills`/`medicines`/`tests`/`walkin_services`. |
 
 `list_audit_log_readable` added to `rls-allowlist.ts`'s `RPC_ALLOWLIST` (admin-only) and covered by a genuine (non-`.fails`) `rls-faithful-guard.test.ts` case proving the admin-only boundary, alongside the existing `audit_log` table entry.
+
+## Addendum 27 — pharmacy billing of doctor-prescribed tests (migration 0037)
+
+`visit_tests_select` (0011, line 116 above) is legible for **reception, doctor,
+and admin** — it was never legible for pharmacy. Migration 0017 confirms this:
+it drops pharmacy's only base-table policy on `visits`
+(`visits_select_pharmacy_scoped`), and `visit_tests` never got an equivalent
+pharmacy-scoped policy the way `visit_medicines` did
+(`visit_medicines_select_pharmacy_scoped`, via the `is_pharmacy_visible_visit()`
+SECURITY DEFINER helper). So, before this addendum, pharmacy had **no working
+read path to `visit_tests` at all** — not a narrower one, none.
+
+This addendum deliberately does **not** add a pharmacy-scoped RLS policy on
+`visit_tests` (that would also require widening `visits`/`tests` visibility
+transitively, and the RLS-policy-on-policy trap documented in 0017's own
+header comment means a plain `exists (select from visit_tests ...)` subquery
+evaluated under the querying role's own visibility would silently return zero
+rows for pharmacy even if added, masking the gap instead of fixing it — see
+0017:16-30). Instead:
+
+| Method | Touches | Roles | Permitting rule |
+|---|---|---|---|
+| `getPharmacyVisitTests` (new) | RPC `pharmacy_visit_tests` (0037) — SECURITY DEFINER, reads `visit_tests`/`tests` from inside its own function body | P, A | RPC-internal role check (`current_profile_role() in ('pharmacy','admin')`, else `FORBIDDEN`); visit existence + `status in ('prescribed','dispensed')` check, else `NOT_FOUND`. **Never falls back to a direct `.from("visit_tests")`/`.from("visits")` read** — that would RLS-filter to zero rows silently for pharmacy, not raise an error, which is strictly worse than an explicit `FORBIDDEN`/`NOT_FOUND`. |
+| `dispenseVisit`'s `p_test_lines` validation | Same `dispense_visit` RPC (0037 replaces 0036's version), reads `visit_tests`/`tests` from inside its own SECURITY DEFINER body — never through a separate RLS-gated query | P, A | Same RPC-internal role check as before; test-line validation (duplicate/not-prescribed/10x-override/skip-when-unpriced) happens entirely inside the function body before any write, exactly like the existing medicine/custom-line validation it sits alongside. |
+| `mapVisit`'s `visit_tests` read (fixed, bug found this addendum) | `visit_tests` (R/A/D only) — **skipped entirely for pharmacy** | R, A, D, P | For every non-pharmacy caller, `visit_tests_select` (0011) still applies unchanged. For pharmacy, `mapVisit` now short-circuits to an empty `testIds` array instead of issuing a `.from("visit_tests")` read that would RLS-filter to zero rows — same class of bug, and same fix pattern, as the pre-existing `patients` fix in `mapVisit` (see bug #2 above): a caller-role branch, not a widened grant. Confirmed live by the Stage 0b `rls-faithful-guard.test.ts` fake client, which throws (rather than silently returning empty) on an unauthorized `.from()` call — this caught the bug during this addendum's own implementation when the test allowlist was corrected to remove pharmacy's incorrect `visit_tests` entry. |
+
+`rls-allowlist.ts`'s `TABLE_ALLOWLIST.visit_tests` entry corrected from
+`["receptionist", "admin", "doctor", "pharmacy"]` (wrong — pharmacy was never
+actually permitted here) to `["receptionist", "admin", "doctor"]`, and
+`pharmacy_visit_tests` added to `RPC_ALLOWLIST` as `["pharmacy", "admin"]`.
+Two new `rls-faithful-guard.test.ts` cases cover this: one proving
+`getPharmacyVisitTests` only ever reaches the RPC, never `visit_tests`/`visits`
+directly; one proving a pharmacy caller's *direct* `visit_tests` read is
+denied by the fake client (the exact trap `pharmacy_visit_tests` exists to
+avoid).
+
+Business consequence: a patient who is prescribed tests but never visits the
+pharmacy counter is never charged for them — tests are billed only at the
+moment pharmacy dispenses, on the same bill as medicines, never drafted into
+`visit_charges` at reception.

@@ -578,6 +578,113 @@ describe("pharmacy-added medicines at dispense time", () => {
   });
 });
 
+// Addendum 27: mock-adapter parity with the SQL layer's dispense_visit
+// validation rules for p_test_lines — same rejections, same skip-when-
+// unpriced behavior, same audit shape, even though the mock adapter has no
+// real RLS to bypass.
+describe("Addendum 27: dispenseVisit's testLines validation (mock-adapter parity with the SQL layer)", () => {
+  async function makeVisitWithTests(phone: string, testIds: string[]): Promise<string> {
+    await signIn("reception", "reception123");
+    const visitRes = await mockAdapter.registerPatientAndVisit({
+      fullName: "A27 Parity Patient",
+      phone,
+      doctorId: "u-doctor1",
+      consultationFee: 500,
+    });
+    if (!visitRes.ok) throw new Error("expected ok");
+    const visitId = visitRes.data.visit.id;
+
+    await mockAdapter.signOut();
+    await signIn("doctor1", "doctor123");
+    await mockAdapter.startConsultation(visitId);
+    const finishRes = await mockAdapter.finishVisit(visitId, { symptomIds: [], diagnosisIds: [], testIds, medicines: [] });
+    if (!finishRes.ok) throw new Error("expected ok: " + finishRes.message);
+
+    await mockAdapter.signOut();
+    await signIn("reception", "reception123");
+    const finalizeRes = await mockAdapter.finalizeCharges(visitId);
+    if (!finalizeRes.ok) throw new Error("expected ok: " + finalizeRes.message);
+
+    await mockAdapter.signOut();
+    await signIn("pharmacy", "pharmacy123");
+    return visitId;
+  }
+
+  it("rejects a duplicate test line", async () => {
+    const visitId = await makeVisitWithTests("0311-9200001", ["t-TEST001"]);
+    const res = await mockAdapter.dispenseVisit(visitId, [], [], 0, undefined, [
+      { testId: "t-TEST001" },
+      { testId: "t-TEST001" },
+    ]);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("rejects a test that was never prescribed for this visit", async () => {
+    const visitId = await makeVisitWithTests("0311-9200002", ["t-TEST001"]);
+    const res = await mockAdapter.dispenseVisit(visitId, [], [], 0, undefined, [{ testId: "t-TEST002" }]);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("rejects an override exceeding 10x the list price", async () => {
+    // CBC (t-TEST001) list price is 800; 10x cap is 8000.
+    const visitId = await makeVisitWithTests("0311-9200003", ["t-TEST001"]);
+    const res = await mockAdapter.dispenseVisit(visitId, [], [], 0, undefined, [{ testId: "t-TEST001", unitPrice: 8001 }]);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("skips a test with no list price and no override — not billed, no error, recorded in testsNotBilled", async () => {
+    // COVID-19 PCR (t-TEST015) is deliberately unpriced in the demo fixtures.
+    const visitId = await makeVisitWithTests("0311-9200004", ["t-TEST015"]);
+    const res = await mockAdapter.dispenseVisit(visitId, [], [], 0, undefined, [{ testId: "t-TEST015" }]);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.data.billItems.filter((i) => i.kind === "test")).toHaveLength(0);
+    expect(res.data.bill.medicineTotal).toBe(0);
+
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    const auditRes = await mockAdapter.getAuditLog({}, { pageSize: 50 });
+    if (!auditRes.ok) throw new Error("expected ok");
+    const dispensedEvent = auditRes.data.items.find((a) => a.action === "visit_dispensed" && a.entityId === visitId);
+    expect(dispensedEvent).toBeTruthy();
+    const details = dispensedEvent?.details as { testsNotBilled?: Array<{ testId: string; testName: string }> } | undefined;
+    expect(details?.testsNotBilled).toHaveLength(1);
+    expect(details?.testsNotBilled?.[0]).toMatchObject({ testId: "t-TEST015" });
+  });
+
+  it("bills a test with no list price when an override is given, and records a dispense_price_override audit row", async () => {
+    const visitId = await makeVisitWithTests("0311-9200005", ["t-TEST015"]);
+    const res = await mockAdapter.dispenseVisit(visitId, [], [], 0, undefined, [{ testId: "t-TEST015", unitPrice: 275 }]);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const testItem = res.data.billItems.find((i) => i.kind === "test");
+    expect(testItem?.lineTotal).toBe(275);
+
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    const auditRes = await mockAdapter.getAuditLog({}, { pageSize: 50 });
+    if (!auditRes.ok) throw new Error("expected ok");
+    const overrideEvent = auditRes.data.items.find((a) => a.action === "dispense_price_override" && a.entityId === visitId);
+    expect(overrideEvent).toBeTruthy();
+    const details = overrideEvent?.details as { overrides?: Array<{ testId?: string; listPrice?: number | null; chargedPrice?: number }> } | undefined;
+    expect(details?.overrides).toContainEqual(expect.objectContaining({ testId: "t-TEST015", listPrice: null, chargedPrice: 275 }));
+  });
+
+  it("bills a tests-only visit (zero prescribed medicines) successfully, folding the test total into medicineTotal", async () => {
+    const visitId = await makeVisitWithTests("0311-9200006", ["t-TEST001"]);
+    const res = await mockAdapter.dispenseVisit(visitId, [], [], 0, undefined, [{ testId: "t-TEST001" }]);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.data.visit.status).toBe("dispensed");
+    expect(res.data.bill.medicineTotal).toBe(800);
+    expect(res.data.billItems).toHaveLength(1);
+    expect(res.data.billItems[0]).toMatchObject({ kind: "test", medicineId: null, source: "prescribed", lineTotal: 800 });
+  });
+});
+
 describe("pagination", () => {
   it("paginates large lists", async () => {
     await signIn("admin", "admin123");
@@ -610,35 +717,31 @@ async function createPrescribedVisit(testIds: string[]) {
 }
 
 describe("reception charges (Addendum 6/7/8)", () => {
-  it("correction A: generates a consultation line + a line per ordered test on first Finish", async () => {
+  it("Addendum 27: generates a consultation line only on first Finish — tests are billed at pharmacy, never at reception", async () => {
     const visitId = await createPrescribedVisit(["t-TEST001", "t-TEST002"]); // CBC (800), Blood Sugar Random (300)
     await signIn("reception", "reception123");
     const charges = await mockAdapter.getVisitCharges(visitId);
     expect(charges.ok).toBe(true);
     if (charges.ok) {
-      expect(charges.data.lines).toHaveLength(3);
+      expect(charges.data.lines).toHaveLength(1);
       expect(charges.data.lines.find((l) => l.lineType === "consultation")?.amount).toBe(1200);
-      expect(charges.data.lines.filter((l) => l.lineType === "test")).toHaveLength(2);
+      expect(charges.data.lines.filter((l) => l.lineType === "test")).toHaveLength(0);
+      // Names-only, no prices — reception sees which tests were prescribed without a test visit_charges line.
+      expect(charges.data.prescribedTestNames.sort()).toEqual(["Blood Sugar Random", "CBC"].sort());
     }
   });
 
-  it("correction A: finish -> reopen -> add/remove a test -> finish keeps edited amounts, drops removed lines, never duplicates", async () => {
+  it("Addendum 27: finish -> reopen -> add/remove a test -> finish keeps the edited consultation amount, never creates test lines, and prescribedTestNames tracks the current order", async () => {
     const visitId = await createPrescribedVisit(["t-TEST001", "t-TEST002"]); // CBC, Blood Sugar Random
 
     await signIn("reception", "reception123");
     const before = await mockAdapter.getVisitCharges(visitId);
     if (!before.ok) throw new Error("expected ok");
+    expect(before.data.lines).toHaveLength(1);
     const consultationLine = before.data.lines.find((l) => l.lineType === "consultation")!;
-    const cbcLine = before.data.lines.find((l) => l.testId === "t-TEST001")!;
-    // Reception edits the consultation and CBC amounts before the doctor reopens.
-    const saveRes = await mockAdapter.saveVisitCharges(visitId, [
-      ...before.data.lines.map((l) => ({ id: l.id, lineType: l.lineType, description: l.description, amount: l.amount, testId: l.testId, customText: l.customText })),
-    ]);
-    if (!saveRes.ok) throw new Error("expected ok");
+    // Reception edits the consultation amount before the doctor reopens.
     await mockAdapter.saveVisitCharges(visitId, [
       { id: consultationLine.id, lineType: "consultation", description: "Consultation", amount: 1300, testId: null, customText: null },
-      { id: cbcLine.id, lineType: "test", description: "CBC", amount: 850, testId: "t-TEST001", customText: null },
-      ...before.data.lines.filter((l) => l.testId === "t-TEST002").map((l) => ({ id: l.id, lineType: l.lineType, description: l.description, amount: l.amount, testId: l.testId, customText: l.customText })),
     ]);
     await mockAdapter.signOut();
 
@@ -658,13 +761,14 @@ describe("reception charges (Addendum 6/7/8)", () => {
     await signIn("reception", "reception123");
     const after = await mockAdapter.getVisitCharges(visitId);
     if (!after.ok) throw new Error("expected ok");
-    expect(after.data.lines).toHaveLength(3); // consultation + CBC + HBA1c, Blood Sugar Random dropped
+    expect(after.data.lines).toHaveLength(1); // consultation only — no test lines ever
     expect(after.data.lines.find((l) => l.lineType === "consultation")?.amount).toBe(1300); // edit survived
-    expect(after.data.lines.find((l) => l.testId === "t-TEST001")?.amount).toBe(850); // edit survived
-    expect(after.data.lines.find((l) => l.testId === "t-TEST002")).toBeUndefined(); // removed
-    expect(after.data.lines.find((l) => l.testId === "t-TEST012")).toBeDefined(); // newly added
+    expect(after.data.lines.filter((l) => l.lineType === "test")).toHaveLength(0);
+    expect(after.data.prescribedTestNames).toContain("CBC");
+    expect(after.data.prescribedTestNames).not.toContain("Blood Sugar Random"); // removed
+    expect(after.data.prescribedTestNames.some((n) => n !== "CBC")).toBe(true); // HBA1c present (newly added)
 
-    // Calling finishVisit again with the same tests must not create duplicates.
+    // Calling finishVisit again with the same tests must not create duplicates or test lines.
     await mockAdapter.signOut();
     await signIn("doctor1", "doctor123");
     await mockAdapter.reopenVisit(visitId);
@@ -673,7 +777,7 @@ describe("reception charges (Addendum 6/7/8)", () => {
     await signIn("reception", "reception123");
     const afterTwice = await mockAdapter.getVisitCharges(visitId);
     if (!afterTwice.ok) throw new Error("expected ok");
-    expect(afterTwice.data.lines).toHaveLength(3);
+    expect(afterTwice.data.lines).toHaveLength(1);
   });
 
   it("correction A: 'other' lines survive every Finish sync untouched", async () => {
@@ -1383,16 +1487,16 @@ describe("walkin bills", () => {
 });
 
 describe("pending (partial) payments ledger (Addendum 17, Part A)", () => {
-  it("finalizeCharges: default (full) payment leaves pending 0, a partial amount leaves the remainder pending", async () => {
-    const visitId = await createPrescribedVisit(["t-TEST001"]); // consultation 1200 + CBC 800 = 2000
+  it("Addendum 27: finalizeCharges: default (full) payment leaves pending 0, a partial amount leaves the remainder pending (charges total is consultation only — the prescribed test is billed at pharmacy, not here)", async () => {
+    const visitId = await createPrescribedVisit(["t-TEST001"]); // consultation 1200 only; CBC billed at pharmacy
     await signIn("reception", "reception123");
 
-    const partial = await mockAdapter.finalizeCharges(visitId, 1500);
+    const partial = await mockAdapter.finalizeCharges(visitId, 900);
     expect(partial.ok).toBe(true);
     if (partial.ok) {
-      expect(partial.data.charges.total).toBe(2000);
-      expect(partial.data.charges.amountReceived).toBe(1500);
-      expect(partial.data.charges.pending).toBe(500);
+      expect(partial.data.charges.total).toBe(1200);
+      expect(partial.data.charges.amountReceived).toBe(900);
+      expect(partial.data.charges.pending).toBe(300);
     }
 
     const visitRes = await mockAdapter.getVisit(visitId);
@@ -1401,7 +1505,7 @@ describe("pending (partial) payments ledger (Addendum 17, Part A)", () => {
     expect(balanceRes.ok).toBe(true);
     if (balanceRes.ok) {
       const chargesRow = balanceRes.data.find((r) => r.scope === "charges");
-      expect(chargesRow?.balance).toBe(500);
+      expect(chargesRow?.balance).toBe(300);
     }
   });
 
