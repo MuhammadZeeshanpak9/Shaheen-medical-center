@@ -28,10 +28,16 @@ vi.mock("@/lib/supabase/client", () => ({
   }),
 }));
 
-afterEach(() => {
+afterEach(async () => {
   vi.clearAllMocks();
   createdChannels = [];
   setAuthImpl = () => Promise.resolve();
+  // Addendum 27: subscribeToVisitEvents now shares one channel per topic
+  // across callers (module-level state) — tests that leave a "subscribed"
+  // entry behind (e.g. by not calling their returned cleanup) must not leak
+  // it into the next test's assertions about a fresh channel() call.
+  const { __resetSharedChannelsForTests } = await import("@/lib/data/supabase/realtime");
+  __resetSharedChannelsForTests();
 });
 
 describe("subscribeToVisitEvents (Addendum 18, item 4 — both channels private + setAuth awaited before subscribe)", () => {
@@ -69,6 +75,54 @@ describe("subscribeToVisitEvents (Addendum 18, item 4 — both channels private 
     const cleanup = subscribeToVisitEvents({ userId: "u-admin-1", role: "admin" }, () => {});
     cleanup();
     expect(removeChannel).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("subscribeToVisitEvents shared-channel dedup (Addendum 27)", () => {
+  it("two concurrent callers with the SAME scope share one channel: only one channel() call, one subscribe() call", async () => {
+    const { subscribeToVisitEvents } = await import("@/lib/data/supabase/realtime");
+
+    const events1: unknown[] = [];
+    const events2: unknown[] = [];
+    const cleanup1 = subscribeToVisitEvents({ userId: "u-reception-1", role: "receptionist" }, (e) => events1.push(e));
+    const cleanup2 = subscribeToVisitEvents({ userId: "u-reception-1", role: "receptionist" }, (e) => events2.push(e));
+
+    // Only ONE underlying channel was created for the shared topic — this is
+    // the production bug: two components (e.g. the reception page's own
+    // query and the global VisitNotificationCenter) both subscribing with
+    // the identical scope used to create two channel() objects for the same
+    // topic string, and the second one's .on()+.subscribe() sequence running
+    // after the first had already reached "subscribed" threw "cannot add
+    // postgres_changes callbacks ... after subscribe()" and crashed the page.
+    expect(channel).toHaveBeenCalledTimes(1);
+    expect(channel).toHaveBeenCalledWith("visits-changes-u-reception-1", { config: { private: true } });
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(createdChannels[0].subscribe).toHaveBeenCalledTimes(1);
+
+    // Both listeners receive an event delivered to the shared channel.
+    const onPostgresChanges = createdChannels[0].on.mock.calls[0][2] as (payload: unknown) => void;
+    onPostgresChanges({ new: { id: "v-1" }, old: null });
+    expect(events1).toHaveLength(1);
+    expect(events2).toHaveLength(1);
+
+    // Only the LAST unmount actually tears the shared channel down.
+    cleanup1();
+    expect(removeChannel).not.toHaveBeenCalled();
+    cleanup2();
+    expect(removeChannel).toHaveBeenCalledTimes(1);
+  });
+
+  it("two concurrent callers with DIFFERENT scopes (different userIds) each get their own channel", async () => {
+    const { subscribeToVisitEvents } = await import("@/lib/data/supabase/realtime");
+
+    subscribeToVisitEvents({ userId: "u-doctor-a", role: "doctor" }, () => {});
+    subscribeToVisitEvents({ userId: "u-doctor-b", role: "doctor" }, () => {});
+
+    expect(channel).toHaveBeenCalledTimes(2);
+    expect(channel).toHaveBeenCalledWith("visits-changes-u-doctor-a", { config: { private: true } });
+    expect(channel).toHaveBeenCalledWith("visits-changes-u-doctor-b", { config: { private: true } });
   });
 });
 

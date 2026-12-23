@@ -48,6 +48,24 @@
  * `.then().catch()`, so an exception thrown by subscribe() itself (inside
  * onFulfilled) is never mislabelled as a setAuth failure — onRejected only
  * ever fires for a real setAuth() rejection.
+ *
+ * Addendum 27: more than one component can legitimately call
+ * subscribeToVisitEvents with the SAME (userId, role) scope at once — e.g. a
+ * reception page's own useChargesPendingVisits call plus
+ * VisitNotificationCenter's useVisitNotifications (mounted globally in
+ * PortalShell) both subscribe for the same reception user. The underlying
+ * Supabase browser client is a singleton (createBrowserClient caches it), so
+ * two independently-created channel objects for the identical topic string
+ * raced: the second channel's own .on()+.subscribe() sequence ran after the
+ * first channel (same topic) had already reached "subscribed" on the shared
+ * socket, which realtime-js rejects with "cannot add postgres_changes
+ * callbacks ... after subscribe()" — a thrown, uncaught error that crashed
+ * the whole page. Each distinct `visits-changes-<userId>` (and the single
+ * shared `pharmacy-queue`) topic is now backed by exactly one shared channel
+ * object, reference-counted across callers: the first caller for a topic
+ * creates and subscribes it; every later caller for the same topic just adds
+ * its own listener to the already-shared channel and increments the count;
+ * only the last caller to unmount actually calls removeChannel().
  */
 
 import { createClient } from "@/lib/supabase/client";
@@ -66,36 +84,81 @@ function logChannelStatus(kind: "visits" | "pharmacy-queue", status: string) {
   }
 }
 
-export function subscribeToVisitEvents(self: { userId: string; role: Role }, onEvent: (event: VisitEvent) => void): () => void {
-  const supabase = createClient();
+// Addendum 27: one shared entry per topic string, so every caller for the
+// same topic (e.g. two components both watching this reception user's
+// "visits-changes-<id>" feed) reuses the same underlying channel object
+// instead of racing to subscribe() the same topic twice. Each listener
+// receives every event delivered to the shared channel; per-role/per-doctor
+// narrowing still happens inside each caller's own onEvent (see below).
+type SharedEntry = {
+  listeners: Set<(event: VisitEvent) => void>;
+  teardown: () => void;
+};
+const sharedChannels = new Map<string, SharedEntry>();
 
-  if (self.role === "pharmacy") {
-    // Private Broadcast channel — requires realtime.setAuth() for the RLS
-    // policy on realtime.messages to recognize this session (see migration
-    // 0017's "authenticated pharmacy/admin can receive pharmacy-queue
-    // broadcasts" policy).
-    const channel = supabase.channel("pharmacy-queue", { config: { private: true } });
-    channel.on("broadcast", { event: "visit_changed" }, (payload) => {
-      const visitId = (payload.payload as { visit_id?: string } | undefined)?.visit_id;
-      if (!visitId) return;
-      onEvent({ type: "visit_changed", visitId, recipients: { roles: ["pharmacy"] } });
+/** Test-only: clears all shared-channel state between tests. Never called in app code. */
+export function __resetSharedChannelsForTests(): void {
+  sharedChannels.clear();
+}
+
+function subscribeShared(
+  topic: string,
+  onEvent: (event: VisitEvent) => void,
+  createAndSubscribe: (dispatch: (event: VisitEvent) => void) => () => void,
+): () => void {
+  let entry = sharedChannels.get(topic);
+  if (!entry) {
+    const listeners = new Set<(event: VisitEvent) => void>();
+    const teardown = createAndSubscribe((event) => {
+      for (const listener of listeners) listener(event);
     });
-    let cancelled = false;
-    void supabase.realtime.setAuth().then(
-      () => {
-        if (cancelled) return;
-        channel.subscribe((status) => logChannelStatus("pharmacy-queue", status));
-      },
-      () => {
-        // A real setAuth() rejection — never an id, name, token, error body,
-        // or payload. The ~10s polling fallback keeps the screen correct.
-        console.debug('[realtime] setAuth failed for channel "pharmacy-queue"');
-      },
-    );
-    return () => {
-      cancelled = true;
-      supabase.removeChannel(channel);
-    };
+    entry = { listeners, teardown };
+    sharedChannels.set(topic, entry);
+  }
+  entry.listeners.add(onEvent);
+
+  return () => {
+    const current = sharedChannels.get(topic);
+    if (!current) return;
+    current.listeners.delete(onEvent);
+    if (current.listeners.size === 0) {
+      current.teardown();
+      sharedChannels.delete(topic);
+    }
+  };
+}
+
+export function subscribeToVisitEvents(self: { userId: string; role: Role }, onEvent: (event: VisitEvent) => void): () => void {
+  if (self.role === "pharmacy") {
+    return subscribeShared("pharmacy-queue", onEvent, (dispatch) => {
+      const supabase = createClient();
+      // Private Broadcast channel — requires realtime.setAuth() for the RLS
+      // policy on realtime.messages to recognize this session (see migration
+      // 0017's "authenticated pharmacy/admin can receive pharmacy-queue
+      // broadcasts" policy).
+      const channel = supabase.channel("pharmacy-queue", { config: { private: true } });
+      channel.on("broadcast", { event: "visit_changed" }, (payload) => {
+        const visitId = (payload.payload as { visit_id?: string } | undefined)?.visit_id;
+        if (!visitId) return;
+        dispatch({ type: "visit_changed", visitId, recipients: { roles: ["pharmacy"] } });
+      });
+      let cancelled = false;
+      void supabase.realtime.setAuth().then(
+        () => {
+          if (cancelled) return;
+          channel.subscribe((status) => logChannelStatus("pharmacy-queue", status));
+        },
+        () => {
+          // A real setAuth() rejection — never an id, name, token, error body,
+          // or payload. The ~10s polling fallback keeps the screen correct.
+          console.debug('[realtime] setAuth failed for channel "pharmacy-queue"');
+        },
+      );
+      return () => {
+        cancelled = true;
+        supabase.removeChannel(channel);
+      };
+    });
   }
 
   // Doctor/reception/admin: postgres_changes on visits, now also private
@@ -106,35 +169,38 @@ export function subscribeToVisitEvents(self: { userId: string; role: Role }, onE
   // delivery is layered twice (realtime.messages + the visits table itself)
   // — the client-side doctor-ownership check below remains only a redundant-
   // refetch optimization, not a security control.
-  const channel = supabase
-    .channel(`visits-changes-${self.userId}`, { config: { private: true } })
-    .on("postgres_changes", { event: "*", schema: "public", table: "visits" }, (payload) => {
-      const row = (payload.new ?? payload.old) as { id?: string; doctor_id?: string } | null;
-      const visitId = row?.id;
-      if (!visitId) return;
-      if (self.role === "doctor") {
-        // Narrow to this doctor's own visits client-side too — RLS already
-        // prevents receiving anyone else's row, but a reassignment away from
-        // this doctor still arrives as the "old" row briefly, so don't act
-        // on rows that no longer belong to this doctor.
-        if (row?.doctor_id && row.doctor_id !== self.userId) return;
-      }
-      onEvent({ type: "visit_changed", visitId, recipients: { roles: [self.role] } });
-    });
+  return subscribeShared(`visits-changes-${self.userId}`, onEvent, (dispatch) => {
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`visits-changes-${self.userId}`, { config: { private: true } })
+      .on("postgres_changes", { event: "*", schema: "public", table: "visits" }, (payload) => {
+        const row = (payload.new ?? payload.old) as { id?: string; doctor_id?: string } | null;
+        const visitId = row?.id;
+        if (!visitId) return;
+        if (self.role === "doctor") {
+          // Narrow to this doctor's own visits client-side too — RLS already
+          // prevents receiving anyone else's row, but a reassignment away from
+          // this doctor still arrives as the "old" row briefly, so don't act
+          // on rows that no longer belong to this doctor.
+          if (row?.doctor_id && row.doctor_id !== self.userId) return;
+        }
+        dispatch({ type: "visit_changed", visitId, recipients: { roles: [self.role] } });
+      });
 
-  let cancelled = false;
-  void supabase.realtime.setAuth().then(
-    () => {
-      if (cancelled) return;
-      channel.subscribe((status) => logChannelStatus("visits", status));
-    },
-    () => {
-      console.debug('[realtime] setAuth failed for channel "visits"');
-    },
-  );
+    let cancelled = false;
+    void supabase.realtime.setAuth().then(
+      () => {
+        if (cancelled) return;
+        channel.subscribe((status) => logChannelStatus("visits", status));
+      },
+      () => {
+        console.debug('[realtime] setAuth failed for channel "visits"');
+      },
+    );
 
-  return () => {
-    cancelled = true;
-    supabase.removeChannel(channel);
-  };
+    return () => {
+      cancelled = true;
+      supabase.removeChannel(channel);
+    };
+  });
 }
