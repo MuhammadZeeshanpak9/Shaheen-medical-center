@@ -11,7 +11,13 @@ export function usePatientSearch(query: string) {
 
 export function useDoctorQueue(doctorId: string) {
   const scope = useMemo(() => ({ userId: doctorId, role: "doctor" as const }), [doctorId]);
-  return useContractQuery(() => data.getDoctorQueue(doctorId), { realtimeScope: scope });
+  // An empty doctorId means this hook is called by a non-doctor caller that
+  // must still call it unconditionally (rules of hooks) but has no real
+  // queue to fetch — e.g. useVisitNotifications for a reception/pharmacy/
+  // admin user. Skip the fetch, poll, and realtime subscription entirely
+  // rather than querying `doctor_id=eq.` (a 400) and opening a
+  // `visits-changes-` (empty-suffix) realtime channel.
+  return useContractQuery(() => data.getDoctorQueue(doctorId), { realtimeScope: scope, enabled: doctorId !== "" });
 }
 
 export function usePharmacyQueue(currentUser: UserProfile | null) {

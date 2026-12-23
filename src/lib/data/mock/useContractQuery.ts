@@ -84,7 +84,17 @@ function deepEqual(a: unknown, b: unknown): boolean {
  */
 export function useContractQuery<T>(
   fetcher: () => Promise<Result<T>>,
-  options?: { realtimeScope?: { userId: string; role: "admin" | "receptionist" | "doctor" | "pharmacy" }; queryKey?: string | number },
+  options?: {
+    realtimeScope?: { userId: string; role: "admin" | "receptionist" | "doctor" | "pharmacy" };
+    queryKey?: string | number;
+    /**
+     * When false, skips the initial fetch, the poll interval, and the
+     * realtime subscription entirely — for a hook that is always called
+     * (React's rules of hooks) but has no real id/scope yet for this caller,
+     * e.g. useDoctorQueue("") for a non-doctor user. Defaults to true.
+     */
+    enabled?: boolean;
+  },
 ): QueryState<T> {
   const [data, setData] = useState<T | null>(null);
   const [loading, setLoading] = useState(true);
@@ -94,8 +104,10 @@ export function useContractQuery<T>(
   fetcherRef.current = fetcher;
   const hasLoadedRef = useRef(false);
   const latestRequestIdRef = useRef(0);
+  const enabled = options?.enabled ?? true;
 
   const run = useCallback(async () => {
+    if (!enabled) return;
     const requestId = ++latestRequestIdRef.current;
     const result = await fetcherRef.current();
     if (requestId !== latestRequestIdRef.current) return; // a newer request has since superseded this one
@@ -112,21 +124,25 @@ export function useContractQuery<T>(
       setError(result.message);
     }
     setLoading(false);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     run();
-  }, [run]);
+  }, [run, enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     const interval = setInterval(run, POLL_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [run]);
+  }, [run, enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     if (!options?.realtimeScope) return;
     return subscribeToVisitEvents(options.realtimeScope, () => run());
-  }, [options?.realtimeScope?.userId, options?.realtimeScope?.role, run]);
+  }, [options?.realtimeScope?.userId, options?.realtimeScope?.role, run, enabled]);
 
   // Addendum 22, item 1c: force an immediate reset-and-refetch when the
   // caller's queryKey changes, rather than continuing to serve the

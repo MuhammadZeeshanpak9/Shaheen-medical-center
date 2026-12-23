@@ -135,6 +135,50 @@ describe("useContractQuery (Addendum 22, item 1d — a transient poll failure ne
   });
 });
 
+describe("useContractQuery (Addendum 27: enabled: false skips fetch/poll/subscribe entirely)", () => {
+  it("never calls the fetcher, never polls, and reports loading forever when enabled is false", async () => {
+    vi.useFakeTimers();
+    const fetcher = vi.fn(async (): Promise<Result<{ value: number }>> => ({ ok: true, data: { value: 1 } }));
+
+    function Harness2() {
+      const { data, loading } = useContractQuery(fetcher, { enabled: false });
+      return (
+        <div>
+          <span data-testid="value">{data ? data.value : "none"}</span>
+          <span data-testid="loading">{String(loading)}</span>
+        </div>
+      );
+    }
+
+    render(<Harness2 />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20_000);
+    });
+
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(screen.getByTestId("value")).toHaveTextContent("none");
+    expect(screen.getByTestId("loading")).toHaveTextContent("true");
+  });
+
+  it("never opens a realtime subscription when enabled is false, even with a realtimeScope given", async () => {
+    const subscribe = vi.fn(() => vi.fn());
+    vi.doMock("../../supabase/realtime", () => ({ subscribeToVisitEvents: subscribe }));
+    vi.resetModules();
+    const { useContractQuery: freshUseContractQuery } = await import("@/lib/data/mock/useContractQuery");
+    const fetcher = vi.fn(async (): Promise<Result<{ value: number }>> => ({ ok: true, data: { value: 1 } }));
+
+    function Harness3() {
+      freshUseContractQuery(fetcher, { enabled: false, realtimeScope: { userId: "", role: "doctor" } });
+      return null;
+    }
+
+    render(<Harness3 />);
+    await act(async () => {});
+    expect(subscribe).not.toHaveBeenCalled();
+    vi.doUnmock("../../supabase/realtime");
+  });
+});
+
 describe("useContractQuery (Addendum 18, item 7 — late-response guard)", () => {
   it("a slower, earlier request resolving AFTER a newer one never overwrites the newer result", async () => {
     // Two overlapping requests that resolve out of order: the first call
