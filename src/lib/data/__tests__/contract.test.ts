@@ -685,6 +685,108 @@ describe("Addendum 27: dispenseVisit's testLines validation (mock-adapter parity
   });
 });
 
+// Addendum 28: mock-adapter parity with the SQL layer's dispense_visit — a
+// prescribed test simply omitted is not billed (testsRemoved); a
+// non-prescribed test is accepted only with added:true and an active test.
+describe("Addendum 28: dispenseVisit's testLines — remove a prescribed test, add an unprescribed one", () => {
+  async function makeVisitWithTests(phone: string, testIds: string[]): Promise<string> {
+    await signIn("reception", "reception123");
+    const visitRes = await mockAdapter.registerPatientAndVisit({
+      fullName: "A28 Parity Patient",
+      phone,
+      doctorId: "u-doctor1",
+      consultationFee: 500,
+    });
+    if (!visitRes.ok) throw new Error("expected ok");
+    const visitId = visitRes.data.visit.id;
+
+    await mockAdapter.signOut();
+    await signIn("doctor1", "doctor123");
+    await mockAdapter.startConsultation(visitId);
+    const finishRes = await mockAdapter.finishVisit(visitId, { symptomIds: [], diagnosisIds: [], testIds, medicines: [] });
+    if (!finishRes.ok) throw new Error("expected ok: " + finishRes.message);
+
+    await mockAdapter.signOut();
+    await signIn("reception", "reception123");
+    const finalizeRes = await mockAdapter.finalizeCharges(visitId);
+    if (!finalizeRes.ok) throw new Error("expected ok: " + finalizeRes.message);
+
+    await mockAdapter.signOut();
+    await signIn("pharmacy", "pharmacy123");
+    return visitId;
+  }
+
+  it("rejects a non-prescribed test without added:true", async () => {
+    const visitId = await makeVisitWithTests("0311-9280001", ["t-TEST001"]);
+    // t-TEST003 (Blood Sugar Fasting) was never prescribed for this visit.
+    const res = await mockAdapter.dispenseVisit(visitId, [], [], 0, undefined, [{ testId: "t-TEST001" }, { testId: "t-TEST003" }]);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("rejects an inactive added test", async () => {
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    const deactivateRes = await mockAdapter.deactivateListItem("test", "t-TEST003");
+    expect(deactivateRes.ok).toBe(true);
+    await mockAdapter.signOut();
+
+    const visitId = await makeVisitWithTests("0311-9280002", ["t-TEST001"]);
+    const res = await mockAdapter.dispenseVisit(visitId, [], [], 0, undefined, [{ testId: "t-TEST001" }, { testId: "t-TEST003", added: true }]);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("rejects a duplicate test line regardless of prescribed/added origin", async () => {
+    const visitId = await makeVisitWithTests("0311-9280003", ["t-TEST001"]);
+    const res = await mockAdapter.dispenseVisit(visitId, [], [], 0, undefined, [
+      { testId: "t-TEST002", added: true },
+      { testId: "t-TEST002", added: true },
+    ]);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("accepts a valid added active test, billed with source 'pharmacy_added'", async () => {
+    const visitId = await makeVisitWithTests("0311-9280004", ["t-TEST001"]);
+    const res = await mockAdapter.dispenseVisit(visitId, [], [], 0, undefined, [
+      { testId: "t-TEST001" },
+      { testId: "t-TEST002", added: true },
+    ]);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    const addedItem = res.data.billItems.find((i) => i.kind === "test" && i.lineTotal === 300);
+    expect(addedItem).toMatchObject({ kind: "test", source: "pharmacy_added", lineTotal: 300 });
+  });
+
+  it("enforces the 10x-list-price rule on an added test the same as a prescribed one", async () => {
+    const visitId = await makeVisitWithTests("0311-9280005", ["t-TEST001"]);
+    // t-TEST002 list price 300; 10x cap is 3000.
+    const res = await mockAdapter.dispenseVisit(visitId, [], [], 0, undefined, [{ testId: "t-TEST002", added: true, unitPrice: 3001 }]);
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("omitting a prescribed test from testLines does not bill it and records it in testsRemoved; visit_tests-equivalent stays unchanged", async () => {
+    const visitId = await makeVisitWithTests("0311-9280006", ["t-TEST001", "t-TEST002"]);
+    // t-TEST002 is prescribed but simply left out of testLines.
+    const res = await mockAdapter.dispenseVisit(visitId, [], [], 0, undefined, [{ testId: "t-TEST001" }]);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.data.billItems.filter((i) => i.kind === "test")).toHaveLength(1);
+
+    await mockAdapter.signOut();
+    await signIn("admin", "admin123");
+    const auditRes = await mockAdapter.getAuditLog({}, { pageSize: 50 });
+    if (!auditRes.ok) throw new Error("expected ok");
+    const dispensedEvent = auditRes.data.items.find((a) => a.action === "visit_dispensed" && a.entityId === visitId);
+    const details = dispensedEvent?.details as { testsRemoved?: Array<{ testId: string; testName: string }>; testsAdded?: unknown[] } | undefined;
+    expect(details?.testsRemoved).toHaveLength(1);
+    expect(details?.testsRemoved?.[0]).toMatchObject({ testId: "t-TEST002" });
+    expect(details?.testsAdded).toHaveLength(0);
+  });
+});
+
 describe("pagination", () => {
   it("paginates large lists", async () => {
     await signIn("admin", "admin123");

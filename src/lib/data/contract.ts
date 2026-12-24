@@ -653,6 +653,15 @@ export interface DataContract {
    * billed, no error) and recorded in the `visit_dispensed` audit row's
    * `testsNotBilled`. A `testId` not prescribed for this visit, or
    * duplicated, is rejected.
+   *
+   * Addendum 28: a prescribed test simply omitted from `testLines` is not
+   * billed and is recorded in the audit row's `testsRemoved` — the doctor's
+   * own prescribed-test record is never touched by this call either way. A
+   * `testId` NOT prescribed for this visit is now accepted when the entry
+   * also carries `added: true` and the test exists and is active (billed
+   * with `bill_items.source = 'pharmacy_added'`, recorded in the audit
+   * row's `testsAdded`); otherwise it is still rejected. An `added: true`
+   * flag on a testId that IS prescribed is ignored (treated as prescribed).
    */
   dispenseVisit(
     visitId: string,
@@ -660,7 +669,7 @@ export interface DataContract {
     addedLines?: Array<{ medicineId: string; quantity: number; isPack: boolean; unitPrice?: number }>,
     discountPercent?: number,
     amountReceived?: number,
-    testLines?: Array<{ testId: string; unitPrice?: number }>,
+    testLines?: Array<{ testId: string; unitPrice?: number; added?: boolean }>,
   ): Promise<Result<{ visit: Visit; bill: Bill; billItems: BillItem[] }>>;
   getBillItems(billId: string): Promise<Result<BillItem[]>>;
   /**

@@ -99,6 +99,10 @@ export default function ReceptionReceiptPrintPage() {
         </tbody>
       </table>
 
+      {/* Addendum 28: this list is the doctor's prescribed test names, fixed
+          before pharmacy ever runs dispense_visit. It intentionally never
+          reflects pharmacy-side removals or pharmacy-added tests at
+          dispense time — reception prints before pharmacy bills. */}
       {charges.prescribedTestNames.length > 0 && (
         <div className="mt-2 text-sm">
           <p className="font-semibold">Tests (billed at pharmacy)</p>

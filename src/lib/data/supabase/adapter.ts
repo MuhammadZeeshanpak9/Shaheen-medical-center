@@ -669,6 +669,7 @@ export const supabaseAdapter: DataContract = {
       p_test_lines: testLines.map((l) => ({
         testId: l.testId,
         ...(l.unitPrice !== undefined ? { unitPrice: l.unitPrice } : {}),
+        ...(l.added !== undefined ? { added: l.added } : {}),
       })),
     });
     if (error) return mapPostgresError(error);

@@ -1142,26 +1142,38 @@ export const mockAdapter: DataContract = {
         return fail("VALIDATION_ERROR", "At least one medicine must be dispensed when billable lines exist.");
       }
 
-      // Addendum 27: validate test lines — mirrors dispense_visit's SQL
-      // exactly (duplicate check, prescribed-only check, 10x override
+      // Addendum 27/28: validate test lines — mirrors dispense_visit's SQL
+      // exactly (duplicate check, prescribed-or-added check, 10x override
       // bound, skip-when-unpriced). Reads visit.testIds/tests the same way
       // the SQL function reads visit_tests/tests from inside its own
       // SECURITY DEFINER body — this mock adapter has no RLS to bypass, but
       // keeps the same validation semantics for parity.
       const testsState = getState().tests;
       const seenTestIds = new Set<string>();
-      const billedTests: { testId: string; testName: string; listPrice: number | null; chargedPrice: number }[] = [];
+      const billedTests: { testId: string; testName: string; listPrice: number | null; chargedPrice: number; source: "prescribed" | "pharmacy_added" }[] = [];
       const testsNotBilled: { testId: string; testName: string }[] = [];
+      const testsAdded: { testId: string; testName: string; chargedPrice: number }[] = [];
       const testOverrides: { testId: string; testName: string; listPrice: number | null; chargedPrice: number }[] = [];
       for (const testLine of testLines) {
         if (seenTestIds.has(testLine.testId)) {
           return fail("VALIDATION_ERROR", `Duplicate test line for test ${testLine.testId}.`, { testId: testLine.testId });
         }
         seenTestIds.add(testLine.testId);
-        if (!visit.testIds.includes(testLine.testId)) {
-          return fail("VALIDATION_ERROR", `Test ${testLine.testId} is not prescribed for this visit.`, { testId: testLine.testId });
+        const isPrescribed = visit.testIds.includes(testLine.testId);
+        let test = testsState.find((t) => t.id === testLine.testId);
+        let source: "prescribed" | "pharmacy_added";
+        if (isPrescribed) {
+          source = "prescribed";
+        } else {
+          if (!testLine.added) {
+            return fail("VALIDATION_ERROR", `Test ${testLine.testId} is not prescribed for this visit and was not added by pharmacy.`, { testId: testLine.testId });
+          }
+          test = testsState.find((t) => t.id === testLine.testId && t.isActive);
+          if (!test) {
+            return fail("VALIDATION_ERROR", `Test ${testLine.testId} is not prescribed for this visit, or is not an active test.`, { testId: testLine.testId });
+          }
+          source = "pharmacy_added";
         }
-        const test = testsState.find((t) => t.id === testLine.testId);
         const testName = test?.name ?? "Unknown test";
         const listPrice = test?.pricePerTest ?? null;
         const hasOverride = testLine.unitPrice !== undefined && testLine.unitPrice !== null;
@@ -1178,12 +1190,18 @@ export const mockAdapter: DataContract = {
           testsNotBilled.push({ testId: testLine.testId, testName });
           continue;
         }
-        billedTests.push({ testId: testLine.testId, testName, listPrice, chargedPrice: effectivePrice });
+        billedTests.push({ testId: testLine.testId, testName, listPrice, chargedPrice: effectivePrice, source });
+        if (source === "pharmacy_added") {
+          testsAdded.push({ testId: testLine.testId, testName, chargedPrice: effectivePrice });
+        }
         if (hasOverride && effectivePrice !== listPrice) {
           testOverrides.push({ testId: testLine.testId, testName, listPrice, chargedPrice: effectivePrice });
         }
       }
       const testsTotal = sumTotals(billedTests.map((t) => t.chargedPrice));
+      const testsRemoved = visit.testIds
+        .filter((testId) => !seenTestIds.has(testId))
+        .map((testId) => ({ testId, testName: testsState.find((t) => t.id === testId)?.name ?? "Unknown test" }));
 
       // Check stock sufficiency (ascending medicine id order, same as the real lock ordering would use).
       const medicineIdsSorted = Array.from(aggregated.keys()).sort();
@@ -1256,8 +1274,9 @@ export const mockAdapter: DataContract = {
             displayName: custom.customText,
           });
         }
-        // Addendum 27: one bill_items row per billed test (never for a
-        // skipped, unpriced one — those produce no row at all).
+        // Addendum 27/28: one bill_items row per billed test (never for a
+        // skipped, unpriced one — those produce no row at all), source
+        // 'prescribed' or 'pharmacy_added' per test.
         for (const test of billedTests) {
           const total = roundMoney(test.chargedPrice);
           lineTotals.push(total);
@@ -1270,7 +1289,7 @@ export const mockAdapter: DataContract = {
             isPack: false,
             pricePerUnit: test.chargedPrice,
             lineTotal: total,
-            source: "prescribed",
+            source: test.source,
             kind: "test",
             lineName: test.testName,
             displayName: test.testName,
@@ -1339,10 +1358,12 @@ export const mockAdapter: DataContract = {
         medicineTotal: bill!.medicineTotal,
         amountReceived: received,
         pending: bill!.medicineTotal - received,
-        // Addendum 27.
+        // Addendum 27/28.
         testsBilledCount: billedTests.length,
         testsTotal,
         testsNotBilled,
+        testsAdded,
+        testsRemoved,
       });
       const pharmacyAdded = createdBillItems.filter((i) => i.source === "pharmacy_added");
       if (pharmacyAdded.length > 0) {

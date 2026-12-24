@@ -36,11 +36,21 @@ interface AddedLineState {
   unitPriceOverride: string;
 }
 
-// Addendum 27: a prescribed test's price input, prefilled from the list
-// price (or empty if none). A test is billed iff this holds a valid
-// positive number when the form is submitted — no separate include toggle,
-// matching the custom-medicine-line convention.
+// Addendum 27/28: a prescribed test's price input, prefilled from the list
+// price (or empty if none). A test is billed iff `include` is checked AND
+// this holds a valid positive number when the form is submitted.
 interface TestLineState {
+  testId: string;
+  testName: string;
+  listPrice: number | null;
+  priceInput: string;
+  include: boolean;
+}
+
+// Addendum 28: a test the doctor did not prescribe, chosen by pharmacy at
+// dispense time via the "+ Add a test…" search — mirrors AddedLineState.
+interface AddedTestLineState {
+  key: string;
   testId: string;
   testName: string;
   listPrice: number | null;
@@ -75,8 +85,9 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
   const submittingRef = useRef(false);
   const [balanceRefreshToken, setBalanceRefreshToken] = useState(0);
 
-  // Addendum 27: seeded once per visit, from the prescribed tests. Price
+  // Addendum 27/28: seeded once per visit, from the prescribed tests. Price
   // input prefilled with the list price, or left empty when there is none.
+  // Include defaults to checked, same as a prescribed medicine line.
   const [testLines, setTestLines] = useState<TestLineState[]>([]);
   const testLinesSeededRef = useRef(false);
   if (visitTests && !testLinesSeededRef.current) {
@@ -87,12 +98,39 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
         testName: t.testName,
         listPrice: t.listPrice,
         priceInput: t.listPrice != null ? String(t.listPrice) : "",
+        include: true,
       })),
     );
   }
+  const [addedTestLines, setAddedTestLines] = useState<AddedTestLineState[]>([]);
+  const [addTestQuery, setAddTestQuery] = useState("");
+  const { data: allTests } = useContractQuery(() => data.getTests(), undefined);
 
   function updateTestLinePrice(testId: string, priceInput: string) {
     setTestLines((prev) => prev.map((t) => (t.testId === testId ? { ...t, priceInput } : t)));
+  }
+
+  function updateAddedTestLinePrice(key: string, priceInput: string) {
+    setAddedTestLines((prev) => prev.map((t) => (t.key === key ? { ...t, priceInput } : t)));
+  }
+
+  function removeAddedTestLine(key: string) {
+    setAddedTestLines((prev) => prev.filter((t) => t.key !== key));
+  }
+
+  // Addendum 28: tests not already listed (prescribed or already added),
+  // active only — mirrors addSuggestions for medicines.
+  const addTestSuggestions = useMemo(() => {
+    if (!allTests) return [];
+    const q = addTestQuery.trim().toLowerCase();
+    if (!q) return [];
+    const alreadyListed = new Set([...testLines.map((t) => t.testId), ...addedTestLines.map((t) => t.testId)]);
+    return allTests.filter((t) => t.isActive && !alreadyListed.has(t.id) && (t.name.toLowerCase().includes(q) || t.code.toLowerCase().includes(q))).slice(0, 8);
+  }, [allTests, addTestQuery, testLines, addedTestLines]);
+
+  function addTest(testId: string, testName: string, listPrice: number | null) {
+    setAddedTestLines((prev) => [...prev, { key: `${testId}-${Date.now()}`, testId, testName, listPrice, priceInput: listPrice != null ? String(listPrice) : "" }]);
+    setAddTestQuery("");
   }
 
   const fetchVisitMedicineBalance = useCallback(() => data.getVisitMedicineBalance(visit.id), [visit.id]);
@@ -161,22 +199,43 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
     return { lineTotals: totals, addedLineTotals: addedTotals, medicinesSubtotal: sumTotals([...totals, ...addedTotals]) };
   }, [lines, addedLines, medicinesList]);
 
-  // Addendum 27: a test is billed iff its price input currently holds a
-  // valid positive number — this always matches what's about to happen,
-  // since the per-row "Not billed" label and the summary line above the
-  // confirm button are both computed from this same state.
-  const { testsSubtotal, testsNotBilled } = useMemo(() => {
+  // Addendum 27/28: an included test is billed iff its price input
+  // currently holds a valid positive number — this always matches what's
+  // about to happen, since the per-row "Not billed"/"Removed" labels and
+  // the summary lines above the confirm button are all computed from this
+  // same state. An unchecked prescribed test is "Removed", never "Not
+  // billed" (that label is reserved for an included-but-unpriced test).
+  const { testsSubtotal, testsNotBilled, removedCount } = useMemo(() => {
     const billed: number[] = [];
     const notBilled: TestLineState[] = [];
+    let removed = 0;
     for (const t of testLines) {
+      if (!t.include) {
+        removed += 1;
+        continue;
+      }
       const price = Number(t.priceInput);
       if (t.priceInput.trim() !== "" && Number.isFinite(price) && price > 0) billed.push(price);
       else notBilled.push(t);
     }
-    return { testsSubtotal: sumTotals(billed), testsNotBilled: notBilled };
-  }, [testLines]);
+    for (const t of addedTestLines) {
+      const price = Number(t.priceInput);
+      if (t.priceInput.trim() !== "" && Number.isFinite(price) && price > 0) billed.push(price);
+      else notBilled.push({ testId: t.testId, testName: t.testName, listPrice: t.listPrice, priceInput: t.priceInput, include: true });
+    }
+    return { testsSubtotal: sumTotals(billed), testsNotBilled: notBilled, removedCount: removed };
+  }, [testLines, addedTestLines]);
 
   const medicineTotal = sumTotals([medicinesSubtotal, testsSubtotal]);
+
+  // Addendum 28: the backend still raises "at least one medicine must be
+  // dispensed" whenever this visit has any prescribed inventory medicine
+  // and none end up included — that guard is untouched and must not be
+  // fought here. The 0-bill confirmation is offered only for a tests-only
+  // visit (no prescribed inventory medicine at all) with nothing billable.
+  const hasPrescribedMedicines = visit.medicines.some((m) => m.medicineId !== null);
+  const nothingBillable = medicineTotal === 0 && !hasPrescribedMedicines;
+  const [confirmingZeroBill, setConfirmingZeroBill] = useState(false);
 
   async function handleDispense() {
     if (submittingRef.current) return;
@@ -207,15 +266,25 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
           ...(override !== undefined ? { unitPrice: override } : {}),
         };
       });
-      // Addendum 27: only tests with a currently-valid, positive price are
-      // sent — an unpriced/invalid row is simply omitted, never billed,
-      // matching the per-row "Not billed" label shown for the same state.
-      const dispenseTestLines = testLines
-        .filter((t) => {
-          const price = Number(t.priceInput);
-          return t.priceInput.trim() !== "" && Number.isFinite(price) && price > 0;
-        })
-        .map((t) => ({ testId: t.testId, unitPrice: Number(t.priceInput) }));
+      // Addendum 27/28: only included tests with a currently-valid, positive
+      // price are sent — an unincluded (removed) row or an unpriced/invalid
+      // row is simply omitted, never billed. A removed prescribed test is
+      // never sent at all, so the backend records it in testsRemoved.
+      const dispenseTestLines = [
+        ...testLines
+          .filter((t) => {
+            if (!t.include) return false;
+            const price = Number(t.priceInput);
+            return t.priceInput.trim() !== "" && Number.isFinite(price) && price > 0;
+          })
+          .map((t) => ({ testId: t.testId, unitPrice: Number(t.priceInput) })),
+        ...addedTestLines
+          .filter((t) => {
+            const price = Number(t.priceInput);
+            return t.priceInput.trim() !== "" && Number.isFinite(price) && price > 0;
+          })
+          .map((t) => ({ testId: t.testId, unitPrice: Number(t.priceInput), added: true })),
+      ];
       const received = amountReceived.trim() === "" ? undefined : Number(amountReceived);
       const res = await data.dispenseVisit(visit.id, dispenseLines, dispenseAddedLines, discountPercent, received, dispenseTestLines);
       if (!res.ok) {
@@ -233,6 +302,20 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
       submittingRef.current = false;
       setSubmitting(false);
     }
+  }
+
+  // Addendum 28: a tests-only visit with everything removed/unpriced needs
+  // an explicit confirmation before closing the visit on a 0 bill — a
+  // visit with prescribed medicines left unchecked instead falls straight
+  // through to the backend's own existing "at least one medicine must be
+  // dispensed" validation message, unchanged from before this addendum.
+  function handleConfirmClick() {
+    if (nothingBillable && !confirmingZeroBill) {
+      setConfirmingZeroBill(true);
+      return;
+    }
+    setConfirmingZeroBill(false);
+    void handleDispense();
   }
 
   return (
@@ -402,23 +485,32 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
         </table>
       )}
 
-      {testLines.length > 0 && (
+      {(testLines.length > 0 || addedTestLines.length > 0) && (
         <div className="mt-4">
           <h4 className="mb-1 text-sm font-semibold text-navy">Tests</h4>
           <table className="w-full text-left text-sm">
             <thead>
               <tr className="border-b border-line text-navy/60">
+                <th className="py-1">Include</th>
                 <th className="py-1">Test</th>
                 <th className="py-1">Price</th>
                 <th className="py-1">Line total</th>
+                <th className="py-1"></th>
               </tr>
             </thead>
             <tbody>
               {testLines.map((t) => {
                 const price = Number(t.priceInput);
-                const billed = t.priceInput.trim() !== "" && Number.isFinite(price) && price > 0;
+                const billed = t.include && t.priceInput.trim() !== "" && Number.isFinite(price) && price > 0;
                 return (
-                  <tr key={t.testId} className="border-b border-line/60">
+                  <tr key={t.testId} className={`border-b border-line/60 ${!t.include ? "opacity-50" : ""}`}>
+                    <td className="py-1">
+                      <input
+                        type="checkbox"
+                        checked={t.include}
+                        onChange={(e) => setTestLines((prev) => prev.map((x) => (x.testId === t.testId ? { ...x, include: e.target.checked } : x)))}
+                      />
+                    </td>
                     <td className="py-1">{t.testName}</td>
                     <td className="py-1">
                       <input
@@ -426,12 +518,54 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
                         min="0"
                         step="0.01"
                         value={t.priceInput}
+                        disabled={!t.include}
                         onChange={(e) => updateTestLinePrice(t.testId, e.target.value)}
                         placeholder={t.listPrice != null ? String(t.listPrice) : "No price in the list — enter the price to bill this test"}
                         className="w-56 rounded border border-line px-2 py-1"
                       />
                     </td>
+                    <td className="py-1">
+                      {!t.include ? (
+                        <span className="text-navy/50">Removed</span>
+                      ) : billed ? (
+                        formatMoney(price)
+                      ) : (
+                        <span className="font-semibold text-red-600">Not billed</span>
+                      )}
+                    </td>
+                    <td className="py-1"></td>
+                  </tr>
+                );
+              })}
+              {addedTestLines.map((t) => {
+                const price = Number(t.priceInput);
+                const billed = t.priceInput.trim() !== "" && Number.isFinite(price) && price > 0;
+                return (
+                  <tr key={t.key} className="border-b border-line/60 bg-teal/5">
+                    <td className="py-1">
+                      <input type="checkbox" checked disabled />
+                    </td>
+                    <td className="py-1">
+                      {t.testName}
+                      <span className="ml-1 text-xs text-teal">(added at pharmacy)</span>
+                    </td>
+                    <td className="py-1">
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={t.priceInput}
+                        onChange={(e) => updateAddedTestLinePrice(t.key, e.target.value)}
+                        placeholder={t.listPrice != null ? String(t.listPrice) : "No price in the list — enter the price to bill this test"}
+                        className="w-56 rounded border border-line px-2 py-1"
+                      />
+                    </td>
                     <td className="py-1">{billed ? formatMoney(price) : <span className="font-semibold text-red-600">Not billed</span>}</td>
+                    <td className="py-1">
+                      <button onClick={() => removeAddedTestLine(t.key)} className="text-xs text-red-600 underline">
+                        Remove
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
@@ -461,6 +595,27 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
         )}
       </div>
 
+      <div className="relative mt-2">
+        <input
+          type="text"
+          value={addTestQuery}
+          onChange={(e) => setAddTestQuery(e.target.value)}
+          placeholder="+ Add a test not prescribed by the doctor…"
+          className="w-full rounded border border-line px-2 py-1 text-sm"
+        />
+        {addTestSuggestions.length > 0 && (
+          <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded border border-line bg-white text-sm shadow-md">
+            {addTestSuggestions.map((t) => (
+              <li key={t.id}>
+                <button onClick={() => addTest(t.id, t.name, t.pricePerTest ?? null)} className="block w-full px-2 py-1 text-left hover:bg-sky">
+                  {t.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       <div className="mt-3 flex flex-col items-end gap-1 text-sm">
         <div className="flex items-center gap-2">
           <label htmlFor="discountPercent" className="text-navy/70">
@@ -478,7 +633,12 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
           />
         </div>
         <div className="text-navy/70">Medicines subtotal: {formatMoney(medicinesSubtotal)}</div>
-        {testLines.length > 0 && <div className="text-navy/70">Tests subtotal: {formatMoney(testsSubtotal)}</div>}
+        {(testLines.length > 0 || addedTestLines.length > 0) && <div className="text-navy/70">Tests subtotal: {formatMoney(testsSubtotal)}</div>}
+        {removedCount > 0 && (
+          <div className="text-navy/50">
+            {removedCount} prescribed test{removedCount > 1 ? "s" : ""} removed from this bill
+          </div>
+        )}
         {discountPercent > 0 && (
           <div className="text-navy/70">
             Discount ({discountPercent}%): -{formatMoney(medicineTotal * (discountPercent / 100))}
@@ -511,8 +671,12 @@ export default function DispenseForm({ visit, onDispensed }: { visit: Visit; onD
 
       {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
 
-      <PortalButton onClick={handleDispense} disabled={submitting} className="mt-3">
-        {submitting ? "Dispensing…" : "Confirm & print receipt"}
+      {confirmingZeroBill && (
+        <p className="mt-2 text-sm font-semibold text-amber-700">No items are being billed. Close this visit with a 0 bill?</p>
+      )}
+
+      <PortalButton onClick={handleConfirmClick} disabled={submitting} className="mt-3">
+        {submitting ? "Dispensing…" : confirmingZeroBill ? "Yes, close with a 0 bill" : "Confirm & print receipt"}
       </PortalButton>
 
       <div className="mt-4 border-t border-line pt-3">

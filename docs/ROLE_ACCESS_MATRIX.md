@@ -178,3 +178,20 @@ Business consequence: a patient who is prescribed tests but never visits the
 pharmacy counter is never charged for them — tests are billed only at the
 moment pharmacy dispenses, on the same bill as medicines, never drafted into
 `visit_charges` at reception.
+
+## Addendum 28 — pharmacy may remove a prescribed test or add an unprescribed one (migration 0038)
+
+`dispense_visit`'s `p_test_lines` validation (same RPC, 0038 replaces 0037's
+version, still SECURITY DEFINER, still reads `visit_tests`/`tests` only from
+inside its own function body) now accepts a `testId` NOT in this visit's
+`visit_tests` when the line carries `"added": true` and the test exists and
+`is_active = true` — billed with `bill_items.source = 'pharmacy_added'`
+(the enum value has existed since migration 0001; no new value added). A
+prescribed `testId` simply omitted from `p_test_lines` is not billed and is
+recorded in the `visit_dispensed` audit row's new `testsRemoved` array;
+`visit_tests` itself is never written to by `dispense_visit` either way — the
+doctor's prescribed-test record is untouched regardless of what pharmacy
+bills. No RLS policy on `visit_tests`/`visits`/`tests` is added or widened by
+this migration; pharmacy's read access for the add-a-test search is the
+existing `getTests()` method (already permitted to pharmacy/admin via its
+own existing grants), which is unaffected by this migration.

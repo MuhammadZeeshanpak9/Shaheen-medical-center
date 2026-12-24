@@ -3349,6 +3349,130 @@ async function main() {
   }
 
   // =======================================================================
+  // Addendum 28: pharmacy may remove a prescribed test or add an
+  // unprescribed one at dispense time (migration 0038).
+  // =======================================================================
+  {
+    const alphaTestRes = await db.query(`insert into tests (code, name, price_per_test) values ('TEST910', 'Alpha', 344) returning id`);
+    const alphaTestId = alphaTestRes.rows[0].id;
+    const removedTestRes = await db.query(`insert into tests (code, name, price_per_test) values ('TEST911', 'Test', 333) returning id`);
+    const removedTestId = removedTestRes.rows[0].id;
+    const addedTestRes = await db.query(`insert into tests (code, name, price_per_test) values ('TEST912', 'A28 Added Test', 500) returning id`);
+    const addedTestId = addedTestRes.rows[0].id;
+    const inactiveTestRes = await db.query(`insert into tests (code, name, price_per_test, is_active) values ('TEST913', 'A28 Inactive Test', 50, false) returning id`);
+    const inactiveTestId = inactiveTestRes.rows[0].id;
+    const a28MedRes = await db.query(`insert into medicines (code, name, units_per_pack, price_per_unit, stock_on_hand) values ('MED970', 'A28 Med', 1, 95, 100) returning id`);
+    const a28MedId = a28MedRes.rows[0].id;
+
+    const visitRes = await asRole(receptionUserId, () =>
+      db.query(`select * from register_patient_and_visit('A28 Patient', '0305-1234590', 35, 'male', 'Z20', '${doctorUserId}'::uuid, 1000)`),
+    );
+    const vId = visitRes.rows[0].visit_id;
+    await asRole(doctorUserId, () => db.query(`select start_consultation('${vId}'::uuid)`));
+    await asRole(doctorUserId, () =>
+      db.query(
+        `select finish_visit('${vId}'::uuid, '{}'::jsonb, '{}'::uuid[], '{}'::uuid[], array['${alphaTestId}','${removedTestId}']::uuid[], '[{"medicineId": "${a28MedId}", "customText": null, "quantity": 1, "isPack": false}]'::jsonb)`,
+      ),
+    );
+    const vmId = (await db.query(`select id from visit_medicines where visit_id = '${vId}'::uuid`)).rows[0].id;
+
+    // Non-prescribed test without added:true -> rejected.
+    {
+      const testLines = `[{"testId":"${addedTestId}"}]`;
+      const { threw, message } = await expectThrow(() =>
+        asRole(pharmacyUserId, () =>
+          db.query(
+            `select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false}]'::jsonb, '[]'::jsonb, 0, null, '${testLines}'::jsonb)`,
+          ),
+        ),
+      );
+      record("Addendum 28: a non-prescribed test without added:true is rejected", threw && message.includes("VALIDATION_ERROR"), message);
+    }
+    // Non-prescribed, added:true, but INACTIVE -> rejected.
+    {
+      const testLines = `[{"testId":"${inactiveTestId}","added":true}]`;
+      const { threw, message } = await expectThrow(() =>
+        asRole(pharmacyUserId, () =>
+          db.query(
+            `select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false}]'::jsonb, '[]'::jsonb, 0, null, '${testLines}'::jsonb)`,
+          ),
+        ),
+      );
+      record("Addendum 28: a non-prescribed, added:true, but INACTIVE test is rejected", threw && message.includes("VALIDATION_ERROR"), message);
+    }
+    // Duplicate test line is still rejected regardless of prescribed/added origin.
+    {
+      const testLines = `[{"testId":"${addedTestId}","added":true},{"testId":"${addedTestId}","added":true}]`;
+      const { threw, message } = await expectThrow(() =>
+        asRole(pharmacyUserId, () =>
+          db.query(
+            `select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false}]'::jsonb, '[]'::jsonb, 0, null, '${testLines}'::jsonb)`,
+          ),
+        ),
+      );
+      record("Addendum 28: a duplicate test line is rejected regardless of added origin", threw && message.includes("VALIDATION_ERROR"), message);
+    }
+    // 10x rule still enforced on an added test.
+    {
+      const testLines = `[{"testId":"${addedTestId}","added":true,"unitPrice":5001}]`;
+      const { threw, message } = await expectThrow(() =>
+        asRole(pharmacyUserId, () =>
+          db.query(
+            `select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false}]'::jsonb, '[]'::jsonb, 0, null, '${testLines}'::jsonb)`,
+          ),
+        ),
+      );
+      record("Addendum 28: the 10x-list-price rule is enforced on an added test", threw && message.includes("VALIDATION_ERROR"), message);
+    }
+
+    // --- Exact fixture per plan correction: medicines subtotal 95;
+    // prescribed tests Alpha (344, billed) and Test (333, OMITTED -> must
+    // land in testsRemoved); one ADDED active test priced 500; discount 0.
+    // Expected pharmacy subtotal = 95 + 344 + 500 = 939, medicine_total 939. ---
+    {
+      const testLines = `[{"testId":"${alphaTestId}","unitPrice":344},{"testId":"${addedTestId}","added":true,"unitPrice":500}]`;
+      const res = await asRole(pharmacyUserId, () =>
+        db.query(
+          `select * from dispense_visit('${vId}'::uuid, '[{"visitMedicineId": "${vmId}", "quantity": 1, "isPack": false, "unitPrice": 95}]'::jsonb, '[]'::jsonb, 0, null, '${testLines}'::jsonb)`,
+        ),
+      );
+      const billId = res.rows[0].bill_id;
+      record("Addendum 28: pharmacy subtotal = medicines 95 + prescribed Alpha 344 + added test 500 = 939", Number(res.rows[0].medicine_total) === 939, JSON.stringify(res.rows[0]));
+
+      const items = await db.query(`select kind, test_id, source, line_total from bill_items where bill_id = '${billId}'::uuid and kind = 'test' order by source`);
+      const alphaItem = items.rows.find((r) => r.test_id === alphaTestId);
+      const addedItem = items.rows.find((r) => r.test_id === addedTestId);
+      record(
+        "Addendum 28: exactly 2 bill_items test rows — Alpha source='prescribed', added test source='pharmacy_added'",
+        items.rows.length === 2 && alphaItem?.source === "prescribed" && addedItem?.source === "pharmacy_added" && Number(addedItem?.line_total) === 500,
+        JSON.stringify(items.rows),
+      );
+
+      const auditRes = await db.query(`select details from audit_log where action = 'visit_dispensed' and entity_id = '${vId}'::text order by created_at desc limit 1`);
+      const details = auditRes.rows[0].details;
+      record(
+        "Addendum 28: testsRemoved contains exactly the omitted prescribed test 'Test' (333)",
+        Array.isArray(details.testsRemoved) && details.testsRemoved.length === 1 && details.testsRemoved[0].testId === removedTestId,
+        JSON.stringify(details.testsRemoved),
+      );
+      record(
+        "Addendum 28: testsAdded contains the added test with its charged price (500)",
+        Array.isArray(details.testsAdded) && details.testsAdded.length === 1 && details.testsAdded[0].testId === addedTestId && Number(details.testsAdded[0].chargedPrice) === 500,
+        JSON.stringify(details.testsAdded),
+      );
+
+      const visitTestsAfter = await db.query(`select test_id from visit_tests where visit_id = '${vId}'::uuid order by test_id`);
+      const stillPrescribed = visitTestsAfter.rows.map((r) => r.test_id).sort();
+      const expectedPrescribed = [alphaTestId, removedTestId].sort();
+      record(
+        "Addendum 28: visit_tests is unchanged after dispense — the doctor's prescribed-test record is untouched (removed test is not deleted from visit_tests, added test is not inserted into it)",
+        JSON.stringify(stillPrescribed) === JSON.stringify(expectedPrescribed),
+        JSON.stringify(stillPrescribed),
+      );
+    }
+  }
+
+  // =======================================================================
   // Addendum 23, Phase 2, Stage 6: list_audit_log_readable.
   // =======================================================================
   {
