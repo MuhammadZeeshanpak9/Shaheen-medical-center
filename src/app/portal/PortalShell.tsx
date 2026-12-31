@@ -15,7 +15,12 @@ export default function PortalShell({ children }: { children: React.ReactNode })
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!loading && !user) router.replace("/login");
+    // Addendum 30: same neutral ?reason=session param the server-side
+    // portal layout guard uses for an expired session — this branch covers
+    // the other case that lands here with no user: a valid Supabase session
+    // whose profile is missing or inactive (getCurrentUser returns ok(null)
+    // rather than an error for that case).
+    if (!loading && !user) router.replace("/login?reason=session");
   }, [loading, user, router]);
 
   if (loading) {

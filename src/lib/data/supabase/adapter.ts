@@ -35,6 +35,19 @@ import type {
 import { createClient } from "@/lib/supabase/client";
 import { mapPostgresError, ok } from "./error-mapping";
 import { karachiDateKey, karachiDayBounds } from "@/lib/datetime";
+import { normalizePkPhone } from "@/lib/phone";
+
+/**
+ * Addendum 30: escapes a value for safe embedding inside a PostgREST `.or()`
+ * filter string, whose own syntax uses `,` to separate conditions and `()`
+ * for grouping — an unescaped value containing either breaks the filter
+ * (or, worse, silently changes which rows it matches). Per PostgREST's own
+ * documented escaping rule: wrap the value in double quotes, backslash-
+ * escaping any internal `"` or `\`.
+ */
+function escapePostgrestOrValue(value: string): string {
+  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
 
 // Lazily instantiated: this module is statically imported by src/lib/data/index.ts
 // even when NEXT_PUBLIC_DATA_MODE=mock, so creating the client eagerly at module
@@ -390,8 +403,23 @@ export const supabaseAdapter: DataContract = {
     if (/^smc/i.test(q) || (/^\d+$/.test(q) && q.length <= 6)) {
       const normalizedCode = q.toUpperCase().startsWith("SMC") ? q.toUpperCase() : `SMC-${q.padStart(6, "0")}`;
       builder = builder.ilike("patient_code", normalizedCode);
+    } else if (isPharmacy) {
+      builder = builder.ilike("full_name", `%${q}%`);
     } else {
-      builder = isPharmacy ? builder.ilike("full_name", `%${q}%`) : builder.ilike("phone", `%${q.replace(/\D/g, "")}%`);
+      // Addendum 30: always match the name. Only ALSO try a phone match
+      // when the query normalizes as a phone number or has 3+ digits —
+      // never for a purely alphabetic query, which would otherwise build
+      // an empty/near-empty phone.ilike pattern matching every row.
+      const digits = q.replace(/\D/g, "");
+      const normalized = normalizePkPhone(q);
+      const nameClause = `full_name.ilike.${escapePostgrestOrValue(`%${q}%`)}`;
+      if (normalized) {
+        builder = builder.or(`${nameClause},phone.eq.${normalized}`);
+      } else if (digits.length >= 3) {
+        builder = builder.or(`${nameClause},phone.ilike.${escapePostgrestOrValue(`%${digits}%`)}`);
+      } else {
+        builder = builder.ilike("full_name", `%${q}%`);
+      }
     }
     const { data, error, count } = await builder.range(from, to);
     if (error) return mapPostgresError(error);

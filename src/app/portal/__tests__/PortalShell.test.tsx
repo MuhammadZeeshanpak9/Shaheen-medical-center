@@ -1,28 +1,33 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 let currentPathname = "/portal/reception";
+const replaceMock = vi.fn();
 vi.mock("next/navigation", () => ({
   usePathname: () => currentPathname,
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => ({ replace: replaceMock }),
 }));
 
+let mockUser: { id: string; fullName: string; role: string } | null = {
+  id: "u-reception1",
+  fullName: "Rina Receptionist",
+  role: "receptionist",
+};
 vi.mock("@/lib/data/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/data/hooks")>();
   return {
     ...actual,
-    useCurrentUser: () => ({
-      data: { id: "u-reception1", fullName: "Rina Receptionist", role: "receptionist" },
-      loading: false,
-    }),
+    useCurrentUser: () => ({ data: mockUser, loading: false }),
   };
 });
 
 afterEach(() => {
   cleanup();
   currentPathname = "/portal/reception";
+  mockUser = { id: "u-reception1", fullName: "Rina Receptionist", role: "receptionist" };
+  replaceMock.mockClear();
 });
 
 describe("PortalShell — print-route bypass (Addendum 24)", () => {
@@ -42,5 +47,21 @@ describe("PortalShell — print-route bypass (Addendum 24)", () => {
 
     expect(screen.queryByText(/Shaheen Medical Center — Staff Portal/i)).not.toBeInTheDocument();
     expect(screen.getByText("receipt content")).toBeInTheDocument();
+  });
+});
+
+// Addendum 30: a valid Supabase session with no/inactive profile reaches
+// PortalShell with user === null (getCurrentUser returns ok(null) for that
+// case) — must redirect to the same neutral ?reason=session param the
+// server-side portal layout guard uses for an expired session, never land
+// silently with no explanation.
+describe("PortalShell — no user redirects with a neutral ?reason=session param (Addendum 30)", () => {
+  it("redirects to /login?reason=session when useCurrentUser has no user", async () => {
+    mockUser = null;
+    const PortalShell = (await import("@/app/portal/PortalShell")).default;
+    render(<PortalShell>{<p>page content</p>}</PortalShell>);
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/login?reason=session"));
+    expect(screen.queryByText("page content")).not.toBeInTheDocument();
   });
 });

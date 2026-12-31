@@ -23,6 +23,11 @@ export default function PendingBalanceBadge({
   refreshToken?: number;
 }) {
   const [balance, setBalance] = useState<number | null>(null);
+  // Addendum 30: a failed poll must never erase an already-successfully-
+  // loaded balance — hasLoadedOnce latches true forever on the first success,
+  // so "Balance unavailable" only ever shows when NO balance has ever loaded.
+  const [hasLoadedOnce, setHasLoadedOnce] = useState(false);
+  const [failed, setFailed] = useState(false);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
 
@@ -31,7 +36,14 @@ export default function PendingBalanceBadge({
 
     async function load() {
       const res = await fetcherRef.current();
-      if (!cancelled && res.ok) setBalance(res.data);
+      if (cancelled) return;
+      if (res.ok) {
+        setBalance(res.data);
+        setHasLoadedOnce(true);
+        setFailed(false);
+      } else {
+        setFailed(true);
+      }
     }
 
     load();
@@ -41,6 +53,14 @@ export default function PendingBalanceBadge({
       clearInterval(interval);
     };
   }, [refreshToken]);
+
+  if (failed && !hasLoadedOnce) {
+    return (
+      <span className="rounded-full bg-navy/10 px-2 py-0.5 text-xs font-semibold text-navy/60" title="Could not load this patient's pending balance.">
+        Balance unavailable
+      </span>
+    );
+  }
 
   if (balance === null || balance <= 0) return null;
 

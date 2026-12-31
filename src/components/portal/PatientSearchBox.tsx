@@ -6,7 +6,7 @@ import type { Patient, PharmacyPatientView } from "@/lib/data/contract";
 
 export default function PatientSearchBox({
   onSelect,
-  placeholder = "Search by patient code or phone number…",
+  placeholder = "Search by name, patient code or phone number…",
 }: {
   onSelect: (patient: Patient | PharmacyPatientView) => void;
   placeholder?: string;

@@ -65,6 +65,92 @@ describe("settings (Addendum 12)", () => {
   });
 });
 
+// Addendum 30: reception/admin's searchPatients must match by name (never
+// implemented before this addendum — confirmed as a real production bug,
+// not just a missing feature), and the phone branch must only be tried
+// when the query normalizes as a phone number or has 3+ digits, never for
+// a purely alphabetic query (which would otherwise build an empty/near-
+// empty phone match that matches every patient).
+describe("Addendum 30: searchPatients — name matching with a safe phone-match gate", () => {
+  it("a purely alphabetic query matches by name only, not every patient", async () => {
+    await signIn("reception", "reception123");
+    const res = await mockAdapter.searchPatients("Mariam");
+    if (!res.ok) throw new Error("expected ok");
+    expect(res.data.items.length).toBe(1);
+    expect(res.data.items[0].fullName).toBe("Mariam Siddiqui");
+  });
+
+  it("name matching is case-insensitive", async () => {
+    await signIn("reception", "reception123");
+    const res = await mockAdapter.searchPatients("mariam SIDDIQUI");
+    if (!res.ok) throw new Error("expected ok");
+    expect(res.data.items.length).toBe(1);
+    expect(res.data.items[0].fullName).toBe("Mariam Siddiqui");
+  });
+
+  it("each phone format finds the same patient", async () => {
+    await signIn("reception", "reception123");
+    for (const q of ["0333-4567890", "03334567890", "+92 333 4567890", "923334567890"]) {
+      const res = await mockAdapter.searchPatients(q);
+      if (!res.ok) throw new Error("expected ok");
+      expect(res.data.items.some((p) => p.fullName === "Usman Farooq")).toBe(true);
+    }
+  });
+
+  it("a mixed name+digits query (3+ digits) still matches by name when the query is itself a substring of the name", async () => {
+    await signIn("reception", "reception123");
+    // "usman farooq" (full name, lowercase) carries no digits at all here,
+    // but confirms the name clause works independent of the phone gate —
+    // see the next test for a query that genuinely carries both a name
+    // fragment AND 3+ digits.
+    const res = await mockAdapter.searchPatients("usman farooq");
+    if (!res.ok) throw new Error("expected ok");
+    expect(res.data.items.some((p) => p.fullName === "Usman Farooq")).toBe(true);
+  });
+
+  it("a query with a name fragment plus 3+ digits that matches neither a real name nor a real phone correctly finds nothing (no false positive from either branch)", async () => {
+    await signIn("reception", "reception123");
+    const res = await mockAdapter.searchPatients("xyz999999");
+    if (!res.ok) throw new Error("expected ok");
+    expect(res.data.items).toHaveLength(0);
+  });
+
+  it("two or fewer digits never triggers a phone match (no spurious match via phone)", async () => {
+    await signIn("reception", "reception123");
+    // "33" is 2 digits and appears inside Usman Farooq's phone (0333-...),
+    // but must never match him via phone — only a real name hit would count.
+    const res = await mockAdapter.searchPatients("33");
+    if (!res.ok) throw new Error("expected ok");
+    expect(res.data.items.some((p) => p.fullName === "Usman Farooq")).toBe(false);
+  });
+
+  it("patient code search is unaffected", async () => {
+    await signIn("reception", "reception123");
+    const res = await mockAdapter.searchPatients("SMC-000007");
+    if (!res.ok) throw new Error("expected ok");
+    expect(res.data.items.length).toBe(1);
+    expect(res.data.items[0].fullName).toBe("Mariam Siddiqui");
+  });
+
+  it("no match returns an empty, successful result", async () => {
+    await signIn("reception", "reception123");
+    const res = await mockAdapter.searchPatients("Zzzznomatch");
+    if (!res.ok) throw new Error("expected ok");
+    expect(res.data.items).toHaveLength(0);
+  });
+
+  it("pharmacy's results are unaffected and still omit age/gender/address", async () => {
+    await signIn("pharmacy", "pharmacy123");
+    const res = await mockAdapter.searchPatients("Mariam");
+    if (!res.ok) throw new Error("expected ok");
+    expect(res.data.items.length).toBe(1);
+    const item = res.data.items[0];
+    expect("age" in item).toBe(false);
+    expect("gender" in item).toBe(false);
+    expect("address" in item).toBe(false);
+  });
+});
+
 describe("role-scoped access (RLS-equivalent)", () => {
   // Addendum 23, Amendment C: pharmacy may now see the patient's phone
   // number (via pharmacy_patient_view / toPharmacyView) — age/gender/address

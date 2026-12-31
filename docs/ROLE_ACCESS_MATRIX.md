@@ -195,3 +195,15 @@ bills. No RLS policy on `visit_tests`/`visits`/`tests` is added or widened by
 this migration; pharmacy's read access for the add-a-test search is the
 existing `getTests()` method (already permitted to pharmacy/admin via its
 own existing grants), which is unaffected by this migration.
+
+## Addendum 30 — login-loop, patient-search, pending-balance fixes (no migration)
+
+No RLS policy or RPC grant changes; no migration added. `src/app/portal/layout.tsx`'s
+server-side route guard now checks a real Supabase session (`auth.getUser()`)
+in supabase mode instead of unconditionally checking the mock-only session
+cookie — this only affects whether a request reaches `PortalShell` at all, not
+which rows any role can read. `searchPatients`'s reception/admin branch now
+also matches `full_name` (previously phone-only) and gates the phone clause
+on digit count to avoid a spurious always-match filter; pharmacy's own
+search path (name-only, `id`/`patientCode`/`fullName`/`phone` fields only)
+is unchanged. No table or RPC gained a new column or scope.

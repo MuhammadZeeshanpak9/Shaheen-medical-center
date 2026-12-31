@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import Logo from "@/components/ui/Logo";
 import PortalButton from "@/components/portal/PortalButton";
 import { data } from "@/lib/data";
@@ -13,12 +12,25 @@ const roleHome: Record<string, string> = {
   pharmacy: "/portal/pharmacy",
 };
 
+// Addendum 30: a neutral message true in every case where the portal layout
+// or PortalShell found no usable user — an expired session (server-side
+// guard) or a valid session with a missing/inactive profile (client-side).
+// Deliberately read without useSearchParams() (which would require wrapping
+// this page in <Suspense> or risk npm run build failing during prerender
+// analysis) — a plain mount-effect read of window.location.search avoids
+// that entirely, since it only ever runs client-side.
+const SESSION_ENDED_MESSAGE = "Your session has ended or your account is not active. Please sign in again, or contact the administrator.";
+
 export default function LoginPage() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const router = useRouter();
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("reason") === "session") setError(SESSION_ENDED_MESSAGE);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -30,7 +42,12 @@ export default function LoginPage() {
       setError(result.message);
       return;
     }
-    router.push(roleHome[result.data.role] ?? "/portal");
+    // Addendum 31: a hard navigation (not router.push) guarantees the
+    // freshly set Supabase cookies are sent on the next request to the
+    // server-side portal layout guard, and avoids any stale client router
+    // cache — this is the one flow that can't be verified against the live
+    // project directly, so this errs toward the safer navigation.
+    window.location.assign(roleHome[result.data.role] ?? "/portal");
   }
 
   return (

@@ -40,8 +40,13 @@ export function nextPatientCode(sequence: number): string {
 
 /**
  * Patient search rules: input starting with "SMC" (case-insensitive) or
- * all-digits <= 6 chars is treated as a patient code; otherwise it's
- * normalized as a phone number, matched by suffix once 7+ digits are typed.
+ * all-digits <= 6 chars is treated as a patient code. Otherwise the name is
+ * always matched (Addendum 30 — this used to be phone-only for non-pharmacy
+ * callers, matching the Supabase adapter's own pre-Addendum-30 bug); a phone
+ * match is ALSO tried, but only when the query normalizes as a phone number
+ * or has 3+ digits — never for a purely alphabetic query, which would
+ * otherwise match every patient (an empty digit string is never a valid
+ * suffix/substring test, so this gate exists on both adapters identically).
  */
 export function matchesPatientSearch(patient: Patient, query: string): boolean {
   const q = query.trim();
@@ -55,15 +60,14 @@ export function matchesPatientSearch(patient: Patient, query: string): boolean {
     return candidateCode === normalizedCode || patient.patientCode.toLowerCase() === q.toLowerCase();
   }
 
+  if (patient.fullName.toLowerCase().includes(q.toLowerCase())) return true;
+
   const digitsOnly = q.replace(/\D/g, "");
-  if (!digitsOnly) return false;
+  if (digitsOnly.length < 3) return false;
 
-  if (digitsOnly.length >= 7) {
-    // Try full normalization first; fall back to suffix match for partial input.
-    const normalized = normalizePkPhone(q);
-    if (normalized && patient.phone === normalized) return true;
-    return patient.phone.endsWith(digitsOnly);
-  }
-
-  return false;
+  // Try full normalization first; fall back to substring/suffix match for partial input.
+  const normalized = normalizePkPhone(q);
+  if (normalized && patient.phone === normalized) return true;
+  if (digitsOnly.length >= 7) return patient.phone.endsWith(digitsOnly);
+  return patient.phone.includes(digitsOnly);
 }
