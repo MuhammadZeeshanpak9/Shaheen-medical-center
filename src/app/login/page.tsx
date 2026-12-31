@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Logo from "@/components/ui/Logo";
 import PortalButton from "@/components/portal/PortalButton";
 import { data } from "@/lib/data";
+import { formatSessionDiagnostic, readSessionDiagnostics, recordSessionDiagnostic, type LockTrigger } from "@/lib/supabase/session-diagnostics";
 
 const roleHome: Record<string, string> = {
   admin: "/portal/admin",
@@ -26,10 +27,25 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<string[]>([]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get("reason") === "session") setError(SESSION_ENDED_MESSAGE);
+    if (params.get("reason") !== "session") return;
+    setError(SESSION_ENDED_MESSAGE);
+    // Addendum 33: the server-side portal layout guard has no
+    // sessionStorage of its own, so it carries its non-secret diagnostic
+    // fields (error class name + numeric status only) via the redirect
+    // URL instead — record it here into the same sessionStorage trail
+    // SessionGuard/PortalShell already use, then show the last 10.
+    const trigger = params.get("trigger");
+    if (trigger) {
+      const errName = params.get("errName") ?? undefined;
+      const errStatus = params.get("errStatus");
+      const error = errName || errStatus ? { name: errName, status: errStatus ? Number(errStatus) : undefined } : undefined;
+      recordSessionDiagnostic("signed_out", trigger as LockTrigger, error);
+    }
+    setDiagnostics(readSessionDiagnostics().map(formatSessionDiagnostic));
   }, []);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -85,6 +101,15 @@ export default function LoginPage() {
             {submitting ? "Signing in…" : "Sign in"}
           </PortalButton>
         </form>
+        {diagnostics.length > 0 && (
+          <div className="mt-4 border-t border-line pt-3">
+            <ul className="space-y-0.5 text-[11px] text-navy/40">
+              {diagnostics.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
     </div>
   );

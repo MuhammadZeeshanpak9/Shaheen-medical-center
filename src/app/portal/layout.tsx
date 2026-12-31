@@ -37,7 +37,18 @@ export default async function PortalLayout({ children }: { children: React.React
     if (result.error && isTransientAuthError(result.error)) {
       result = await supabase.auth.getUser();
     }
-    if (!result.data.user) redirect("/login?reason=session");
+    if (!result.data.user) {
+      // Addendum 33: a non-secret diagnostic trail (error class name +
+      // numeric status only — never a token/cookie/user id) carried via
+      // the redirect URL, since this guard runs server-side and has no
+      // sessionStorage of its own. login/page.tsx records it into
+      // sessionStorage on mount.
+      const error = result.error as { name?: string; status?: number } | undefined;
+      const params = new URLSearchParams({ reason: "session", trigger: "server_guard_no_user" });
+      if (error?.name) params.set("errName", error.name);
+      if (error?.status !== undefined) params.set("errStatus", String(error.status));
+      redirect(`/login?${params.toString()}`);
+    }
   } else {
     const cookieStore = await cookies();
     const hasSession = Boolean(cookieStore.get(MOCK_SESSION_COOKIE_NAME)?.value);

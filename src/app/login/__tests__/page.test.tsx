@@ -7,6 +7,7 @@ import { data } from "@/lib/data";
 afterEach(() => {
   cleanup();
   window.history.replaceState({}, "", "/login");
+  window.sessionStorage.clear();
   vi.restoreAllMocks();
 });
 
@@ -29,6 +30,31 @@ describe("LoginPage — ?reason=session shows a neutral session-ended message (A
     const LoginPage = (await import("@/app/login/page")).default;
     render(<LoginPage />);
     expect(screen.queryByText(/Your session has ended or your account is not active/i)).not.toBeInTheDocument();
+  });
+});
+
+// Addendum 33: the server-side portal layout guard carries its non-secret
+// diagnostic fields via the redirect URL (it has no sessionStorage of its
+// own) — this page records them into the same sessionStorage trail
+// SessionGuard/PortalShell use, then shows the last 10 on /login.
+describe("LoginPage — shows the diagnostic trail on ?reason=session (Addendum 33)", () => {
+  it("records the redirect's trigger/errName/errStatus and displays it, with no secret-shaped content", async () => {
+    window.history.replaceState({}, "", "/login?reason=session&trigger=server_guard_no_user&errName=AuthSessionMissingError&errStatus=400");
+    const LoginPage = (await import("@/app/login/page")).default;
+    render(<LoginPage />);
+
+    const diagnostic = await screen.findByText(/Code: signed_out/);
+    expect(diagnostic.textContent).toContain("trigger=server_guard_no_user");
+    expect(diagnostic.textContent).toContain("name=AuthSessionMissingError");
+    expect(diagnostic.textContent).toContain("status=400");
+    expect(diagnostic.textContent).not.toMatch(/token|cookie|@|sb-/i);
+  });
+
+  it("shows no diagnostic list when there is no reason param", async () => {
+    window.history.replaceState({}, "", "/login");
+    const LoginPage = (await import("@/app/login/page")).default;
+    render(<LoginPage />);
+    expect(screen.queryByText(/Code:/)).not.toBeInTheDocument();
   });
 });
 

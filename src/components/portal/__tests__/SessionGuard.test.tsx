@@ -20,6 +20,14 @@ const getUserMock = vi.fn(async () => ({
   data: { user: currentAuthUserId ? { id: currentAuthUserId } : null },
   error: getUserError,
 }));
+const getSessionMock = vi.fn(async () => ({
+  data: { session: getSessionUserId ? { user: { id: getSessionUserId } } : null },
+  error: getSessionError,
+}));
+const refreshSessionMock = vi.fn(async () => ({
+  data: { session: refreshSessionUserId ? { user: { id: refreshSessionUserId } } : null },
+  error: refreshSessionError,
+}));
 
 vi.mock("@/lib/supabase/client", () => ({
   createClient: () => ({
@@ -29,14 +37,8 @@ vi.mock("@/lib/supabase/client", () => ({
         return { data: { subscription: { unsubscribe } } };
       },
       getUser: getUserMock,
-      getSession: async () => ({
-        data: { session: getSessionUserId ? { user: { id: getSessionUserId } } : null },
-        error: getSessionError,
-      }),
-      refreshSession: async () => ({
-        data: { session: refreshSessionUserId ? { user: { id: refreshSessionUserId } } : null },
-        error: refreshSessionError,
-      }),
+      getSession: getSessionMock,
+      refreshSession: refreshSessionMock,
     },
     from: () => ({
       select: () => ({
@@ -58,6 +60,9 @@ beforeEach(() => {
   refreshSessionError = null;
   unsubscribe.mockClear();
   getUserMock.mockClear();
+  getSessionMock.mockClear();
+  refreshSessionMock.mockClear();
+  window.sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -182,5 +187,45 @@ describe("SessionGuard (Addendum 23, Amendment G4 — cross-tab session-identity
 
     await waitFor(() => expect(screen.getByText("Portal content")).toBeInTheDocument());
     expect(screen.queryByText(/you were signed out/i)).not.toBeInTheDocument();
+  });
+
+  it("for a CONFIRMED server-side getUser error, skips getSession() entirely and goes straight to refreshSession() (Addendum 33, item 5)", async () => {
+    const SessionGuard = await loadSessionGuard();
+    currentAuthUserId = null;
+    getUserError = new AuthSessionMissingError();
+    refreshSessionUserId = "user-a"; // refresh succeeds and still matches the initial user
+    render(
+      <SessionGuard userId="user-a">
+        <div>Portal content</div>
+      </SessionGuard>,
+    );
+
+    fireVisible();
+
+    await waitFor(() => expect(refreshSessionMock).toHaveBeenCalled());
+    expect(getSessionMock).not.toHaveBeenCalled();
+    expect(screen.getByText("Portal content")).toBeInTheDocument();
+  });
+
+  it("shows a non-secret diagnostic line on the lock overlay naming the reason, trigger, error class, and status (Addendum 33)", async () => {
+    const SessionGuard = await loadSessionGuard();
+    currentAuthUserId = null;
+    getUserError = new AuthSessionMissingError();
+    getSessionUserId = null;
+    refreshSessionUserId = null;
+    render(
+      <SessionGuard userId="user-a">
+        <div>Portal content</div>
+      </SessionGuard>,
+    );
+
+    fireVisible();
+
+    await waitFor(() => expect(screen.getByText(/you were signed out/i)).toBeInTheDocument());
+    const diagnostic = screen.getByText(/Code: signed_out/);
+    expect(diagnostic.textContent).toContain("trigger=getUser_error");
+    expect(diagnostic.textContent).toContain("name=AuthSessionMissingError");
+    expect(diagnostic.textContent).toContain("status=400");
+    expect(diagnostic.textContent).not.toMatch(/user-a|token|cookie|@/i);
   });
 });

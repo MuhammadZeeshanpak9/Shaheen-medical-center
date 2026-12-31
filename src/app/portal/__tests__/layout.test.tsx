@@ -32,6 +32,15 @@ function redirectTargetOf(error: unknown): string {
   return parts[2] ?? "";
 }
 
+/** Addendum 33: the server guard's redirect URL now carries non-secret
+ * diagnostic query params (trigger/errName/errStatus) alongside
+ * ?reason=session — match on pathname + reason param only. */
+function redirectsToSessionLogin(error: unknown): boolean {
+  const target = redirectTargetOf(error);
+  const url = new URL(target, "http://localhost");
+  return url.pathname === "/login" && url.searchParams.get("reason") === "session";
+}
+
 beforeEach(() => {
   vi.resetModules();
   mockCookieValue = undefined;
@@ -55,7 +64,7 @@ describe("PortalLayout — supabase mode (Addendum 30)", () => {
     vi.stubEnv("NEXT_PUBLIC_DATA_MODE", "supabase");
     mockGetUserImpl = async () => ({ data: { user: null } });
     const PortalLayout = (await import("@/app/portal/layout")).default;
-    await expect(PortalLayout({ children: "content" as unknown as React.ReactNode })).rejects.toSatisfy((e: unknown) => redirectTargetOf(e) === "/login?reason=session");
+    await expect(PortalLayout({ children: "content" as unknown as React.ReactNode })).rejects.toSatisfy((e: unknown) => redirectsToSessionLogin(e));
   });
 });
 
@@ -84,7 +93,7 @@ describe("PortalLayout — supabase mode, TRANSIENT vs CONFIRMED getUser() failu
     vi.stubEnv("NEXT_PUBLIC_DATA_MODE", "supabase");
     mockGetUserImpl = async () => ({ data: { user: null }, error: new AuthRetryableFetchError("network blip", 0) });
     const PortalLayout = (await import("@/app/portal/layout")).default;
-    await expect(PortalLayout({ children: "content" as unknown as React.ReactNode })).rejects.toSatisfy((e: unknown) => redirectTargetOf(e) === "/login?reason=session");
+    await expect(PortalLayout({ children: "content" as unknown as React.ReactNode })).rejects.toSatisfy((e: unknown) => redirectsToSessionLogin(e));
     expect(mockGetUser).toHaveBeenCalledTimes(2);
   });
 
@@ -92,8 +101,26 @@ describe("PortalLayout — supabase mode, TRANSIENT vs CONFIRMED getUser() failu
     vi.stubEnv("NEXT_PUBLIC_DATA_MODE", "supabase");
     mockGetUserImpl = async () => ({ data: { user: null }, error: new AuthSessionMissingError() });
     const PortalLayout = (await import("@/app/portal/layout")).default;
-    await expect(PortalLayout({ children: "content" as unknown as React.ReactNode })).rejects.toSatisfy((e: unknown) => redirectTargetOf(e) === "/login?reason=session");
+    await expect(PortalLayout({ children: "content" as unknown as React.ReactNode })).rejects.toSatisfy((e: unknown) => redirectsToSessionLogin(e));
     expect(mockGetUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("carries only non-secret diagnostic fields (trigger/error class name/status) in the redirect URL (Addendum 33)", async () => {
+    vi.stubEnv("NEXT_PUBLIC_DATA_MODE", "supabase");
+    mockGetUserImpl = async () => ({ data: { user: null }, error: new AuthSessionMissingError() });
+    const PortalLayout = (await import("@/app/portal/layout")).default;
+    let caught: unknown;
+    try {
+      await PortalLayout({ children: "content" as unknown as React.ReactNode });
+    } catch (e) {
+      caught = e;
+    }
+    const target = redirectTargetOf(caught);
+    const url = new URL(target, "http://localhost");
+    expect(url.searchParams.get("trigger")).toBe("server_guard_no_user");
+    expect(url.searchParams.get("errName")).toBe("AuthSessionMissingError");
+    expect(url.searchParams.get("errStatus")).toBe("400");
+    expect(target).not.toMatch(/token|cookie|email|u-1/i);
   });
 });
 

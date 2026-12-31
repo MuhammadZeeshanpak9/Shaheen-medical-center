@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 
 let currentPathname = "/portal/reception";
@@ -32,6 +32,7 @@ afterEach(() => {
   mockError = null;
   replaceMock.mockClear();
   refetchMock.mockClear();
+  window.sessionStorage.clear();
 });
 
 describe("PortalShell — print-route bypass (Addendum 24)", () => {
@@ -94,5 +95,47 @@ describe("PortalShell — a lookup error must never be treated as signed out (Ad
 
     expect(screen.getByText("page content")).toBeInTheDocument();
     expect(replaceMock).not.toHaveBeenCalled();
+  });
+});
+
+// Addendum 33: up to 3 retries with backoff (3s, 6s, 12s) before leaving
+// the "Try again" button up permanently; "Retrying…" is shown only while
+// an automatic retry is still pending.
+describe("PortalShell — first-load failure retries up to 3 times with backoff (Addendum 33)", () => {
+  it("retries automatically 3 times (3s, 6s, 12s) then stops auto-retrying, keeping 'Try again' available throughout", async () => {
+    vi.useFakeTimers();
+    try {
+      mockUser = null;
+      mockError = "Network error";
+      const PortalShell = (await import("@/app/portal/PortalShell")).default;
+      render(<PortalShell>{<p>page content</p>}</PortalShell>);
+
+      expect(screen.getByText(/retrying/i)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3000);
+      });
+      expect(refetchMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(6000);
+      });
+      expect(refetchMock).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(12000);
+      });
+      expect(refetchMock).toHaveBeenCalledTimes(3);
+
+      // Budget exhausted — no 4th automatic retry, but the button stays.
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30000);
+      });
+      expect(refetchMock).toHaveBeenCalledTimes(3);
+      expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

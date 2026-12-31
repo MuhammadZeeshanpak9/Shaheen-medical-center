@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { DATA_MODE } from "@/lib/data";
 import { roleHome } from "@/lib/role-home";
 import { isTransientAuthError } from "@/lib/supabase/auth-error";
+import { recordSessionDiagnostic, type LockTrigger } from "@/lib/supabase/session-diagnostics";
 
 /**
  * Addendum 23, Amendment G4: Supabase auth sessions are shared across every
@@ -39,6 +40,7 @@ import { isTransientAuthError } from "@/lib/supabase/auth-error";
  */
 export default function SessionGuard({ userId, children }: { userId: string; children: React.ReactNode }) {
   const [lockReason, setLockReason] = useState<"changed" | "signed_out" | null>(null);
+  const [lockDiagnostic, setLockDiagnostic] = useState<string | null>(null);
   const initialUserIdRef = useRef(userId);
 
   useEffect(() => {
@@ -46,31 +48,46 @@ export default function SessionGuard({ userId, children }: { userId: string; chi
     const supabase = createClient();
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    function lockIfStillUnlocked(reason: "changed" | "signed_out") {
+    function lockIfStillUnlocked(reason: "changed" | "signed_out", trigger: LockTrigger, error?: unknown) {
+      const text = recordSessionDiagnostic(reason, trigger, error);
       setLockReason((prev) => prev ?? reason);
+      setLockDiagnostic((prev) => prev ?? text);
     }
 
-    function checkAgainstUser(currentUserId: string | null) {
+    function checkAgainstUser(currentUserId: string | null, trigger: LockTrigger) {
       if (currentUserId !== initialUserIdRef.current) {
-        lockIfStillUnlocked("changed");
+        lockIfStillUnlocked("changed", trigger);
       }
     }
 
-    // A confirmed no-session response gets one more chance to self-heal
-    // (e.g. a tab waking from sleep whose background token refresh hasn't
-    // finished yet) before actually locking the screen.
-    async function confirmSignedOutThenLock() {
+    // Addendum 33: when the trigger is a CONFIRMED server-side error from
+    // getUser() (not a plain SIGNED_OUT event), a local getSession() read
+    // is not accepted as proof of a live session — it only reads
+    // local/cached state and can't tell "truly signed out" apart from
+    // "this tab's cached session just hasn't synced yet". Go straight to
+    // refreshSession(), which actually asks the server.
+    async function confirmSignedOutThenLock(trigger: LockTrigger, triggerError?: unknown) {
       try {
+        if (trigger !== "signed_out_event") {
+          const refreshRes = await supabase.auth.refreshSession();
+          if (refreshRes.error && isTransientAuthError(refreshRes.error)) return retrySoon();
+          if (refreshRes.data.session?.user.id) return checkAgainstUser(refreshRes.data.session.user.id, trigger);
+          return lockIfStillUnlocked("signed_out", trigger, refreshRes.error ?? triggerError);
+        }
+        // A plain SIGNED_OUT event: a cheap local getSession() read first
+        // gives a borderline case (e.g. a stale event firing just as
+        // another code path already restored the session) a chance to
+        // self-heal before the costlier refreshSession() round trip.
         const sessionRes = await supabase.auth.getSession();
         if (sessionRes.error && isTransientAuthError(sessionRes.error)) return retrySoon();
-        if (sessionRes.data.session?.user.id) return checkAgainstUser(sessionRes.data.session.user.id);
+        if (sessionRes.data.session?.user.id) return checkAgainstUser(sessionRes.data.session.user.id, trigger);
         const refreshRes = await supabase.auth.refreshSession();
         if (refreshRes.error && isTransientAuthError(refreshRes.error)) return retrySoon();
-        if (refreshRes.data.session?.user.id) return checkAgainstUser(refreshRes.data.session.user.id);
+        if (refreshRes.data.session?.user.id) return checkAgainstUser(refreshRes.data.session.user.id, trigger);
       } catch {
         return retrySoon();
       }
-      lockIfStillUnlocked("signed_out");
+      lockIfStillUnlocked("signed_out", trigger, triggerError);
     }
 
     function retrySoon() {
@@ -87,24 +104,24 @@ export default function SessionGuard({ userId, children }: { userId: string; chi
           retrySoon();
           return;
         }
-        void confirmSignedOutThenLock();
+        void confirmSignedOutThenLock("getUser_error", error);
         return;
       }
       if (userIdOrNull === null) {
-        void confirmSignedOutThenLock();
+        void confirmSignedOutThenLock("getUser_error");
         return;
       }
-      checkAgainstUser(userIdOrNull);
+      checkAgainstUser(userIdOrNull, "getUser_error");
     }
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
-        void confirmSignedOutThenLock();
+        void confirmSignedOutThenLock("signed_out_event");
         return;
       }
-      handleAuthResult(null, session?.user.id ?? null);
+      checkAgainstUser(session?.user.id ?? null, "signed_out_event");
     });
 
     function recheckOnVisible() {
@@ -160,6 +177,7 @@ export default function SessionGuard({ userId, children }: { userId: string; chi
         <button onClick={handleReload} className="rounded-md bg-blue px-4 py-2 text-sm font-medium text-white hover:bg-blue/90">
           {lockReason === "signed_out" ? "Go to login" : "Reload this tab"}
         </button>
+        {lockDiagnostic && <p className="mt-3 text-xs text-navy/40">{lockDiagnostic}</p>}
       </div>
     </div>
   );

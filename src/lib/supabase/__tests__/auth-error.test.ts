@@ -21,6 +21,11 @@ describe("isTransientAuthError (Addendum 32)", () => {
     expect(isTransientAuthError(new AuthApiError("Internal error", 500, "unexpected_failure"))).toBe(true);
   });
 
+  it("classifies 408 (request timeout) and 429 (rate limited) as transient (Addendum 33)", () => {
+    expect(isTransientAuthError(new AuthApiError("Request timeout", 408, "request_timeout"))).toBe(true);
+    expect(isTransientAuthError(new AuthApiError("Too many requests", 429, "over_request_rate_limit"))).toBe(true);
+  });
+
   it("classifies a plain thrown exception (not an AuthError) as transient", () => {
     expect(isTransientAuthError(new TypeError("fetch failed"))).toBe(true);
   });

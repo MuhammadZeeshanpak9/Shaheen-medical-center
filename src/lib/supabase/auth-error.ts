@@ -16,7 +16,9 @@ export function isTransientAuthError(error: unknown): boolean {
   if (isAuthSessionMissingError(error)) return false;
   if (isAuthError(error)) {
     const status = (error as { status?: number }).status;
-    if (status === 0 || (status !== undefined && status >= 500)) return true;
+    // Addendum 33: 408 (request timeout) and 429 (rate limited) are also
+    // transient — worth one retry, never a sign-out.
+    if (status === 0 || status === 408 || status === 429 || (status !== undefined && status >= 500)) return true;
     return false;
   }
   // Not an AuthError at all — a thrown network exception or similar.
