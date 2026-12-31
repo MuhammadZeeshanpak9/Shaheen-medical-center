@@ -36,6 +36,7 @@ import { createClient } from "@/lib/supabase/client";
 import { mapPostgresError, ok } from "./error-mapping";
 import { karachiDateKey, karachiDayBounds } from "@/lib/datetime";
 import { normalizePkPhone } from "@/lib/phone";
+import { isTransientAuthError } from "@/lib/supabase/auth-error";
 
 /**
  * Addendum 30: escapes a value for safe embedding inside a PostgREST `.or()`
@@ -361,7 +362,21 @@ export const supabaseAdapter: DataContract = {
   // Auth
   // -------------------------------------------------------------------
   async getCurrentUser() {
-    const { data: userRes } = await supabase.auth.getUser();
+    // Addendum 32: supabase.auth.getUser() with no session resolves with
+    // user: null AND an AuthSessionMissingError — that's the real "signed
+    // out" case and must still return ok(null). A TRANSIENT failure
+    // (network/5xx, or a thrown exception) must NOT collapse into ok(null)
+    // — that used to make PortalShell/layout.tsx indistinguishable from a
+    // real sign-out on a plain network blip, redirecting every brand-new
+    // tab (e.g. every print tab) to /login on the first such blip.
+    let userRes;
+    try {
+      const res = await supabase.auth.getUser();
+      if (res.error && isTransientAuthError(res.error)) return mapPostgresError(res.error);
+      userRes = res.data;
+    } catch (err) {
+      return mapPostgresError(err as { message: string });
+    }
     if (!userRes.user) return ok(null);
     const { data: profile, error } = await supabase.from("profiles").select("*").eq("id", userRes.user.id).maybeSingle();
     if (error) return mapPostgresError(error);

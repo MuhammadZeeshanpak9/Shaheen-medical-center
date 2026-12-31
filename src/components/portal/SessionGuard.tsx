@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { DATA_MODE } from "@/lib/data";
 import { roleHome } from "@/lib/role-home";
+import { isTransientAuthError } from "@/lib/supabase/auth-error";
 
 /**
  * Addendum 23, Amendment G4: Supabase auth sessions are shared across every
@@ -26,6 +27,15 @@ import { roleHome } from "@/lib/role-home";
  * unmounting is what actually "stops all data fetching/polling/realtime in
  * the locked tab", with no need to thread a global pause flag through
  * useContractQuery or every realtime subscription.
+ *
+ * Addendum 32: getUser() with no session resolves with user: null AND an
+ * AuthSessionMissingError — a TRANSIENT failure (network/5xx) also
+ * resolves with user: null, but with a different, retryable error. This
+ * guard used to treat both identically and lock on the very first
+ * transient blip. A TRANSIENT error now retries instead of locking; a
+ * CONFIRMED no-session response goes through one more getSession()/
+ * refreshSession() check (cheap, gives a borderline sleeping-tab wake-up
+ * race one chance to self-heal) before actually locking as "signed_out".
  */
 export default function SessionGuard({ userId, children }: { userId: string; children: React.ReactNode }) {
   const [lockReason, setLockReason] = useState<"changed" | "signed_out" | null>(null);
@@ -34,37 +44,84 @@ export default function SessionGuard({ userId, children }: { userId: string; chi
   useEffect(() => {
     if (DATA_MODE !== "supabase") return;
     const supabase = createClient();
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
 
-    function checkAgainst(currentUserId: string | null | undefined) {
-      if (currentUserId === undefined) return; // not yet known
-      if (currentUserId === null) {
-        setLockReason((prev) => prev ?? "signed_out");
+    function lockIfStillUnlocked(reason: "changed" | "signed_out") {
+      setLockReason((prev) => prev ?? reason);
+    }
+
+    function checkAgainstUser(currentUserId: string | null) {
+      if (currentUserId !== initialUserIdRef.current) {
+        lockIfStillUnlocked("changed");
+      }
+    }
+
+    // A confirmed no-session response gets one more chance to self-heal
+    // (e.g. a tab waking from sleep whose background token refresh hasn't
+    // finished yet) before actually locking the screen.
+    async function confirmSignedOutThenLock() {
+      try {
+        const sessionRes = await supabase.auth.getSession();
+        if (sessionRes.error && isTransientAuthError(sessionRes.error)) return retrySoon();
+        if (sessionRes.data.session?.user.id) return checkAgainstUser(sessionRes.data.session.user.id);
+        const refreshRes = await supabase.auth.refreshSession();
+        if (refreshRes.error && isTransientAuthError(refreshRes.error)) return retrySoon();
+        if (refreshRes.data.session?.user.id) return checkAgainstUser(refreshRes.data.session.user.id);
+      } catch {
+        return retrySoon();
+      }
+      lockIfStillUnlocked("signed_out");
+    }
+
+    function retrySoon() {
+      if (retryTimer) return;
+      retryTimer = setTimeout(() => {
+        retryTimer = undefined;
+        recheckOnVisible();
+      }, 5000);
+    }
+
+    function handleAuthResult(error: unknown, userIdOrNull: string | null) {
+      if (error) {
+        if (isTransientAuthError(error)) {
+          retrySoon();
+          return;
+        }
+        void confirmSignedOutThenLock();
         return;
       }
-      if (currentUserId !== initialUserIdRef.current) {
-        setLockReason((prev) => prev ?? "changed");
+      if (userIdOrNull === null) {
+        void confirmSignedOutThenLock();
+        return;
       }
+      checkAgainstUser(userIdOrNull);
     }
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
-        checkAgainst(null);
+        void confirmSignedOutThenLock();
         return;
       }
-      checkAgainst(session?.user.id ?? null);
+      handleAuthResult(null, session?.user.id ?? null);
     });
 
     function recheckOnVisible() {
       if (document.visibilityState !== "visible") return;
-      supabase.auth.getUser().then(({ data }) => checkAgainst(data.user?.id ?? null));
+      supabase.auth
+        .getUser()
+        .then(({ data, error }) => handleAuthResult(error, data.user?.id ?? null))
+        .catch(() => retrySoon());
     }
     document.addEventListener("visibilitychange", recheckOnVisible);
+    window.addEventListener("online", recheckOnVisible);
 
     return () => {
       subscription.unsubscribe();
       document.removeEventListener("visibilitychange", recheckOnVisible);
+      window.removeEventListener("online", recheckOnVisible);
+      if (retryTimer) clearTimeout(retryTimer);
     };
   }, []);
 

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { MOCK_SESSION_COOKIE_NAME } from "@/lib/data/mock/session";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { isTransientAuthError } from "@/lib/supabase/auth-error";
 import PortalShell from "./PortalShell";
 
 export const metadata: Metadata = {
@@ -19,14 +20,24 @@ export const metadata: Metadata = {
  * build and was never given a supabase-mode branch when real auth was added
  * — every real sign-in's session was accepted by Supabase but rejected here,
  * bouncing straight back to /login on every navigation into /portal/*.
+ *
+ * Addendum 32: this guard runs fresh on every full page load — including
+ * every print tab, which this app opens via window.open(..., "_blank") a
+ * lot — so a single TRANSIENT getUser() failure (network/5xx) here used to
+ * redirect a perfectly valid session to /login just as readily as a real
+ * sign-out. A TRANSIENT failure now gets exactly one retry before
+ * redirecting; a CONFIRMED no-session response (including
+ * AuthSessionMissingError) redirects immediately, with no retry, so a real
+ * sign-out is never delayed.
  */
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   if (process.env.NEXT_PUBLIC_DATA_MODE === "supabase") {
     const supabase = await createServerSupabaseClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) redirect("/login?reason=session");
+    let result = await supabase.auth.getUser();
+    if (result.error && isTransientAuthError(result.error)) {
+      result = await supabase.auth.getUser();
+    }
+    if (!result.data.user) redirect("/login?reason=session");
   } else {
     const cookieStore = await cookies();
     const hasSession = Boolean(cookieStore.get(MOCK_SESSION_COOKIE_NAME)?.value);

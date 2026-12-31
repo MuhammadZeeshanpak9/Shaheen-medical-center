@@ -15,11 +15,13 @@ let mockUser: { id: string; fullName: string; role: string } | null = {
   fullName: "Rina Receptionist",
   role: "receptionist",
 };
+let mockError: string | null = null;
+const refetchMock = vi.fn();
 vi.mock("@/lib/data/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/data/hooks")>();
   return {
     ...actual,
-    useCurrentUser: () => ({ data: mockUser, loading: false }),
+    useCurrentUser: () => ({ data: mockUser, loading: false, error: mockError, refreshError: null, refetch: refetchMock }),
   };
 });
 
@@ -27,7 +29,9 @@ afterEach(() => {
   cleanup();
   currentPathname = "/portal/reception";
   mockUser = { id: "u-reception1", fullName: "Rina Receptionist", role: "receptionist" };
+  mockError = null;
   replaceMock.mockClear();
+  refetchMock.mockClear();
 });
 
 describe("PortalShell — print-route bypass (Addendum 24)", () => {
@@ -56,12 +60,39 @@ describe("PortalShell — print-route bypass (Addendum 24)", () => {
 // server-side portal layout guard uses for an expired session, never land
 // silently with no explanation.
 describe("PortalShell — no user redirects with a neutral ?reason=session param (Addendum 30)", () => {
-  it("redirects to /login?reason=session when useCurrentUser has no user", async () => {
+  it("redirects to /login?reason=session when useCurrentUser has no user and no error (confirmed signed out)", async () => {
     mockUser = null;
+    mockError = null;
     const PortalShell = (await import("@/app/portal/PortalShell")).default;
     render(<PortalShell>{<p>page content</p>}</PortalShell>);
 
     await waitFor(() => expect(replaceMock).toHaveBeenCalledWith("/login?reason=session"));
     expect(screen.queryByText("page content")).not.toBeInTheDocument();
+  });
+});
+
+// Addendum 32: getCurrentUser now returns an error Result (instead of
+// ok(null)) for a TRANSIENT failure (network/5xx) — PortalShell must never
+// treat that the same as a confirmed sign-out.
+describe("PortalShell — a lookup error must never be treated as signed out (Addendum 32)", () => {
+  it("does NOT redirect when the first load itself returns an error (no prior user) — shows a retry state instead", async () => {
+    mockUser = null;
+    mockError = "Network error";
+    const PortalShell = (await import("@/app/portal/PortalShell")).default;
+    render(<PortalShell>{<p>page content</p>}</PortalShell>);
+
+    await waitFor(() => expect(screen.getByText(/couldn.t verify your session/i)).toBeInTheDocument());
+    expect(replaceMock).not.toHaveBeenCalled();
+    expect(screen.queryByText("page content")).not.toBeInTheDocument();
+  });
+
+  it("keeps rendering the last-known user when a later refetch fails (user already loaded once)", async () => {
+    mockUser = { id: "u-reception1", fullName: "Rina Receptionist", role: "receptionist" };
+    mockError = "Network error";
+    const PortalShell = (await import("@/app/portal/PortalShell")).default;
+    render(<PortalShell>{<p>page content</p>}</PortalShell>);
+
+    expect(screen.getByText("page content")).toBeInTheDocument();
+    expect(replaceMock).not.toHaveBeenCalled();
   });
 });
