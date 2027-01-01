@@ -90,7 +90,7 @@ describe("ConsultationForm (Addendum 22, item 1/2 — a lookup-list poll must ne
     });
     expect(screen.getByPlaceholderText(/Add symptoms…/i)).toBeInTheDocument();
 
-    const tempInput = screen.getAllByText("Temp (°C)")[0].nextElementSibling as HTMLInputElement;
+    const tempInput = screen.getAllByText("Temp (°F)")[0].nextElementSibling as HTMLInputElement;
     fireEvent.change(tempInput, { target: { value: "38.5" } });
     fireEvent.blur(tempInput);
 

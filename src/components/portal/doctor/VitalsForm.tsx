@@ -1,7 +1,7 @@
 "use client";
 
 const FIELDS: Array<{ key: string; label: string; step?: string }> = [
-  { key: "temperatureC", label: "Temp (°C)", step: "0.1" },
+  { key: "temperatureC", label: "Temp (°F)", step: "0.1" },
   { key: "pulseBpm", label: "Pulse (bpm)" },
   { key: "bloodPressureSystolic", label: "BP Systolic" },
   { key: "bloodPressureDiastolic", label: "BP Diastolic" },

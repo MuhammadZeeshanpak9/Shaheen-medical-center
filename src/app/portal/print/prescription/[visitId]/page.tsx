@@ -81,7 +81,7 @@ export default function PrescriptionPrintPage() {
       </div>
       {treatingDoctor && (
         <p className="mb-4 text-xs text-black/70">
-          Seen by: Dr. {treatingDoctor.fullName}
+          Seen by: {treatingDoctor.fullName}
           {treatingDoctor.designation ? `, ${treatingDoctor.designation}` : ""}
         </p>
       )}
